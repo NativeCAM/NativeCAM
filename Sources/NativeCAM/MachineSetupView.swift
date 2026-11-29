@@ -263,6 +263,9 @@ struct MachineSetupView: View {
                 }
                 Toggle("Dust collector on an output (M\(Dialect.for(machine)?.dustOn ?? 8))", isOn: $machine.dustCollection)
             }
+            Section("Spindle and holder") {
+                SpindleHolderRows(machine: $machine, units: units)
+            }
             Section("Rotary axis") {
                 RotaryAxisRows(machine: $machine, units: units)
             }

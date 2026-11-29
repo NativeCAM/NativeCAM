@@ -37,7 +37,11 @@ public struct Project: Hashable, Sendable {
     /// through, with the cut-out's tabs elsewhere on the wall. Toolpath groups and hiding a toolpath in the view
     /// (`toolpathGroups`, `CAMOperation.groupID`, `CAMOperation.hidden`) change no cut and don't raise it. Format 31 adds a
     /// drill's helical bore (`DrillParams.helix`), which an older build would ignore and plunge every hole at the bit's size.
-    public static let currentFormatVersion = 31
+    /// Format 32 adds the machine layout for the collision checks (#169): the spindle assembly, clearances and heights
+    /// (`MachineProfile.layout`), the rotary's measured chuck, headstock and tailstock (`RotaryAxis.fixtures`), and a bit's
+    /// own holder, overall length and grip (`Tool.holder`, `overallLength`, `minimumGrip`). They change no cut, but an
+    /// older build would post the file without checking the holder against them (`MachineLayoutFormat`).
+    public static let currentFormatVersion = 32
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.

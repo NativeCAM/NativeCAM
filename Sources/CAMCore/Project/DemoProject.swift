@@ -319,7 +319,10 @@ public extension Project {
     /// drilled, the slot cut out from inside and every part cut out with tabs, all with the 1/4" end mill.
     static func demoNesting() -> Project {
         let lib = ToolLibrary.starter
-        let endMill = lib.tool(number: 1)!
+        var endMill = lib.tool(number: 1)!
+        // Let out 1-5/8": at the starter's 1-1/2" the collet nut, cutting through the 3/4" ply, would come down onto the
+        // 3/4" clamps beside the parts (#169).
+        endMill.stickout = 1.625.inch
         var stock = Stock(width: 48.inch, height: 48.inch, thickness: 0.75.inch, materialName: "Baltic birch plywood")
         // Safe Z clears the clamps.
         stock.clearanceHeight = 1.inch

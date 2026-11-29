@@ -421,6 +421,9 @@ struct MachineSection: View {
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Dust collector (M\(Dialect.for(machine)?.dustOn ?? 7)/M9)", isOn: $machine.dustCollection)
         }
+        Section("Spindle and Holder") {
+            SpindleHolderRows(machine: $machine, units: units)
+        }
         Section("Rotary Axis") {
             RotaryAxisRows(machine: $machine, units: units)
         }

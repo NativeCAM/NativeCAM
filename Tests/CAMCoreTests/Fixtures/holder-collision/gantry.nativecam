@@ -1,0 +1,106 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 32,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "layout" : {
+      "gantryClearance" : 140
+    },
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Tall stock under the gantry",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "169C0000-0000-4000-8000-000000000051",
+      "kind" : {
+        "drill" : {
+          "_0" : {
+            "depth" : 10,
+            "dwell" : 0,
+            "fullRetract" : true,
+            "peckDepth" : 0
+          }
+        }
+      },
+      "name" : "Drill",
+      "shapeIDs" : [
+        "169C0000-0000-4000-8000-000000000050"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "169C0000-0000-4000-8000-000000000050",
+      "kind" : {
+        "circle" : {
+          "radius" : 10
+        }
+      },
+      "layer" : "Default",
+      "name" : "Hole",
+      "position" : {
+        "x" : 80,
+        "y" : 80
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 10,
+    "height" : 160,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "mdf",
+    "materialName" : "MDF",
+    "plungeHeight" : 2,
+    "thickness" : 150,
+    "width" : 160,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -104,6 +104,14 @@ struct SidebarView: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 if let op = issue.operation { Text(op).font(.caption).foregroundStyle(.secondary) }
                                 Text(issue.message).font(.callout).lineLimit(1...4).fixedSize(horizontal: false, vertical: true)
+                                if case let .setStickout(tool, number, mm)? = issue.fix {
+                                    // The human's click sets it: nothing else writes a stickout (#169).
+                                    Button("Set stickout to \(project.displayUnits.format(mm)) \(project.displayUnits.symbol)") {
+                                        project.setStickout(tool: tool, number: number, to: mm)
+                                    }
+                                    .controlSize(.small)
+                                    .help("Sets T\(number)'s stickout in every toolpath that uses it. Let the bit out this far in the collet before running.")
+                                }
                             }
                         } icon: {
                             Image(systemName: issue.severity == .error ? "xmark.octagon.fill" :
