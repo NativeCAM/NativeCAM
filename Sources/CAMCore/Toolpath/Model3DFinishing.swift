@@ -53,9 +53,13 @@ extension Model3DGenerator {
             if full <= ceiling + 1e-9 { return full }
             guard let top = context.materialTop, let exact = dropper.exact else { return nil }
             var h: Int32 = -1
-            let m = max(floor, min(0, exact.z(at: p, hint: &h)))
-            guard m <= ceiling + 1e-9 else { return nil }
+            var m = max(floor, min(0, exact.z(at: p, hint: &h)))
             let t = top(p, tool.radius)
+            // The material round the model (Model outline) stands as high as the material model leaves it within the
+            // bit's radius: the link keeps the bit's radius from its edge at that height (#214). A lead-in's engagement
+            // limit is measured at its start, which may stand beside that wall, so it can't be trusted to keep off it.
+            if let walls = dropper.grid.walls, t.isFinite { m = max(m, walls.z(at: p) + min(0, t)) }
+            guard m <= ceiling + 1e-9 else { return nil }
             guard !t.isFinite || t - m <= limit else { return nil }
             return m
         }
