@@ -53,15 +53,13 @@ import UniformTypeIdentifiers
         #expect(plist["LSMinimumSystemVersion"] as? String == "14.0")
     }
 
-    /// The type as the app declares it in code, and as Launch Services resolves the extension once the app has been
-    /// registered (it is on a Mac where NativeCAM.app has been launched; a fresh CI machine resolves it to a dynamic type).
-    @Test func projectTypeConformsToJSON() {
-        let declared = UTType(exportedAs: Project.documentTypeIdentifier, conformingTo: .json)
-        #expect(declared.conforms(to: .json))
-        #expect(declared.conforms(to: .data))
-        if let resolved = UTType(filenameExtension: Project.fileExtension), resolved.identifier == Project.documentTypeIdentifier {
-            #expect(resolved.conforms(to: .json))
-            #expect(resolved.preferredFilenameExtension == Project.fileExtension)
-        }
+    /// The type as Launch Services resolves the extension, once NativeCAM.app has been registered (it is on a Mac where
+    /// the app has been launched). A machine that has never registered it, such as CI, knows nothing of the type's
+    /// conformances, so this checks only what's registered; `exportsTheProjectType` checks the declaration itself.
+    @Test func registeredProjectTypeConformsToJSON() {
+        guard let resolved = UTType(filenameExtension: Project.fileExtension),
+              resolved.identifier == Project.documentTypeIdentifier else { return }
+        #expect(resolved.conforms(to: .json))
+        #expect(resolved.preferredFilenameExtension == Project.fileExtension)
     }
 }
