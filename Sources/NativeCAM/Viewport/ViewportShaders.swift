@@ -275,6 +275,46 @@ fragment float4 wall_fragment(HeightOut in [[stage_in]],
     return float4(shade(base, n, in.world, f, 0.03, 16.0), 1.0);
 }
 
+// The bottom of the block: the height field's strip grid laid flat at floorZ, facing down. It carries each
+// vertex's height so the fragment can leave the bottom open exactly where the top surface is cut through
+// (CarvedStockBottom in CAMCore is the same rule on the CPU).
+struct BottomOut {
+    float4 position [[position]];
+    float3 world;
+    float height;
+};
+
+vertex BottomOut bottom_vertex(uint vid [[vertex_id]],
+                               uint iid [[instance_id]],
+                               constant FrameUniforms& f [[buffer(1)]],
+                               constant HeightUniforms& h [[buffer(2)]],
+                               texture2d<float, access::read> tex [[texture(0)]]) {
+    int cols = int(h.dims.x);
+    int rows = int(h.dims.y);
+    float cs = h.dims.z;
+    float floorZ = h.dims.w;
+    int col = int(vid >> 1);
+    int row = int(iid) + int(vid & 1u);
+    float3 world = float3(h.origin.x + float(col) * cs, h.origin.y + float(row) * cs, floorZ);
+    BottomOut o;
+    o.position = f.viewProj * float4(world, 1.0);
+    o.world = world;
+    o.height = hf_at(tex, col, row, cols, rows, floorZ);
+    return o;
+}
+
+fragment float4 bottom_fragment(BottomOut in [[stage_in]],
+                                constant FrameUniforms& f [[buffer(1)]],
+                                constant HeightUniforms& h [[buffer(2)]]) {
+    // Open where the top surface above is at the floor: a through cut or through hole.
+    if (in.height <= h.dims.w + h.origin.w) {
+        discard_fragment();
+    }
+    float band = sin(in.world.z * 2.2);
+    float3 base = h.sideColor.rgb * (1.0 + 0.03 * band);
+    return float4(shade(base, float3(0.0, 0.0, -1.0), in.world, f, 0.03, 16.0), 1.0);
+}
+
 // ---------------------------------------------------------------- rotary blank
 //
 // An indexed rotary job is simulated as one height field per face, each in its face's frame (world coordinates
