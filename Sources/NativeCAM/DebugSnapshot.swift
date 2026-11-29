@@ -124,6 +124,10 @@ enum DebugSnapshot {
                 write(img, to: out.appendingPathComponent("sim-\(preset.rawValue).png"))
             }
         }
+        // The iso view from underneath: the block's bottom face, open under the through cuts.
+        if let img = ViewportRenderer.snapshot(scene: scene, width: 1600, height: 1000, preset: .iso, below: true) {
+            write(img, to: out.appendingPathComponent("sim-below.png"))
+        }
         // A tiled job just as its second tile starts, the first one cut in place.
         if let count = ws.tileCount, count > 1 {
             ws.seek(toTile: 1)

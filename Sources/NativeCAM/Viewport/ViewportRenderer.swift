@@ -1,3 +1,4 @@
+import CAMCore
 import CoreGraphics
 import Foundation
 import Metal
@@ -432,7 +433,7 @@ final class ViewportRenderer {
             }
         }
 
-        // 3. Carved stock: instanced strip grid + four side walls, or a rotary blank turned to its angle.
+        // 3. Carved stock: instanced strip grid + four side walls + bottom, or a rotary blank turned to its angle.
         let carved = heightFieldDrawable
         let faceTexture = carved && heightIsArray ? heightTexture : nil
         let radialReady = radialTexture != nil && scene.rotary?.radial != nil
@@ -486,7 +487,7 @@ final class ViewportRenderer {
             let thickness = max(-hf.floorZ, ViewportMeshes.finitePositive(scene.stockSize.z), 0.001)
             var hu = ViewportHeightUniforms(
                 dims: SIMD4(Float(heightColumns), Float(heightRows), hf.cellSize, hf.floorZ),
-                origin: SIMD4(hf.origin.x, hf.origin.y, thickness, 0.002 + 0.001 * thickness),
+                origin: SIMD4(hf.origin.x, hf.origin.y, thickness, CarvedStockBottom.epsilon(thickness: thickness)),
                 topColor: SIMD4(0.80, 0.665, 0.475, 1),
                 cutColor: SIMD4(0.73, 0.575, 0.395, 1),
                 deepColor: SIMD4(0.56, 0.425, 0.28, 1),
@@ -503,6 +504,10 @@ final class ViewportRenderer {
                                instanceCount: 2, baseInstance: 0)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 2 * heightRows,
                                instanceCount: 2, baseInstance: 2)
+            // The bottom face, open under the through cuts, so the block is closed seen from below.
+            enc.setRenderPipelineState(p.bottom)
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 2 * heightColumns,
+                               instanceCount: heightRows - 1)
         }
 
         // 4. Tool marker (opaque, lit), translated to the tip.
@@ -615,12 +620,18 @@ final class ViewportRenderer {
                        intent: .defaultIntent)
     }
 
-    /// One-shot offscreen render of `scene` from a preset view fitted to the stock.
-    static func snapshot(scene: ViewportScene, width: Int, height: Int, preset: ViewPreset = .iso,
+    /// One-shot offscreen render of `scene` from a preset view fitted to the stock. `below` mirrors the preset's
+    /// elevation under the bed (the iso view seen from underneath), as orbiting below does.
+    static func snapshot(scene: ViewportScene, width: Int, height: Int, preset: ViewPreset = .iso, below: Bool = false,
                          device: MTLDevice? = MTLCreateSystemDefaultDevice()) -> CGImage? {
         guard let r = ViewportRenderer(device: device) else { return nil }
         r.update(scene: scene)
-        r.camera = r.fittedCamera(preset: preset, aspect: Float(width) / Float(max(height, 1)))
+        let aspect = Float(width) / Float(max(height, 1))
+        r.camera = r.fittedCamera(preset: preset, aspect: aspect)
+        if below {
+            r.camera.elevation = -r.camera.elevation
+            r.camera = r.fittedCamera(preset: nil, aspect: aspect)
+        }
         return r.snapshot(width: width, height: height)
     }
 }
@@ -634,6 +645,7 @@ private final class Pipelines {
     let meshBlended: MTLRenderPipelineState
     let heightField: MTLRenderPipelineState
     let walls: MTLRenderPipelineState
+    let bottom: MTLRenderPipelineState
     let rotaryFace: MTLRenderPipelineState
     let rotaryBlank: MTLRenderPipelineState
     let rotaryTube: MTLRenderPipelineState
@@ -717,6 +729,7 @@ private final class Pipelines {
         meshBlended = try pipeline("mesh blended", "mesh_vertex", "mesh_fragment", meshVD, blended: true)
         heightField = try pipeline("height field", "heightfield_vertex", "heightfield_fragment", nil, blended: false)
         walls = try pipeline("walls", "wall_vertex", "wall_fragment", nil, blended: false)
+        bottom = try pipeline("bottom", "bottom_vertex", "bottom_fragment", nil, blended: false)
         rotaryFace = try pipeline("rotary faces", "rotary_face_vertex", "rotary_face_fragment", nil, blended: false)
         rotaryBlank = try pipeline("rotary blank", "rotary_blank_vertex", "rotary_blank_fragment", meshVD, blended: false)
         rotaryTube = try pipeline("rotary radial", "rotary_tube_vertex", "rotary_tube_fragment", nil, blended: false)
