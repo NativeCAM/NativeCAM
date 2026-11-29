@@ -2,6 +2,7 @@
 
 [← Back to the README](../README.md)
 
+- [Opening projects](#opening-projects)
 - [Workflow](#workflow)
 - [Supported files](#supported-files)
 - [Keyboard and mouse](#keyboard-and-mouse)
@@ -26,6 +27,23 @@
 - [Calibrating your machine](#calibrating-your-machine)
 - [Restarting a job partway through](#restarting-a-job-partway-through)
 - [Validating on your machine](#validating-on-your-machine)
+
+## Opening projects
+
+A project is a `.nativecam` file. Double-click one in Finder, choose **Open With ▸ NativeCAM**, or drop it on NativeCAM's Dock icon to open it in its own window. **File ▸ Open…** (**⌘O**) and **File ▸ Open Recent** work as in any Mac app, and **File ▸ New** (**⌘N**) starts an untitled project on your default machine and material. Saving, **Save As…**, autosave and **File ▸ Revert To ▸ Browse All Versions…** are the system's own.
+
+When NativeCAM starts with no project to open, it shows a launch window instead of an empty project:
+
+- **New Project** starts an untitled project, as **File ▸ New** does.
+- **Open…** shows the open panel, showing only NativeCAM projects.
+- **Demo Projects** starts one of the demos: the sign, the 3D relief, the rotary pawn and table leg, and the two nesting jobs.
+- **Recent Projects** lists the projects you opened last; click one to open it.
+
+Opening a project from Finder skips the launch window, and it closes when a project window opens. Projects left open when you quit come back at the next launch, without it. Closing the last project window leaves NativeCAM running; click its Dock icon to bring the launch window back. The **Tool Library** opens only from **Toolpaths ▸ Tool Library** (**⇧⌘T**) or its toolbar button, and isn't reopened on its own at launch.
+
+A project saved by a newer NativeCAM than yours is refused with a message saying so, however you open it.
+
+If Finder doesn't open `.nativecam` files with NativeCAM, move `NativeCAM.app` into `/Applications` and open it once from there, so macOS registers it as the files' owner. A copy of the app elsewhere (an old build, say) can otherwise be the one Finder picks.
 
 ## Workflow
 

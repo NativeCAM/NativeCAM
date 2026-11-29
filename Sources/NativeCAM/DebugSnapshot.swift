@@ -41,6 +41,9 @@ import UniformTypeIdentifiers
 /// bed, then a 24 × 36 in board along Y, one way), saves both to `surfacing/` in the output folder as the sheet does, logs
 /// each one's plan and checks, and draws the sheet (surfacing-sheet.png, surfacing-sheet-custom.png) and a refusal
 /// (surfacing-sheet-refused.png).
+///
+/// With `-NativeCAMSnapshotLaunch YES` it draws the launch window, shown when the app opens with no project, with the
+/// snapshot project as its one recent project (launch-window.png) and with none (launch-window-empty.png).
 enum DebugSnapshot {
     static var requested: (project: String, outDir: String)? {
         let d = UserDefaults.standard
@@ -94,6 +97,14 @@ enum DebugSnapshot {
         }
         if UserDefaults.standard.bool(forKey: "NativeCAMSnapshotRestart") {
             restart(project, out: out, log: log, spin: spin)
+        }
+
+        if UserDefaults.standard.bool(forKey: "NativeCAMSnapshotLaunch") {
+            let none = LaunchActions(newProject: {}, openProject: {}, openRecent: { _ in }, newDemo: { _ in })
+            let recents = [URL(fileURLWithPath: projectPath)]
+            render(LaunchView(recents: recents, actions: none), size: LaunchView.size, out: out, name: "launch-window.png", spin: spin)
+            render(LaunchView(recents: [], actions: none), size: LaunchView.size, out: out, name: "launch-window-empty.png", spin: spin)
+            log("launch window drawn with \(recents.count) recent project and with none")
         }
 
         // 1. The whole window (sidebar, viewport, inspector), as the window server composites it.

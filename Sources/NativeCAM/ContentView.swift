@@ -168,7 +168,7 @@ struct ContentView: View {
                 .disabled(workspace.job?.toolpaths.isEmpty ?? true)
         }
         ToolbarItem(id: "tools", placement: .primaryAction) {
-            Button { openWindow(id: "tool-library") } label: { Label("Tool Library", systemImage: "wrench.and.screwdriver") }
+            Button { openWindow(id: ToolLibraryWindow.id) } label: { Label("Tool Library", systemImage: "wrench.and.screwdriver") }
                 .help("Open the tool library (⇧⌘T)")
         }
         ToolbarItem(id: "inspector", placement: .primaryAction) {
@@ -251,7 +251,7 @@ struct ContentView: View {
             }
         }
         if let v = info["view"] as? String, let preset = ViewPreset(rawValue: v) { workspace.viewPreset = preset }
-        if info["tools"] != nil { openWindow(id: "tool-library") }
+        if info["tools"] != nil { openWindow(id: ToolLibraryWindow.id) }
         if let path = info["import"] as? String { importFiles([URL(fileURLWithPath: path)]) }
         if let i = info["inspector"] as? String { showInspector = i != "hide" }
         if info["optimize"] != nil { optimizeOrder() }
