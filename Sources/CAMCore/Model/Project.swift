@@ -39,6 +39,11 @@ public struct Project: Hashable, Sendable {
     /// drill's helical bore (`DrillParams.helix`), which an older build would ignore and plunge every hole at the bit's size.
     public static let currentFormatVersion = 31
 
+    /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
+    /// Finder opens `.nativecam` files with NativeCAM.
+    public static let fileExtension = "nativecam"
+    public static let documentTypeIdentifier = "com.nativecam.project"
+
     /// The format this project is written as: the oldest one that can hold it.
     public var formatVersion: Int {
         let byHand = stock.rotary != nil && machine.rotary?.turnsByHand == true ? 4 : 1

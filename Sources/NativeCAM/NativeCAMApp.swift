@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 @main
 struct NativeCAMApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var toolLibrary = ToolLibraryStore.shared
     @State private var templates = TemplateLibrary.shared
 
@@ -23,9 +24,12 @@ struct NativeCAMApp: App {
         .defaultSize(width: 1440, height: 900)
         .commands { AppCommands(templates: templates) }
 
-        Window("Tool Library", id: "tool-library") {
+        // Declared after the document scene, and not restorable: it opens from Toolpaths ▸ Tool Library only, never on
+        // its own at launch (#217).
+        Window("Tool Library", id: ToolLibraryWindow.id) {
             ToolLibraryView()
                 .environment(toolLibrary)
+                .background(NotRestorable())
                 // Tool list (280) + editor (380) + preview (280): narrower and the split view pushes the list off the
                 // window's left edge instead of shrinking it.
                 .frame(minWidth: 960, minHeight: 520)
@@ -40,7 +44,7 @@ struct NativeCAMApp: App {
 }
 
 extension UTType {
-    static let nativecamProject = UTType(exportedAs: "com.nativecam.project", conformingTo: .json)
+    static let nativecamProject = UTType(exportedAs: Project.documentTypeIdentifier, conformingTo: .json)
     static let gcodeTap = UTType(filenameExtension: "tap", conformingTo: .plainText) ?? .plainText
 }
 
@@ -80,6 +84,8 @@ struct AppCommands: Commands {
     @Environment(\.newDocument) private var newDocument
 
     var body: some Commands {
+        // The launch window is AppKit, outside every scene, so it borrows this action for its demo projects.
+        let _ = NewDocumentBridge.capture(newDocument)
         CommandGroup(after: .newItem) {
             Button("New Demo Sign Project") { newDocument(NativeCAMDocument(project: .demoSign())) }
             Button("New Demo Relief Project (3D)") { newDocument(NativeCAMDocument(project: .demoRelief())) }
@@ -147,7 +153,7 @@ struct AppCommands: Commands {
             }
             .disabled(actions == nil)
             Divider()
-            Button("Tool Library") { openWindow(id: "tool-library") }
+            Button("Tool Library") { openWindow(id: ToolLibraryWindow.id) }
         }
         CommandGroup(after: .pasteboard) {
             Button("Duplicate") { actions?.duplicate() }

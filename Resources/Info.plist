@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- NativeCAM.app's Info.plist. scripts/build-app.sh copies it into the bundle; Tests/CAMCoreTests/InfoPlistTests.swift
+     checks the document type against Project.documentTypeIdentifier and Project.fileExtension. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>NativeCAM</string>
+  <key>CFBundleDisplayName</key><string>NativeCAM</string>
+  <key>CFBundleIdentifier</key><string>com.nativecam.app</string>
+  <key>CFBundleExecutable</key><string>NativeCAM</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Daniel Smith. GPL-3.0-or-later.</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <!-- No NSDocumentClass: SwiftUI's DocumentGroup supplies the document class. Naming plain NSDocument here hands
+       Finder's opens to a class that can't read anything. -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>NativeCAM Project</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>LSItemContentTypes</key><array><string>com.nativecam.project</string></array>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.nativecam.project</string>
+      <key>UTTypeDescription</key><string>NativeCAM Project</string>
+      <key>UTTypeConformsTo</key><array><string>public.json</string><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>nativecam</string></array></dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.nativecam.toolpath-template</string>
+      <key>UTTypeDescription</key><string>NativeCAM Toolpath Template</string>
+      <key>UTTypeConformsTo</key><array><string>public.json</string><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>nativecamtemplate</string></array></dict>
+    </dict>
+  </array>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.nativecam.gcode-tap</string>
+      <key>UTTypeDescription</key><string>G-code (Mach)</string>
+      <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict><key>public.filename-extension</key><array><string>tap</string></array></dict>
+    </dict>
+  </array>
+</dict>
+</plist>
