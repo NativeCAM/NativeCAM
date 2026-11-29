@@ -62,7 +62,9 @@ curl -H "authorization: Bearer $(cut -d= -f2 .dev.vars)" "http://localhost:8788/
 
 ## Deploying
 
-nativecam.org is a Cloudflare Pages project deployed by direct upload. This site is a second Pages project, `nativecam-validate`, on the same account, with a D1 database and an R2 bucket. Every step that creates something on the account, costs money or touches DNS is the account owner's to do or approve.
+nativecam.org is a Cloudflare Pages project deployed by direct upload. This site is a second Pages project, `nativecam-validate`, on the same account, with a D1 database and an R2 bucket. Steps 1–4 were done on 2026-11-28 (live at https://nativecam-validate.pages.dev); step 5 is the account owner's, in the dashboard. Every step that creates something on the account, costs money or touches DNS is the account owner's to do or approve.
+
+**To redeploy:** `npm run deploy`.
 
 1. **Create the database and bucket** (free tiers: D1 5 GB, R2 10 GB and no egress fees):
    ```bash
