@@ -1,5 +1,6 @@
 ---
 family: rotary
+requires: rotary
 title: Rotary jobs
 ---
 # Rotary jobs

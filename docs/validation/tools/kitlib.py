@@ -13,7 +13,8 @@
 #   - nativecam-cli post docs/validation/projects/prf-coupon.nativecam -o prf-coupon.tap
 #   ---
 #
-# `commands` are run by run-kit.py exactly as printed on the page.
+# `commands` are run by run-kit.py exactly as printed on the page. `controller`
+# and `requires` are read only by web/validate (which tests a machine is shown).
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 

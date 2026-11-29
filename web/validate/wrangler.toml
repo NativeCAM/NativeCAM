@@ -1,0 +1,22 @@
+# Cloudflare Pages project for validate.nativecam.org.
+# Local development (`npm run dev`) runs all of this on this computer with
+# wrangler's local D1 and R2: no Cloudflare account is needed for that.
+# The IDs below are placeholders until the user creates the real D1 database
+# and R2 bucket (see README.md, "Deploying"). No secrets go in this file:
+# ADMIN_TOKEN is set with `wrangler pages secret put`, or in .dev.vars locally.
+name = "nativecam-validate"
+pages_build_output_dir = "public"
+compatibility_date = "2026-03-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nativecam-validate"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "nativecam-validate-photos"
+
+[vars]
+MAX_REPORTS_PER_DAY = "40"

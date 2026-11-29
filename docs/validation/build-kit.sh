@@ -13,6 +13,7 @@
 #    any project fails to post: nothing in the kit is ever written with --force.
 # 4. Builds the handbook's HTML (tools/build-handbook.py) and renders the US Letter
 #    and A4 PDFs with macOS's own WebKit (tools/render-pdf.swift).
+# 5. Rebuilds web/validate's content (web/validate/tools/build-content.py).
 #
 # Needs only the Command Line Tools: swift, python3 and macOS's frameworks.
 # It writes files only. It never talks to a machine.
@@ -54,4 +55,5 @@ if (( pdf )); then
   $B/render-pdf $B/handbook-letter.html $V/NativeCAM-Validation-Handbook.pdf letter
   $B/render-pdf $B/handbook-a4.html $V/NativeCAM-Validation-Handbook-A4.pdf a4
 fi
+python3 web/validate/tools/build-content.py
 echo "Programs and setup sheets: $B/out"

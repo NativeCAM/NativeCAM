@@ -1,0 +1,16 @@
+{
+  "_about": "What each controller can do with a rotary axis, from docs/agents/machines-and-posts.md (\"What each controller can do\"). indexed: yes (the controller turns A), hand (the job stops for you to turn the blank), no. alongY: yes, hand, no. The test for each controller is the handbook page whose front matter says `controller: <id>`.",
+  "controllers": [
+    { "id": "avid-mach4", "label": "Avid Mach4", "group": "Avid / Mach4", "files": ".tap", "indexed": "yes", "g93": true, "alongY": "yes", "verified": true },
+    { "id": "grbl", "label": "Grbl 1.1", "group": "Grbl family", "files": ".nc", "indexed": "hand", "g93": false, "alongY": "hand" },
+    { "id": "grblhal", "label": "grblHAL", "group": "Grbl family", "files": ".nc", "indexed": "yes", "g93": true, "alongY": "yes" },
+    { "id": "fluidnc", "label": "FluidNC", "group": "Grbl family", "files": ".nc", "indexed": "hand", "g93": false, "alongY": "hand" },
+    { "id": "carbide-motion", "label": "Carbide Motion", "group": "Grbl family", "files": ".nc", "indexed": "hand", "g93": false, "alongY": "hand" },
+    { "id": "linuxcnc", "label": "LinuxCNC", "group": "LinuxCNC", "files": ".ngc", "indexed": "yes", "g93": true, "alongY": "yes" },
+    { "id": "masso", "label": "Masso", "group": "Masso", "files": ".nc", "indexed": "hand", "g93": false, "alongY": "hand" },
+    { "id": "centroid", "label": "Centroid CNC12 (Acorn, Oak, Avid EX)", "group": "Centroid", "files": ".cnc", "indexed": "yes", "g93": false, "alongY": "hand" },
+    { "id": "buildbotics", "label": "Buildbotics", "group": "Buildbotics", "files": ".nc", "indexed": "yes", "g93": false, "alongY": "hand" },
+    { "id": "shopbot", "label": "ShopBot (OpenSBP)", "group": "ShopBot", "files": ".sbp", "indexed": "no", "g93": false, "alongY": "no" },
+    { "id": "richauto", "label": "RichAuto DSP", "group": "RichAuto", "files": ".nc", "indexed": "no", "g93": false, "alongY": "no" }
+  ]
+}

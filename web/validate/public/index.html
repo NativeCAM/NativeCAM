@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NativeCAM Validate</title>
+<meta name="description" content="Validate NativeCAM's program files on your own CNC machine, one test and one level at a time, and report what you found.">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/src/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><span class="logo" aria-hidden="true">◎</span> NativeCAM <strong>Validate</strong></a>
+  <nav aria-label="Main">
+    <a href="#/tests">Tests</a>
+    <a href="#/profile">My machine</a>
+    <a href="#/mine">My reports</a>
+    <a href="#/pages">Handbook</a>
+    <a href="#/privacy">Privacy</a>
+  </nav>
+  <div class="overall" id="overall" aria-live="polite"></div>
+</header>
+<main id="app" tabindex="-1"><p class="loading">Loading the handbook…</p></main>
+<footer class="foot">
+  <p><strong>This site never sends anything to a machine.</strong> It guides you; you decide whether a file is fit to run, and you run it. Only Avid Mach4 output has run on a real machine so far.</p>
+  <p id="built"></p>
+</footer>
+<dialog id="dialog"></dialog>
+<noscript><p class="noscript">This site needs JavaScript. The printable handbook is at github.com/NativeCAM/NativeCAM, docs/validation/.</p></noscript>
+</body>
+</html>

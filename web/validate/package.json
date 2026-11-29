@@ -1,0 +1,14 @@
+{
+  "name": "nativecam-validate",
+  "private": true,
+  "type": "module",
+  "description": "validate.nativecam.org: the NativeCAM Validation Handbook as an interactive site",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "content": "python3 tools/build-content.py",
+    "db:local": "wrangler d1 migrations apply nativecam-validate --local",
+    "dev": "npm run content && npm run db:local && wrangler pages dev --port 8788",
+    "test": "npm run content && node --test 'test/*.test.mjs'",
+    "deploy": "npm run content && node --test 'test/*.test.mjs' && wrangler pages deploy --branch main"
+  }
+}
