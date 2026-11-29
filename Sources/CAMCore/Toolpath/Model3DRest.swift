@@ -177,7 +177,7 @@ extension Model3DGenerator {
         guard let exact = TriangleDropCutter(tool: tool, allowance: params.allowance, triangles: triangles(of: s.models)) else { return nil }
         for i in surface.indices where s.surface.covered[i] { surface[i] = -.infinity }
         s.raiseStrips(&surface, allowance: params.allowance)
-        let dropper = CombinedDrop(exact: exact, grid: DropCutter(grid: s.surface, surface: surface, tool: tool))
+        let dropper = CombinedDrop(exact: exact, grid: DropCutter(grid: s.surface, surface: surface, tool: tool, walls: outlineWalls(s, tool: tool)))
         let floor = s.baseZ + params.allowance
         let f = Finishing(setup: s, tool: tool, params: params, dropper: dropper, floor: floor, stepover: stepover, cell: cell,
                           ds: max(s.surface.cellSize, 0.15), tolerance: min(0.01, context.arcTolerance * 2), context: context)

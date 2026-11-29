@@ -431,7 +431,7 @@ enum Model3DGenerator {
             // The strips under a cut-out's tabs stand over the model's edge too: the grid carries them there.
             s.raiseStrips(&surface, allowance: params.allowance)
         }
-        let grid = DropCutter(grid: s.surface, surface: surface, tool: tool)
+        let grid = DropCutter(grid: s.surface, surface: surface, tool: tool, walls: outlineWalls(s, tool: tool))
         let dropper = CombinedDrop(exact: exact, grid: grid)
         let floor = s.baseZ + params.allowance
         let f = Finishing(setup: s, tool: tool, params: params, dropper: dropper, floor: floor, stepover: stepover, cell: cell,
@@ -530,15 +530,25 @@ struct DropCutter: Sendable {
     let radius: Double
     /// Tool profile height above the tip, sampled at `table.count` radii from 0 to `radius`.
     let table: [Float]
+    /// The material round the model at its exact outline (Boundary: Model outline), which the grid alone sees only as
+    /// points at its cell centres (#214).
+    let walls: OutlineWalls?
 
-    init(grid: SurfaceGrid, surface: [Float], tool: Tool) {
+    init(grid: SurfaceGrid, surface: [Float], tool: Tool, walls: OutlineWalls? = nil) {
         self.grid = grid
         self.surface = surface
+        self.walls = walls
         radius = tool.radius
         table = (0...512).map { Float(tool.profileHeight(atRadius: tool.radius * Double($0) / 512) ?? 0) }
     }
 
     func z(at p: Vec2) -> Double {
+        let g = gridZ(at: p)
+        guard let walls else { return g }
+        return max(g, walls.z(at: p))
+    }
+
+    private func gridZ(at p: Vec2) -> Double {
         let g = grid
         let cs = g.cellSize
         let c0 = max(0, Int(((p.x - radius - g.origin.x) / cs).rounded(.up)))
