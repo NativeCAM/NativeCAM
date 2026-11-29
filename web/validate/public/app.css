@@ -142,6 +142,7 @@ table.measure input, table.measure select { padding: 0.25em 0.4em; min-width: 6e
 dialog { width: min(760px, calc(100vw - 16px)); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 12px; padding: 1em 1.3em; background: var(--panel); color: var(--ink); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 dialog h2 { margin-top: 0.2em; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .loading, .noscript { color: var(--muted); }
 ul.pages li { margin: 0.3em 0; }
 

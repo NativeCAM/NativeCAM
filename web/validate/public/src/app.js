@@ -444,6 +444,7 @@ function openReport(t, level, outcome) {
         travel: [p.travel.x, p.travel.y, p.travel.z].some(Boolean) ? `X ${p.travel.x || "?"} Y ${p.travel.y || "?"} Z ${p.travel.z || "?"} ${p.travel.unit}` : "",
       },
       contact: { name: fd.get("name"), email: fd.get("email"), github: fd.get("github") },
+      website: fd.get("website") || "",
     };
     const { errors } = validateReport(report, S.content);
     errBox.replaceChildren(...errors.map((x) => h("p", {}, x)));
@@ -495,6 +496,7 @@ function openReport(t, level, outcome) {
       h("label", { class: "field" }, h("span", {}, "Name"), i_("name", "", { maxlength: 100, autocomplete: "name" })),
       h("label", { class: "field" }, h("span", {}, "Email"), i_("email", "", { type: "email", maxlength: 200, autocomplete: "email" })),
       h("label", { class: "field" }, h("span", {}, "GitHub user"), i_("github", "", { maxlength: 39 })))),
+  h("label", { class: "hp", "aria-hidden": "true" }, "Leave this empty ", h("input", { type: "text", name: "website", tabindex: "-1", autocomplete: "off" })),
   errBox,
   h("div", { class: "actions" },
     h("button", { type: "submit", class: `btn ${fail ? "bad" : "good"}` }, "Send report"),

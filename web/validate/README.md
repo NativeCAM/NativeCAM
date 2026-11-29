@@ -23,6 +23,10 @@ It never sends anything to a machine. It guides a person; the person decides whe
 
 **Reports.** Validated in the browser and again on the server with the same rules (`public/src/report.js`). Up to 6 photos of 8 MB, JPEG or PNG: the browser re-encodes them (dropping EXIF), and the server checks their bytes and strips JPEG APP1–15/COM segments and PNG text/eXIf chunks. Contact details are optional and stored apart from the report's body. Nothing becomes a GitHub issue automatically: `GET /api/admin/reports` gives maintainers each report with an issue draft in the handbook's "Reporting a result" form.
 
+**Spam.** No IP addresses are stored. Instead: a hidden form field bots fill in (the report looks accepted and nothing is stored), a new resume code must be 10 s old before it can report, at most 40 reports a day per code, and site-wide caps of 300 reports and 200 new codes an hour (all in `wrangler.toml`). If that isn't enough once it's live, Cloudflare Turnstile on `POST /api/sessions` is the next step; it needs a site key from the account owner.
+
+**Wording.** The handbook (`back/03-reporting.md`) still tells people to open GitHub issues, and the site shows that page under Handbook. The site's own forms say reports are stored for the maintainers. Changing the handbook's wording to point at the site waits on the maintainer and the user agreeing to it.
+
 ## Running it locally
 
 Needs Python 3, Node 22+ and wrangler 4 (`npm i -g wrangler`). No Cloudflare account: wrangler runs D1 and R2 locally under `.wrangler/`.

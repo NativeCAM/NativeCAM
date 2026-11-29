@@ -77,7 +77,18 @@ async function loadContent(request, env) {
 
 // ------------------------------------------------------------------ handlers
 
+// Spam protection without storing IP addresses: site-wide hourly caps on new
+// resume codes and reports, a resume code must be a little while old before it
+// can report, and a hidden form field that people never fill in (bots do).
+async function overHourlyCap(env, table, name, fallback) {
+  const max = Number(env[name] || fallback);
+  const since = new Date(Date.now() - 3600e3).toISOString();
+  const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE created_at > ?`).bind(since).first();
+  return (row?.n || 0) >= max;
+}
+
 async function createSession(request, env) {
+  if (await overHourlyCap(env, "participants", "MAX_SESSIONS_PER_HOUR", 200)) return error(429, "too many new visitors right now: try again in a while");
   const token = randomId(24);
   const now = new Date().toISOString();
   const id = randomId(12);
@@ -111,11 +122,15 @@ async function postReport(request, env, p) {
   const since = new Date(Date.now() - 86400e3).toISOString();
   const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE participant_id = ? AND created_at > ?").bind(p.id, since).first();
   if ((count?.n || 0) >= max) return error(429, `at most ${max} reports a day`);
+  const minAge = Number(env.MIN_SESSION_AGE_S ?? 10);
+  if (Date.now() - Date.parse(p.created_at) < minAge * 1000) return error(429, "too fast: try again in a few seconds");
+  if (await overHourlyCap(env, "reports", "MAX_REPORTS_PER_HOUR", 300)) return error(429, "too many reports right now: try again in a while");
 
   let form;
   try { form = await request.formData(); } catch { return error(400, "expected multipart/form-data"); }
   const raw = parseJSON(String(form.get("report") || ""));
   if (!raw) return error(400, "report must be JSON");
+  if (raw.website) return json({ id: randomId(12), createdAt: new Date().toISOString(), photos: 0 }, 201); // honeypot: looks accepted, stores nothing
   const { report, errors } = validateReport(raw, await loadContent(request, env));
   const files = form.getAll("photo").filter((f) => typeof f === "object" && f && "arrayBuffer" in f);
   if (files.length > LIMITS.photos) errors.push(`at most ${LIMITS.photos} photos`);

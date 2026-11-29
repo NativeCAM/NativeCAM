@@ -40,7 +40,7 @@ function fakeR2() {
 const ADMIN = "admin-token-for-tests-0123456789";
 function env() {
   return {
-    DB: fakeD1(), PHOTOS: fakeR2(), ADMIN_TOKEN: ADMIN, MAX_REPORTS_PER_DAY: "3",
+    DB: fakeD1(), PHOTOS: fakeR2(), ADMIN_TOKEN: ADMIN, MAX_REPORTS_PER_DAY: "3", MIN_SESSION_AGE_S: "0",
     ASSETS: { fetch: async () => new Response(JSON.stringify(content)) },
   };
 }
@@ -240,6 +240,24 @@ test("deleting my data removes the participant, reports and photos", async () =>
   assert.equal(e.DB.db.prepare("SELECT COUNT(*) AS n FROM participants").get().n, 1);
   assert.equal(e.PHOTOS.m.size, 1);
   assert.equal((await call(e, "GET", "/api/state", { token })).status, 401);
+});
+
+test("spam protection: honeypot, new codes wait, site-wide hourly caps", async () => {
+  const e = env();
+  const token = await session(e);
+  const hp = await call(e, "POST", "/api/reports", { token, body: reportForm({ ...good, website: "http://spam" }) });
+  assert.equal(hp.status, 201, "looks accepted");
+  assert.equal(e.DB.db.prepare("SELECT COUNT(*) AS n FROM reports").get().n, 0, "but nothing is stored");
+  const slow = { ...env(), MIN_SESSION_AGE_S: "60" };
+  const t2 = await session(slow);
+  assert.equal((await call(slow, "POST", "/api/reports", { token: t2, body: reportForm(good) })).status, 429);
+  const capped = { ...env(), MAX_SESSIONS_PER_HOUR: "2" };
+  await session(capped); await session(capped);
+  assert.equal((await call(capped, "POST", "/api/sessions")).status, 429);
+  const busy = { ...env(), MAX_REPORTS_PER_HOUR: "1", MAX_REPORTS_PER_DAY: "10" };
+  const a = await session(busy), b = await session(busy);
+  assert.equal((await call(busy, "POST", "/api/reports", { token: a, body: reportForm(good) })).status, 201);
+  assert.equal((await call(busy, "POST", "/api/reports", { token: b, body: reportForm(good) })).status, 429);
 });
 
 test("unknown routes are 404", async () => {

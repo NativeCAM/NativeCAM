@@ -19,4 +19,7 @@ binding = "PHOTOS"
 bucket_name = "nativecam-validate-photos"
 
 [vars]
-MAX_REPORTS_PER_DAY = "40"
+MAX_REPORTS_PER_DAY = "40"     # per resume code
+MAX_REPORTS_PER_HOUR = "300"   # the whole site
+MAX_SESSIONS_PER_HOUR = "200"  # new resume codes, the whole site
+MIN_SESSION_AGE_S = "10"       # a new resume code waits this long before reporting
