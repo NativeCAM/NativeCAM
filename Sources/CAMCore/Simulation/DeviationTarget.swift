@@ -66,6 +66,32 @@ public struct DeviationTarget: Sendable {
         }
     }
 
+    /// Why `build` would refuse `project`, without simulating: what the app's Compare toggle says when it's disabled.
+    /// Nil when there's something to compare (a model the boundary rules can't place still makes `build` refuse).
+    public static func refusal(for project: Project) -> Refusal? {
+        if project.stock.rotary != nil { return .rotary }
+        if project.sheetCount > 1 { return .sheets }
+        let has3D = project.operations.contains { op in
+            guard op.enabled else { return false }
+            switch op.kind {
+            case .rough3D, .finish3D: return project.shapes(for: op).contains { $0.modelSpec != nil }
+            default: return false
+            }
+        }
+        return has3D ? nil : .noModel
+    }
+
+    /// The target packed for the GPU, a pair per cell: the target Z and the slope's cosine, with the cosine negated on
+    /// surround cells (gouges only) and the Z +infinity where nothing is compared. `DeviationMap`'s value for a cell is
+    /// (height − Z) × |cosine|, kept at or below 0 when the cosine is negative.
+    public func packed() -> [SIMD2<Float>] {
+        var out = [SIMD2<Float>](repeating: SIMD2(.infinity, 1), count: z.count)
+        for i in out.indices where kind[i] != .none {
+            out[i] = SIMD2(z[i], kind[i] == .surround ? -cosine[i] : cosine[i])
+        }
+        return out
+    }
+
     /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
     public static func roughingAllowance(_ project: Project) -> Double? {
         project.operations.compactMap { op -> Double? in

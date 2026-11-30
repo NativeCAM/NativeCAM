@@ -128,6 +128,32 @@ enum DebugSnapshot {
         if let img = ViewportRenderer.snapshot(scene: scene, width: 1600, height: 1000, preset: .iso, below: true) {
             write(img, to: out.appendingPathComponent("sim-below.png"))
         }
+        // Compare (#172) on a flat job with a 3D model: the finished stock coloured by its deviation from the model, from
+        // above and in iso (sim-deviation.png, sim-deviation-iso.png), with the legend and the summary popover
+        // (deviation-legend.png, deviation-summary.png), and the summary logged.
+        if DeviationTarget.refusal(for: project) == nil {
+            ws.setDeviation(true, project: project)
+            let until = Date().addingTimeInterval(120)
+            while ws.deviation?.report == nil && ws.deviationProblem == nil && Date() < until { spin(0.05) }
+            if let problem = ws.deviationProblem { log("deviation: \(problem)") }
+            if let report = ws.deviation?.report {
+                report.lines(units: project.displayUnits).forEach { log("deviation: \($0)") }
+                let compared = ws.viewportScene(project)
+                log("deviation overlay in scene: \(compared.deviation != nil)")
+                for (preset, name) in [(ViewPreset.top, "sim-deviation.png"), (.iso, "sim-deviation-iso.png")] {
+                    if let img = ViewportRenderer.snapshot(scene: compared, width: 1600, height: 1000, preset: preset) {
+                        write(img, to: out.appendingPathComponent(name))
+                    }
+                }
+                render(DeviationLegend(workspace: ws, project: project), size: NSSize(width: 330, height: 170), out: out,
+                       name: "deviation-legend.png", spin: spin)
+                render(DeviationSummary(workspace: ws, project: project), size: NSSize(width: 420, height: 420), out: out,
+                       name: "deviation-summary.png", spin: spin)
+            } else {
+                log("deviation: no summary within 120 s")
+            }
+            ws.setDeviation(false, project: project)
+        }
         // A tiled job just as its second tile starts, the first one cut in place.
         if let count = ws.tileCount, count > 1 {
             ws.seek(toTile: 1)

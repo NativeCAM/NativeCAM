@@ -82,6 +82,25 @@ final class Workspace {
     /// When each of the timeline's turns of the blank starts, so playback never skips one.
     private var turnStarts: [Double] = []
 
+    // Deviation map (#172): Compare in the simulation bar. Worked out in DeviationCompare.swift.
+    /// The simulated stock coloured by how far each cell is from the model.
+    var showDeviation = false
+    /// Compare against the model plus the 3D roughing allowance instead of the model itself.
+    var deviationAgainstAllowance = false
+    /// The tolerance asked for, mm (nil: the default for the project's units). An app setting, never saved in the project.
+    var deviationTolerance: Double? = UserDefaults.standard.object(forKey: Workspace.deviationToleranceKey) as? Double {
+        didSet { UserDefaults.standard.set(deviationTolerance, forKey: Workspace.deviationToleranceKey) }
+    }
+    /// The target and the finished job's summary while Compare is on; nil otherwise.
+    var deviation: DeviationState?
+    /// Why the job can't be compared, while Compare is on.
+    var deviationProblem: String?
+    @ObservationIgnored var deviationTask: Task<Void, Never>?
+    @ObservationIgnored var deviationCache: DeviationCache?
+    @ObservationIgnored var deviationVersion = 0
+    /// A request to move the camera to a point (a worst spot): the viewport takes it once per `id`.
+    var focusRequest: FocusRequest?
+
     // 3D model preview (the models carved into the stock, shown when not simulating)
     private(set) var modelPreview: HeightFieldSnapshot?
     var showModelPreview = true
@@ -280,6 +299,7 @@ final class Workspace {
         turnStarts = s.timeline.steps.filter { $0.turn != nil }.map(\.startTime)
         publishHeights()
         rebuildLines(project)
+        refreshDeviation(project)
         isPlaying = true
     }
 
@@ -294,6 +314,7 @@ final class Workspace {
         simAngle = 0
         rotaryAxis = nil
         turnStarts = []
+        clearDeviation()
         rebuildLines(project)
     }
 
@@ -414,6 +435,7 @@ final class Workspace {
         scene.heightField = heightField ?? (showModelPreview ? modelPreview : nil)
         scene.tool = simTool?.marker
         scene.showStock = true
+        if showDeviation, session != nil, heightField != nil, rotaryAxis == nil { scene.deviation = deviation?.overlay }
         if let session, heightField != nil || radialField != nil, let blank = project.stock.rotary, let axis = rotaryAxis {
             scene.rotary = RotaryBlankView(square: blank.shape == .squareBar, radius: Float(blank.radius), length: Float(blank.length),
                                            axis: axis, angle: Float(simAngle), faceAngles: session.faceAngles.map { Float($0) },
