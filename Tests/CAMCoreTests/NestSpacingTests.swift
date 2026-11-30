@@ -67,7 +67,7 @@ struct NestSpacingTests {
         // Under two bit widths, #188 moves the facing tabs, and still every part keeps every tab.
         let issues = CAMEngine.generate(project).issues
         #expect(issues.contains { $0.message.contains("moved along their loops") })
-        try NestedSheetTabsTests.checkEveryTab("shelf-nested-old-default", project)
+        try NestedSheetTabsTests.checkEveryTab("shelf-nested-old-default", project, collisions: [shelfClampFinding])
     }
 
     /// The shelf nested at the new default, saved (inch and metric) and nested afresh: no tab is moved off a facing
@@ -91,7 +91,7 @@ struct NestSpacingTests {
             let generated = CAMEngine.generate(project)
             let messages = generated.issues.map(\.message) + generated.toolpaths.flatMap { $0.warnings + ($0.notes ?? []) }
             #expect(!messages.contains { $0.contains("moved along their loops") || $0.contains("cut away") }, "\(name): \(messages)")
-            try NestedSheetTabsTests.checkEveryTab(name, project)
+            try NestedSheetTabsTests.checkEveryTab(name, project, collisions: [shelfClampFinding])
         }
     }
 }

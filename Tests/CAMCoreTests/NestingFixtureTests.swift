@@ -37,9 +37,10 @@ struct NestingFixtureTests {
     }
 
     /// Posts each of a job's files for Avid's Mach4 profile and checks it against its golden and the export checks.
-    static func checkFiles(_ project: Project, golden: (Int) -> String, count: Int) throws {
+    static func checkFiles(_ project: Project, golden: (Int) -> String, count: Int, collisions: [String] = []) throws {
         let job = CAMEngine.generate(project)
-        #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error })")
+        let errors = errors(of: job, besides: collisions)
+        #expect(errors.isEmpty, "\(errors)")
         let export = try #require(JobExport.files(project, job: job, date: GoldenPostTests.date))
         try #require(export.files.count == count)
         for (k, file) in export.files.enumerated() {
@@ -114,7 +115,7 @@ struct NestingFixtureTests {
         #expect(p.formatVersion == 16)
         #expect(p.sheetCount == 2)
         #expect(try Project.decode(p.encoded()) == p)
-        try Self.checkFiles(p, golden: { "decoded-nesting-multisheet-v16-sheet-\($0 + 1)" }, count: 2)
+        try Self.checkFiles(p, golden: { "decoded-nesting-multisheet-v16-sheet-\($0 + 1)" }, count: 2, collisions: [shelfClampFinding])
     }
 
     /// The frames and coasters demo nested as `nativecam-cli nest --sheets 10 --evaluations 300` does: 300 layouts with

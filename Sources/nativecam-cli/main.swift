@@ -795,6 +795,7 @@ case "sim":
     var toolpaths: [Toolpath]
     // A project's simulation runs at its run-time estimate's pace, as in the app.
     var estimate: CycleTimeEstimate?
+    var holderIssues: [JobIssue] = []
     let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
     if ["tap", "nc", "gcode", "ngc", "cnc", "txt", "sbp"].contains(ext) {
         if args.contains("--rebind") { fail("--rebind is for a project: a G-code file has no toolpaths to rebind") }
@@ -820,6 +821,7 @@ case "sim":
         let job = CAMEngine.generate(project)
         toolpaths = job.toolpaths
         estimate = job.estimate
+        holderIssues = job.issues.filter { $0.isCollision }
     }
     let cell = option("--cell", in: args).flatMap(Double.init)
     var session = SimulationSession(toolpaths: toolpaths, stock: project.stock,
@@ -846,6 +848,12 @@ case "sim":
     }
     if !session.rapidCollisions.isEmpty {
         print("[error] \(session.rapidCollisions.count) rapid move(s) cut through material")
+    }
+    // The holder collision checks (#169) run with the job: `post` lists each with where and the stickout that clears.
+    if !holderIssues.isEmpty {
+        let errors = holderIssues.filter { $0.severity == .error }.count
+        print("[\(errors > 0 ? "error" : "warning")] \(holderIssues.count) holder collision check(s) failed (\(errors) error(s)): "
+            + "nativecam-cli post lists them")
     }
     if let path = option("--heights", in: args) {
         var data = Data()
