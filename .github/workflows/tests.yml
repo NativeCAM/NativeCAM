@@ -66,7 +66,7 @@ jobs:
       # A golden-file mismatch leaves the new output in .build/golden-actual; keep it to compare.
       - name: Save golden-file mismatches
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: golden-actual
           path: .build/golden-actual
