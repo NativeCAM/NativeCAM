@@ -36,6 +36,7 @@ struct HeightUniforms {
     float4 cutColor;
     float4 deepColor;
     float4 sideColor;
+    float4 deviation; // x: 1 = colour by deviation (#172), y: tolerance (mm), z: cosine of the steep angle
 };
 
 struct BackgroundUniforms {
@@ -197,9 +198,18 @@ vertex HeightOut heightfield_vertex(uint vid [[vertex_id]],
     return o;
 }
 
+// The deviation map's bands (#172), gouge beyond 4x the tolerance to material left beyond 4x: DeviationImage.colors
+// (ColorBrewer RdBu with a neutral grey in the middle), so the 3D view and `sim --deviation-png` agree.
+constant float3 deviationBands[7] = {
+    float3(178, 24, 43) / 255.0, float3(214, 96, 77) / 255.0, float3(244, 165, 130) / 255.0, float3(205, 205, 205) / 255.0,
+    float3(146, 197, 222) / 255.0, float3(67, 147, 195) / 255.0, float3(33, 102, 172) / 255.0,
+};
+
 fragment float4 heightfield_fragment(HeightOut in [[stage_in]],
                                      constant FrameUniforms& f [[buffer(1)]],
-                                     constant HeightUniforms& h [[buffer(2)]]) {
+                                     constant HeightUniforms& h [[buffer(2)]],
+                                     texture2d<float, access::read> tex [[texture(0)]],
+                                     texture2d<float, access::read> target [[texture(1)]]) {
     float floorZ = h.dims.w;
     float eps = h.origin.w;
 
@@ -223,6 +233,30 @@ fragment float4 heightfield_fragment(HeightOut in [[stage_in]],
                                                   * sin(in.world.y * 0.047 + 1.3));
     float grainLine = pow(abs(sin(phase)), 8.0) * strength;
     base *= 1.0 - 0.06 * grainLine * grainAA * (1.0 - cut);
+
+    // Compare (#172): each cell one flat colour from its own height and target, the nearest cell to this point, so no
+    // band is blended across cells. DeviationMap computes the same value on the CPU.
+    if (h.deviation.x > 0.5) {
+        int cols = int(h.dims.x), rows = int(h.dims.y);
+        float cs = h.dims.z;
+        int col = int(round((in.world.x - h.origin.x) / cs));
+        int row = int(round((in.world.y - h.origin.y) / cs));
+        if (col >= 0 && row >= 0 && col < cols && row < rows) {
+            float2 t = target.read(uint2(col, row)).rg;
+            if (isfinite(t.x)) {
+                float d = (hf_at(tex, col, row, cols, rows, floorZ) - t.x) * abs(t.y);
+                if (t.y < 0.0) { d = min(d, 0.0); }
+                float tol = h.deviation.y, a = abs(d);
+                int level = a > 4.0 * tol ? 3 : (a > 2.0 * tol ? 2 : (a > tol ? 1 : 0));
+                int band = d < 0.0 ? -level : level;
+                float3 c = deviationBands[band + 3];
+                // Within tolerance the wood's shading shows through the grey.
+                base = band == 0 ? mix(base, c, 0.55) : c;
+                // Steep cells, whose value is an estimate: a faint diagonal stripe.
+                if (abs(t.y) < h.deviation.z && ((col + row) & 3) == 0) { base *= 0.8; }
+            }
+        }
+    }
 
     float3 n = normalize(in.normal);
     return float4(shade(base, n, in.world, f, 0.05, 24.0), 1.0);

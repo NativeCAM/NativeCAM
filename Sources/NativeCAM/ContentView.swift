@@ -41,9 +41,15 @@ struct ContentView: View {
                     MetalViewport(scene: workspace.viewportScene(project),
                                   preset: Binding(get: { workspace.viewPreset }, set: { workspace.viewPreset = $0 }),
                                   fitRequest: workspace.fitRequest,
+                                  focusRequest: workspace.focusRequest,
                                   interaction: canvas)
                     ViewportOverlay(workspace: workspace, project: project)
                         .padding(10)
+                    if workspace.isSimulating && workspace.showDeviation {
+                        DeviationLegend(workspace: workspace, project: project)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    }
                     if project.shapes.isEmpty && !workspace.isSimulating {
                         EmptyCanvasHint(project: $document.project, workspace: workspace, importAction: importVectors)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -13,6 +13,7 @@ func estimateHelp(_ job: JobResult) -> String {
 struct SimulationBar: View {
     @Bindable var workspace: Workspace
     let project: Project
+    @State private var showDeviationSummary = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -62,6 +63,7 @@ struct SimulationBar: View {
                     Label("Rapid through material", systemImage: "exclamationmark.octagon.fill")
                         .foregroundStyle(.red).font(.callout)
                 }
+                compare
                 Spacer(minLength: 0)
                 if workspace.externalProgramName == nil {
                     Button("Restart Here…") { restartHere() }
@@ -99,6 +101,38 @@ struct SimulationBar: View {
 }
 
 extension SimulationBar {
+    /// Compare (#172): colour the stock by how far it is from the model, with a badge for the finished job's gouges
+    /// that opens its summary.
+    @ViewBuilder var compare: some View {
+        let refusal = DeviationTarget.refusal(for: project)
+        Toggle(isOn: Binding(get: { workspace.showDeviation }, set: { workspace.setDeviation($0, project: project) })) {
+            Label("Compare", systemImage: "square.3.layers.3d.down.right")
+        }
+        .toggleStyle(.button)
+        .disabled(refusal != nil && !workspace.showDeviation)
+        .help(refusal.map(Workspace.problem)
+              ?? "Colour the stock by how far it is from the 3D model: blue where material is left, red where it's cut too deep")
+        if workspace.showDeviation, let state = workspace.deviation {
+            Button { showDeviationSummary.toggle() } label: {
+                if let report = state.report {
+                    if report.hasGouge {
+                        Label("\(report.gougeClusters) gouge\(report.gougeClusters == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                    } else {
+                        Label("No gouges", systemImage: "checkmark.circle")
+                    }
+                } else {
+                    ProgressView().controlSize(.mini)
+                }
+            }
+            .buttonStyle(.borderless)
+            .help("The finished job's gouges and material left, worst first")
+            .popover(isPresented: $showDeviationSummary, arrowEdge: .top) {
+                DeviationSummary(workspace: workspace, project: project)
+            }
+        }
+    }
+
     /// Opens the restart sheet at the pass the play head is in.
     func restartHere() {
         guard let job = workspace.job, let session = workspace.session else { return }

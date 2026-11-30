@@ -35,6 +35,25 @@ struct ViewportScene {
 
     /// Draw the translucent stock box when no height field is present.
     var showStock: Bool = true
+
+    /// While Compare is on in the simulation (#172): the height field tinted by how far each cell is from the model.
+    var deviation: DeviationOverlay? = nil
+}
+
+/// The deviation map's target on the height field's own cells, for the shader to colour the stock by band at the play
+/// head (`DeviationTarget.packed()`).
+struct DeviationOverlay {
+    var columns: Int
+    var rows: Int
+    /// Per cell: the target Z (+infinity where nothing is compared) and the slope's cosine, negative on cells that
+    /// only count gouges.
+    var target: [SIMD2<Float>]
+    /// Bumped whenever `target` changes.
+    var version: Int
+    /// Half-width of the neutral band, mm; the bands beyond it end at 2× and 4×.
+    var tolerance: Float
+    /// Cosine of `DeviationMap.steepAngle`: cells steeper than it are striped as estimated.
+    var steepCosine: Float
 }
 
 struct LineVertex {

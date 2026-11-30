@@ -43,6 +43,8 @@ struct ViewportHeightUniforms {
     var cutColor: SIMD4<Float>
     var deepColor: SIMD4<Float>
     var sideColor: SIMD4<Float>
+    /// The deviation map (#172): x 1 when on, y the tolerance (mm), z the steep cosine, w unused.
+    var deviation: SIMD4<Float> = .zero
 }
 
 struct ViewportRotaryUniforms {

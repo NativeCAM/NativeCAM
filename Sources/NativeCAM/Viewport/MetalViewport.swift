@@ -13,6 +13,8 @@
 //                 The view resets the binding to nil once it has taken the request.
 //   - fitRequest: Any change (e.g. `fitCounter += 1`) re-fits the camera to the stock, keeping the orientation.
 //                 Optional; defaults to 0.
+//   - focusRequest: A new `id` animates the camera to centre on the point, keeping the orientation (the deviation
+//                 map's worst spots). Optional.
 //
 // Default view is iso fitted to the stock. While the user has not moved the camera, a stock-size change
 // re-fits automatically.
@@ -42,23 +44,27 @@ struct MetalViewport: NSViewRepresentable {
     var scene: ViewportScene
     @Binding var preset: ViewPreset?
     var fitRequest: Int
+    var focusRequest: FocusRequest?
     var interaction: ViewportInteractionDelegate?
 
-    init(scene: ViewportScene, preset: Binding<ViewPreset?>, fitRequest: Int = 0, interaction: ViewportInteractionDelegate? = nil) {
+    init(scene: ViewportScene, preset: Binding<ViewPreset?>, fitRequest: Int = 0, focusRequest: FocusRequest? = nil,
+         interaction: ViewportInteractionDelegate? = nil) {
         self.scene = scene
         self._preset = preset
         self.fitRequest = fitRequest
+        self.focusRequest = focusRequest
         self.interaction = interaction
     }
 
     final class Coordinator {
         var lastFitRequest: Int
+        var lastFocus: Int?
         var presetResetPending = false
-        init(lastFitRequest: Int) { self.lastFitRequest = lastFitRequest }
+        init(lastFitRequest: Int, lastFocus: Int?) { self.lastFitRequest = lastFitRequest; self.lastFocus = lastFocus }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(lastFitRequest: fitRequest)
+        Coordinator(lastFitRequest: fitRequest, lastFocus: focusRequest?.id)
     }
 
     func makeNSView(context: Context) -> ViewportMTKView {
@@ -76,6 +82,10 @@ struct MetalViewport: NSViewRepresentable {
         if fitRequest != coordinator.lastFitRequest {
             coordinator.lastFitRequest = fitRequest
             view.requestFit(preset: nil, animated: true)
+        }
+        if let focus = focusRequest, focus.id != coordinator.lastFocus {
+            coordinator.lastFocus = focus.id
+            view.requestFocus(focus.point, radius: focus.radius)
         }
 
         if let requested = preset, !coordinator.presetResetPending {
@@ -163,6 +173,18 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
             pendingFit = (nil, true)
         }
         lastStockSize = scene.stockSize
+        requestRedraw()
+    }
+
+    /// Centre the camera on `point`, close enough to see about `radius` round it, keeping the orientation.
+    func requestFocus(_ point: SIMD3<Float>, radius: Float) {
+        guard let renderer, point.x.isFinite, point.y.isFinite, point.z.isFinite else { return }
+        var to = renderer.camera
+        to.target = point
+        to.distance = min(to.distance, max(radius, 1) / tan(to.fovY / 2))
+        to.distance = min(max(to.distance, ViewportCamera.distanceRange.lowerBound), ViewportCamera.distanceRange.upperBound)
+        if hasDrawnFrame { startTransition(to: to) } else { renderer.camera = to }
+        userMovedCamera = true
         requestRedraw()
     }
 

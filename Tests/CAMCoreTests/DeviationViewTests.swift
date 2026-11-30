@@ -1,0 +1,54 @@
+import Foundation
+import Testing
+@testable import CAMCore
+
+/// What the app's Compare view (#172) reads from the engine: why a job can't be compared, before simulating, and the
+/// target packed for the GPU, which must give the shader exactly `DeviationMap`'s value in every cell.
+struct DeviationViewTests {
+    @Test func theCompareToggleSaysWhyAJobCantBeCompared() throws {
+        #expect(DeviationTarget.refusal(for: try DeviationTests.relief()) == nil)
+        #expect(DeviationTarget.refusal(for: Project.demoSign()) == .noModel)
+        var rotary = try DeviationTests.relief()
+        rotary.stock.rotary = RotaryStock()
+        #expect(DeviationTarget.refusal(for: rotary) == .rotary)
+        // A 3D toolpath that's turned off doesn't count.
+        var off = try DeviationTests.relief()
+        for k in off.operations.indices { off.operations[k].enabled = false }
+        #expect(DeviationTarget.refusal(for: off) == .noModel)
+        // The saved rotary project from the catalog agrees with what `build` refuses.
+        let saved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-finish-v7.nativecam")))
+        #expect(DeviationTarget.refusal(for: saved) == .rotary)
+    }
+
+    /// The shader's formula on the packed target, cell by cell, against `DeviationMap`: model and surround cells, with
+    /// a gouge planted in the surround so the clamp at 0 is exercised.
+    @Test func thePackedTargetGivesTheShaderTheMapsOwnValues() throws {
+        let p = MaterialCornerTests.sunkCross(MaterialCornerTests.ball)
+        let clean = try DeviationTests.compare(p)
+        let (toolpaths, _) = DeviationTests.planted(clean.toolpaths, index: 0, at: Vec2(96, 96), z: -0.5)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        let packed = c.target.packed()
+        #expect(packed.count == c.grid.heights.count)
+        var mismatched = 0, surround = 0, compared = 0, uncompared = 0
+        for i in packed.indices {
+            let t = packed[i], expected = c.map.values[i]
+            guard t.x.isFinite else {
+                uncompared += 1
+                if !expected.isNaN || c.target.kind[i] != .none { mismatched += 1 }
+                continue
+            }
+            compared += 1
+            if t.y < 0 { surround += 1 }
+            if (t.y < 0) != (c.target.kind[i] == .surround) { mismatched += 1 }
+            var d = (max(c.grid.heights[i], c.grid.floorZ) - t.x) * abs(t.y)
+            if t.y < 0 { d = min(d, 0) }
+            if d != expected { mismatched += 1 }
+        }
+        #expect(mismatched == 0)
+        #expect(surround > 0)
+        #expect(compared == c.summary.compared)
+        #expect(uncompared > 0)
+        // The planted gouge reads the same through the packed target.
+        #expect(c.map.values.contains { $0 < -0.4 })
+    }
+}

@@ -66,6 +66,10 @@ final class ViewportRenderer {
     private var heightLayers = 1
     /// True when `heightTexture` is a 2D array (a rotary job's faces).
     private var heightIsArray = false
+    /// The deviation map's target (#172), (target Z, cosine) per height-field cell.
+    private var deviationTexture: MTLTexture?
+    private var deviationVersion: Int?
+    private lazy var emptyPair: MTLTexture? = emptyTexture(array: false, format: .rg32Float)
 
     // Radial grid (wrapped toolpaths): columns along the blank, rows round it.
     private var radialTexture: MTLTexture?
@@ -136,6 +140,13 @@ final class ViewportRenderer {
             heightVersion = nil
             heightColumns = 0
             heightRows = 0
+        }
+
+        if let dev = new.deviation {
+            if dev.version != deviationVersion || deviationTexture == nil { uploadDeviation(dev) }
+        } else if deviationTexture != nil {
+            deviationTexture = nil
+            deviationVersion = nil
         }
 
         if let rad = new.rotary?.radial {
@@ -256,6 +267,28 @@ final class ViewportRenderer {
         heightIsArray = array
     }
 
+    /// Uploads the deviation map's target as an rg32Float texture the size of the height field.
+    private func uploadDeviation(_ d: DeviationOverlay) {
+        deviationVersion = d.version
+        guard d.columns >= 1, d.rows >= 1, d.columns <= 16384, d.rows <= 16384, d.target.count >= d.columns * d.rows else {
+            deviationTexture = nil
+            return
+        }
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rg32Float, width: d.columns, height: d.rows, mipmapped: false)
+        desc.usage = .shaderRead
+        desc.storageMode = device.hasUnifiedMemory ? .shared : .managed
+        guard let tex = device.makeTexture(descriptor: desc) else {
+            deviationTexture = nil
+            return
+        }
+        tex.label = "viewport deviation target v\(d.version)"
+        d.target.withUnsafeBytes { raw in
+            tex.replace(region: MTLRegionMake2D(0, 0, d.columns, d.rows), mipmapLevel: 0, withBytes: raw.baseAddress!,
+                        bytesPerRow: d.columns * MemoryLayout<SIMD2<Float>>.stride)
+        }
+        deviationTexture = tex
+    }
+
     /// Uploads the radial grid as a 2D texture: one column per station along the blank, one row per angle.
     private func uploadRadial(_ r: RadialSnapshot) {
         guard r.columns >= 2, r.rows >= 3, r.columns <= 16384, r.rows <= 16384, r.radii.count >= r.columns * r.rows,
@@ -280,14 +313,16 @@ final class ViewportRenderer {
         radialRows = r.rows
     }
 
-    private func emptyTexture(array: Bool) -> MTLTexture? {
-        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r32Float, width: 1, height: 1, mipmapped: false)
+    private func emptyTexture(array: Bool, format: MTLPixelFormat = .r32Float) -> MTLTexture? {
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: 1, height: 1, mipmapped: false)
         if array { desc.textureType = .type2DArray; desc.arrayLength = 1 }
         desc.usage = .shaderRead
         guard let tex = device.makeTexture(descriptor: desc) else { return nil }
-        var zero: Float = 0
-        tex.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, slice: 0, withBytes: &zero,
-                    bytesPerRow: MemoryLayout<Float>.stride, bytesPerImage: MemoryLayout<Float>.stride)
+        // +infinity: nothing compared, should a pair texture ever be read.
+        var texel: [Float] = [.infinity, 1]
+        let size = format == .rg32Float ? 2 * MemoryLayout<Float>.stride : MemoryLayout<Float>.stride
+        tex.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, slice: 0, withBytes: &texel,
+                    bytesPerRow: size, bytesPerImage: size)
         return tex
     }
 
@@ -492,10 +527,17 @@ final class ViewportRenderer {
                 cutColor: SIMD4(0.73, 0.575, 0.395, 1),
                 deepColor: SIMD4(0.56, 0.425, 0.28, 1),
                 sideColor: SIMD4(0.71, 0.56, 0.385, 1))
+            // Compare (#172), only when the target was built on these very cells.
+            let deviation = scene.deviation.flatMap { d in
+                d.columns == heightColumns && d.rows == heightRows ? deviationTexture.map { (d, $0) } : nil
+            }
+            if let (d, _) = deviation { hu.deviation = SIMD4(1, d.tolerance, d.steepCosine, 0) }
             enc.setDepthStencilState(p.depthWrite)
             enc.setVertexBytes(&hu, length: MemoryLayout<ViewportHeightUniforms>.stride, index: 2)
             enc.setFragmentBytes(&hu, length: MemoryLayout<ViewportHeightUniforms>.stride, index: 2)
             enc.setVertexTexture(tex, index: 0)
+            enc.setFragmentTexture(tex, index: 0)
+            enc.setFragmentTexture(deviation?.1 ?? emptyPair, index: 1)
             enc.setRenderPipelineState(p.heightField)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 2 * heightColumns,
                                instanceCount: heightRows - 1)
