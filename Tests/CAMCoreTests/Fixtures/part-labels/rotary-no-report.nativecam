@@ -1,0 +1,58 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 3,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 101.6,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Rotary no report",
+  "notes" : "",
+  "operations" : [
+
+  ],
+  "shapes" : [
+
+  ],
+  "stock" : {
+    "clearanceHeight" : 15.601024484276616,
+    "height" : 50.8,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "diameter" : 50.8,
+      "length" : 304.79999999999995,
+      "shape" : "squareBar"
+    },
+    "thickness" : 25.4,
+    "width" : 304.79999999999995,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

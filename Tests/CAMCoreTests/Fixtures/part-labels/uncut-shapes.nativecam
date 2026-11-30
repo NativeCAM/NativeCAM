@@ -1,0 +1,438 @@
+{
+  "additionalSheets" : [
+    {
+      "height" : 609.5999999999999,
+      "width" : 609.5999999999999
+    }
+  ],
+  "displayUnits" : "inch",
+  "formatVersion" : 16,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Uncut shapes",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "1790AB00-0000-4000-8000-000000000020",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 6.35,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket plaque",
+      "shapeIDs" : [
+        "1790AB00-0000-4000-8000-000000000005"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "1790AB00-0000-4000-8000-000000000021",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "sampleSpacing" : 0.25
+          }
+        }
+      },
+      "name" : "V-carve text",
+      "shapeIDs" : [
+        "1790AB00-0000-4000-8000-000000000006"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 10.998199999999999,
+        "id" : "4E415449-5645-4341-4D00-000000000005",
+        "includedAngle" : 60,
+        "name" : "60° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 23.6982,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "1790AB00-0000-4000-8000-000000000022",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.549999999999997,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out parts",
+      "shapeIDs" : [
+        "1790AB00-0000-4000-8000-000000000001",
+        "1790AB00-0000-4000-8000-000000000002",
+        "1790AB00-0000-4000-8000-000000000003",
+        "1790AB00-0000-4000-8000-000000000007",
+        "1790AB00-0000-4000-8000-000000000008",
+        "1790AB00-0000-4000-8000-000000000009"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : false,
+      "id" : "1790AB00-0000-4000-8000-000000000023",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.549999999999997,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out back",
+      "shapeIDs" : [
+        "1790AB00-0000-4000-8000-000000000010"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000001",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 152.39999999999998,
+          "width" : 203.2
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf 1",
+      "position" : {
+        "x" : 127,
+        "y" : 101.6
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000002",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 152.39999999999998,
+          "width" : 203.2
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf 2",
+      "position" : {
+        "x" : 381,
+        "y" : 101.6
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000003",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 254,
+          "width" : 152.39999999999998
+        }
+      },
+      "layer" : "Default",
+      "name" : "Side",
+      "position" : {
+        "x" : 127,
+        "y" : 381
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000004",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 101.6,
+          "width" : 101.6
+        }
+      },
+      "layer" : "Default",
+      "name" : "Spare outline",
+      "position" : {
+        "x" : 355.59999999999997,
+        "y" : 330.2
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000005",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 76.19999999999999,
+          "width" : 101.6
+        }
+      },
+      "layer" : "Default",
+      "name" : "Plaque",
+      "position" : {
+        "x" : 508,
+        "y" : 330.2
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000006",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 38.099999999999994,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "TOP"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Label text",
+      "position" : {
+        "x" : 406.4,
+        "y" : 508
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000007",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 76.19999999999999,
+          "width" : 152.39999999999998
+        }
+      },
+      "layer" : "Default",
+      "name" : "Apron",
+      "position" : {
+        "x" : 711.1999999999999,
+        "y" : 127
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000008",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 254,
+          "width" : 203.2
+        }
+      },
+      "layer" : "Default",
+      "name" : "Door",
+      "position" : {
+        "x" : 152.39999999999998,
+        "y" : 177.79999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "sheet" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000009",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 101.6,
+          "width" : 203.2
+        }
+      },
+      "layer" : "Default",
+      "name" : "Drawer front",
+      "position" : {
+        "x" : 431.79999999999995,
+        "y" : 101.6
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "sheet" : 1
+    },
+    {
+      "id" : "1790AB00-0000-4000-8000-000000000010",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 203.2,
+          "width" : 203.2
+        }
+      },
+      "layer" : "Default",
+      "name" : "Back",
+      "position" : {
+        "x" : 431.79999999999995,
+        "y" : 406.4
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "sheet" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 10,
+    "height" : 609.5999999999999,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "plywood",
+    "materialName" : "Plywood",
+    "plungeHeight" : 2,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
