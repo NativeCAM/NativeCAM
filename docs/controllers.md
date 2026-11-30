@@ -109,7 +109,11 @@ On export, NativeCAM reads the file it's about to save back and checks it before
 - **Against the toolpaths.** Every cutting move, arc direction and centre, feed, dwell, tool and spindle speed is compared with what the toolpaths asked for, and on a rotary job, the angle the blank is at (its A position, or the angle the last pause asked for when it's turned by hand) and every inverse-time F. This catches post bugs a simulation of the toolpaths can't, such as doubled coordinates or a dwell in the wrong unit.
 - **Against the machine.** The whole program, retracts and park included, is measured against the machine's travel. A program that moves further in X or Y than the travel, or whose Z span plus the longest stickout is more than the Z travel, is an error naming the axis and how far over it is: it can't run wherever the work is zeroed. That covers a move too far below the program's highest point to reach.
 
-Errors here or in the job's checks ask you to confirm before exporting; the command line refuses to write the file, and exits with status 1, without `--force`. Warnings stop neither.
+Before the save panel, Export shows every check that remains, the job's and the file's, grouped by toolpath (see [Checks](using-nativecam.md#checks)):
+
+- **Errors block.** The sheet lists them and there's no way to export until they're fixed, for a group, a selection, an air cut or a restart too: a check under one toolpath can concern another. The command line refuses the file the same way, and exits with status 1, unless you pass `--force`.
+- **Warnings have to be acknowledged** with **Acknowledge and Export…**, on every export. Nothing is remembered and no check is changed. Return doesn't acknowledge: click the button. Esc cancels. The command line prints warnings and writes the file.
+- **Information** is listed, folded, and needs nothing. With only information, Export goes straight to the save panel.
 
 **File ▸ Export Restart…** (**⌥⇧⌘E**) saves the rest of a job from a toolpath, a pass or a line of the full file, for after a broken bit, a power cut or an E-stop. It goes through the same post and checks, with the full file's rotary state, and a stop over the restart point before it feeds down. See [Restarting a job partway through](using-nativecam.md#restarting-a-job-partway-through).
 

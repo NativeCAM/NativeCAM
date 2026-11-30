@@ -546,21 +546,20 @@ struct ContentView: View {
         guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
         guard let output = JobExport.files(project, job: job, airCut: height) else { return noPost() }
         let post = output.post
-        // Problems in the job, then in each file itself: read back against the controller and the toolpaths.
-        let jobErrors = job.issues.filter { $0.severity == .error }.map { "• \($0.operation.map { "\($0): " } ?? "")\($0.message)" }
-        var fileLines: [String] = []
-        var fileErrors = false
+        // The job's checks, then each file's own: read back against the controller, the toolpaths and the machine.
+        var fileIssues: [(file: String?, issue: GCodeCheck.Issue)] = []
         var allChecks: [GCodeCheck.Issue] = []
-        for file in output.files {
+        for (n, file) in output.files.enumerated() {
             let checks = GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: file.project, dialect: post.dialect)
             allChecks += checks
-            let shown = checks.filter { $0.severity != .info }
-            fileErrors = fileErrors || shown.contains { $0.severity == .error }
-            let label = output.files.count > 1 ? "G-code\(file.suffix ?? "")" : "G-code"
-            fileLines += shown.map { "• \(label): \($0.text)" }
+            let label = output.files.count > 1 ? (file.suffix ?? "File \(n + 1)") : nil
+            fileIssues += checks.map { (label, $0) }
         }
-        let errors = !jobErrors.isEmpty || fileErrors
-        guard confirmChecks(jobErrors + fileLines, errors: errors, what: errors ? "job" : "file") else { return }
+        let review = ExportReview(jobIssues: job.issues, fileIssues: fileIssues, operations: project.operations)
+        let files = output.files.count
+        let what = (height == nil ? "" : "the air cut, ") + (files > 1 ? "these \(files) files" : "this file")
+            + (job.tiling != nil || job.sheets != nil ? " and their setup sheet" : "")
+        guard ExportChecks.confirm(review, what: what) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension, conformingTo: .plainText) ?? .plainText]
         let base = project.name.isEmpty ? "Untitled" : project.name
@@ -641,26 +640,6 @@ struct ContentView: View {
         return job
     }
 
-    /// Shows what the checks found before saving: errors ask "Export Anyway?", warnings "Export". Returns false to stop.
-    private func confirmChecks(_ lines: [String], errors: Bool, what: String = "file") -> Bool {
-        guard !lines.isEmpty else { return true }
-        var lines = lines
-        if lines.count > 10 { lines = Array(lines.prefix(10)) + ["• …and \(lines.count - 10) more"] }
-        let confirm = NSAlert()
-        confirm.messageText = errors ? "This \(what) has errors" : "Check before running this \(what)"
-        confirm.informativeText = lines.joined(separator: "\n") + (errors ? "\n\nExport anyway?" : "")
-        if errors {
-            confirm.addButton(withTitle: "Cancel")
-            confirm.addButton(withTitle: "Export Anyway")
-            confirm.alertStyle = .critical
-            return confirm.runModal() == .alertSecondButtonReturn
-        }
-        confirm.addButton(withTitle: "Export")
-        confirm.addButton(withTitle: "Cancel")
-        confirm.alertStyle = .warning
-        return confirm.runModal() == .alertFirstButtonReturn
-    }
-
     /// Export Group… / Export Selected Toolpaths…: the full job cut down to those toolpaths (`JobSubset`), never
     /// generated on its own. When the file assumes earlier toolpaths were cut, it offers to retract fully between cuts,
     /// which generates the job again with full retracts for this export. Saves the file(s) and a setup sheet beside them.
@@ -701,9 +680,11 @@ struct ContentView: View {
             default: return
             }
         }
-        let jobErrors = job.issues.filter { $0.severity == .error }.map { "• \($0.operation.map { "\($0): " } ?? "")\($0.message)" }
-        let shown = output.issues.filter { $0.severity != .info }
-        guard confirmChecks(jobErrors + shown.map { "• \($0.text)" }, errors: !jobErrors.isEmpty || shown.contains { $0.severity == .error })
+        // The checks of the job the file is cut from (generated again with full retracts, when asked): the subset's
+        // toolpaths' warnings, and every error, whichever toolpath it's under; then the subset's own and its files'.
+        let review = ExportReview(jobIssues: output.job.issues, fileIssues: output.issues.map { (nil, $0) },
+                                  operations: project.operations, scope: Set(output.included.map(\.id)))
+        guard ExportChecks.confirm(review, what: "the \(subset.label)" + (output.files.count > 1 ? " (\(output.files.count) files)" : ""))
         else { return }
         let post = output.post
         let panel = NSSavePanel()
@@ -741,28 +722,15 @@ struct ContentView: View {
         }
     }
 
-    /// Saves a restart file from the restart sheet, after showing what its checks found (errors ask first, as Export does).
+    /// Saves a restart file from the restart sheet, after reviewing what's left to check, as Export does: the job's
+    /// checks on the toolpaths the restart cuts (and every error in the job), then the restart's own and its file's.
     private func saveRestart(_ output: Restart.Output) {
-        let shown = output.issues.filter { $0.severity != .info }
-        if !shown.isEmpty {
-            let errors = shown.contains { $0.severity == .error }
-            var lines = shown.map { "• \($0.text)" }
-            if lines.count > 10 { lines = Array(lines.prefix(10)) + ["• …and \(lines.count - 10) more"] }
-            let confirm = NSAlert()
-            confirm.messageText = errors ? "This restart has errors" : "Check before running this restart"
-            confirm.informativeText = lines.joined(separator: "\n") + (errors ? "\n\nExport anyway?" : "")
-            if errors {
-                confirm.addButton(withTitle: "Cancel")
-                confirm.addButton(withTitle: "Export Anyway")
-                confirm.alertStyle = .critical
-                guard confirm.runModal() == .alertSecondButtonReturn else { return }
-            } else {
-                confirm.addButton(withTitle: "Export")
-                confirm.addButton(withTitle: "Cancel")
-                confirm.alertStyle = .warning
-                guard confirm.runModal() == .alertFirstButtonReturn else { return }
-            }
-        }
+        // Never from toolpaths made before an edit (Restart Here opens the sheet on the job as it was).
+        guard let job = jobForExport() else { return }
+        let cut = Set(output.toolpaths.map(\.sourceOperationID))
+        let review = ExportReview(jobIssues: job.issues, fileIssues: output.issues.map { (nil, $0) }, operations: project.operations,
+                                  scope: cut)
+        guard ExportChecks.confirm(review, what: "the restart") else { return }
         let ext = output.post.fileExtension
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: ext, conformingTo: .plainText) ?? .plainText]
