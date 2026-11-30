@@ -458,7 +458,7 @@ case "post":
         do { try html.write(toFile: sheet, atomically: true, encoding: .utf8) } catch { fail("Can't write \(sheet): \(error)") }
         print("Setup sheet -> \(sheet)")
     }
-    // Errors in the job's own checks stop it as G-code check errors do, as the app's "Export Anyway?" does; warnings
+    // Errors in the job's own checks stop it as G-code check errors do, as they block the app's Export; warnings
     // and notes don't.
     let jobErrors = job.issues.filter { $0.severity == .error }.count
     let fileErrors = checks.filter { $0.severity == .error }.count
