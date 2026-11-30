@@ -30,16 +30,43 @@ jobs:
           xcode-select -p
           swift --version
 
+      # Restore SwiftPM's build trees from the newest cache saved on main: .build/tests (scripts/test.sh, -O)
+      # and .build/debug (swift build). Every run restores; only pushes to main save, at the end.
+      # Golden-file mismatches are never cached, so a stale one can't come back as this run's artifact.
+      - name: Restore the SwiftPM build cache
+        id: spm-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build
+            !.build/golden-actual
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-spm-${{ hashFiles('Package.swift') }}-
+            ${{ runner.os }}-spm-
+
       - name: Run the tests
-        run: scripts/test.sh
+        run: |
+          rm -rf .build/golden-actual
+          scripts/test.sh
 
       - name: Build the app and the command-line tool
         run: swift build
 
+      # Pushes to main only: a cache per pull-request run would be about a gigabyte each and fill the 10 GB limit.
+      - name: Save the SwiftPM build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build
+            !.build/golden-actual
+          key: ${{ steps.spm-cache.outputs.cache-primary-key }}
+
       # A golden-file mismatch leaves the new output in .build/golden-actual; keep it to compare.
       - name: Save golden-file mismatches
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: golden-actual
           path: .build/golden-actual
