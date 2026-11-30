@@ -2101,7 +2101,6 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         case let .moulding(p):
             let turned = p.finish.cutsInChosenDirection || p.roughing.map { $0.rough3D.directionInUse != $0.rough3D.defaultDirection } == true
             own = turned ? PassDirection.formatVersion : MouldingParams.formatVersion
-        default: own = 1
         }
         return max(own, indexAngles == nil ? 1 : 3, bits)
     }
