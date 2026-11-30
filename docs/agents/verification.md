@@ -39,13 +39,16 @@ What each severity means, and what to do:
 |---|---|---|
 | `error` | Writes no G-code, exits 1 | Fix the project. If you can't, report it. **Never `--force`** |
 | `warning` | Writes the file | Read it, fix it when the fix is clear (a feed the chip-load check suggests, a design too big for the board), and report any you leave |
-| `info` | Writes the file | Pass on the ones that ask the human to do something (measure the rotary's centre height, jog the rotary to check its direction, change the bit between files) | `Cuts through the material (…)` is reported for a cut down to exactly the material's bottom too, not only past it. `Holds its floor at … deep, …` means a 3D toolpath was stopped above a cut-out's tabs: check the model is meant to be left uncut below that, for the cut-out to finish.
+| `info` | Writes the file | Pass on the ones that ask the human to do something (measure the rotary's centre height, the spindle's nut height at the top of Z, or the rotary's chuck, headstock and tailstock, jog the rotary to check its direction, change the bit between files) | `Cuts through the material (…)` is reported for a cut down to exactly the material's bottom too, not only past it. `Holds its floor at … deep, …` means a 3D toolpath was stopped above a cut-out's tabs: check the model is meant to be left uncut below that, for the cut-out to finish.
 
 **Errors about the machine and the bit** ([#151](https://github.com/NativeCAM/NativeCAM/issues/151)). `post` refuses these and exits 1; in the app, Export lists them and won't write the file:
 
 - `The program moves … in X, retracts and park included, … more than the machine's … of X travel.` (or Y). The program can't fit on the machine, wherever the work is zeroed. Make it smaller, nest or tile it, or check the machine's travel.
 - `The program spans … in Z; with … of tool sticking out that's … more than the machine's … of Z travel.` The lowest move is out of reach of the highest with that bit. Check the Z travel, the park and safe heights, and the stickout.
 - `Depth … is more than … sticks out of the collet (…), so the collet nut would hit the stock.` On a 2.5D toolpath. Cut shallower, or ask the human to let the bit out further and set its stickout.
+- `The collet nut (ø…, <holder>) would hit the model … deep at X …, Y …, Z … (move n; m moves in all). Let the bit out to at least … and set its stickout …` (also `the spindle nose`, `the spindle body`, `material still standing here (not the model)`, `a clamp`, `the rotary's chuck`, and on a rotary job `X …, A …° …`). The holder collision checks ([#169](https://github.com/NativeCAM/NativeCAM/issues/169)): a part above the bit would go into something. Ask the human to let the bit out (and set its stickout), fit a slimmer nut, rough first, move the clamp, or keep the toolpath from the blank's end. Don't change the stickout in the project yourself unless the human says the bit really is out that far. `(…, default, not measured)` means the holder is NativeCAM's default: say so when you hand over.
+- `The shank of '…' (ø…) above its flutes would rub the model …`. A shank wider than the cutter in a narrow, deep feature; a longer stickout doesn't help.
+- `… is … above the spoilboard, but the gantry's underside is only …` / `At its highest (safe Z) the tip has to be … above the spoilboard, but …` / `At its lowest the tip has to be …`. The work under a measured gantry, and the Z travel with the nut's measured height at the top of Z.
 - `Cuts round the model to within a tab thickness of the material's bottom, … and its floor can't be held a tab thickness up` / `Cuts to … deep, below the floor held for the tabs of “…”`. A 3D roughing or finishing would cut the part free before its tabbed cut-out holds it ([#155](https://github.com/NativeCAM/NativeCAM/issues/155)). Make the tabs thinner, lift the model, or set the 3D toolpath's boundary to `model`. Never `--force` it.
 
 **Warnings that should stop a hand-over until the human has seen them**, because the file is written anyway:
@@ -66,6 +69,7 @@ For what each check covers, see [Export checks](../controllers.md#export-checks-
 `nativecam-cli sim` carves a heightmap with each bit's true shape (see [Command line](cli.md#sim)):
 
 - **Rapids through material.** `[error] n rapid move(s) cut through material` is a crash waiting to happen. `sim` still exits 0, so grep its stdout for `[error]`.
+- **Holder collisions.** `[error] n holder collision check(s) failed …` counts the collision checks `post` lists in full (the nut, the spindle or the shank into something).
 - **Removed volume.** `Removed 82.8 cm³ of material`. Compare it with what the design should remove (a pocket's area × depth, say). A figure near zero means the toolpaths cut nothing. On a rotary job, each face's removal is reported on its own.
 - **The picture.** `--png` writes the heightmap, shaded, and darker where deeper. Look at it: holes where holes should be, nothing cut where nothing should be, letters the right way round.
 - **Before and after.** To measure how much a change alters the part, simulate both G-code files on the same grid and compare the heightmaps:

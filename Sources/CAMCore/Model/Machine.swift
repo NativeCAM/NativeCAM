@@ -137,6 +137,9 @@ public struct RotaryAxis: Hashable, Codable, Sendable {
     /// How fast the axis turns on a rapid (G0) move, degrees per minute; nil until it's set. Run-time estimates and
     /// the simulation use it for each turn (Mach4: Configure ▸ Control ▸ Motors ▸ the A motor's velocity).
     public var turnSpeed: Double?
+    /// The chuck, headstock and tailstock past the blank's ends, for the collision checks (#169); nil until they're
+    /// measured. Format 32.
+    public var fixtures: RotaryFixtures?
 
     public init(letter: Letter = .a, alignment: Alignment = .x, reversed: Bool = false, centerHeight: Double? = nil,
                 manualIndexing: Bool? = nil, turnSpeed: Double? = nil) {
@@ -228,6 +231,9 @@ public struct MachineProfile: Hashable, Codable, Sendable {
     public var customPost: VectricPost?
     /// The machine's rotary axis; nil when it has none (every older file).
     public var rotary: RotaryAxis?
+    /// The spindle assembly, clearances and heights the collision checks use (#169); nil = the defaults, which aren't
+    /// written. Format 32.
+    public var layout: MachineLayout?
 
     public var driveTier: DriveTier { drive ?? .nema34 }
     public var axisAcceleration: Vec3 {

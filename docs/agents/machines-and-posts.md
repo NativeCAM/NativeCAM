@@ -108,6 +108,7 @@ A rotary job needs a rotary axis on the machine and a rotary blank in the stock 
 | `centerHeight` | no | The chuck centre's height above the spoilboard, mm. Without it the Z-travel check can't run, and `post` says so |
 | `manualIndexing` | no | `true` when the blank is turned by hand: each A move becomes an `M0` pause (format 4) |
 | `turnSpeed` | no | Degrees per minute on a rapid turn; until set, estimates assume 90° a second and `post` warns where it slows the cut |
+| `fixtures` | no | Format 32: the measured `chuckDiameter`, `chuckLength`, `headstockTop`, `headstockLength`, `noTailstock`, `centreDiameter`, `centreLength`, `tailstockTop`, `tailstockLength` (mm, tops above the axis). The collision checks keep the bit and holder clear of those that are set; until then `post` says they aren't checked |
 
 Setting a rotary axis makes the project format 2 at least, and rotary stock makes it 3.
 
@@ -125,7 +126,7 @@ Rounding needs a driven axis. 3D rotary roughing and finishing need a driven axi
 
 **Rules for an agent on rotary jobs:**
 
-- Don't set `reversed`, `centerHeight` or `turnSpeed` from a guess. Ask the human, or leave them unset and pass on `post`'s notes.
+- Don't set `reversed`, `centerHeight`, `turnSpeed` or `fixtures` (or `machine.layout`) from a guess. Ask the human, or leave them unset and pass on `post`'s notes.
 - **Which way Avid's rotary turns for +A hasn't been confirmed on a machine**, along X or along Y. Pass on `post`'s note to jog the axis positive before the first wrapped cut, word for word.
 - On faces, the blank is cut at each angle in `indexAngles`, turning at safe Z. Make `clearanceHeight` clear a square bar's corners: at least (√2 − 1) × the radius plus the link safe distance.
 - The rotary check (`calibrate rotary`) times the turn speed and `G93`. The human runs it, with no stock in the chuck.

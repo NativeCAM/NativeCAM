@@ -70,6 +70,9 @@ struct CheckLines: View {
     /// Show the toolpath each check names (the job's checks).
     var showOperation = false
     @Binding var showAll: Bool
+    /// For a check's one-click fix (#169): the units its button shows, and what applies it.
+    var units: LengthUnit?
+    var applyFix: (JobIssue.Fix) -> Void = { _ in }
     static let limit = 20
 
     var body: some View {
@@ -85,11 +88,17 @@ struct CheckLines: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if showOperation, let op = issue.operation { Text(op).font(.caption).foregroundStyle(.secondary) }
                         Text(issue.message).font(.callout).lineLimit(1...6).fixedSize(horizontal: false, vertical: true)
+                        if let units, let fix = issue.fix, case let .setStickout(_, number, mm) = fix {
+                            // The human's click sets it: nothing else writes a stickout (#169).
+                            Button("Set stickout to \(units.format(mm)) \(units.symbol)") { applyFix(fix) }
+                                .controlSize(.small)
+                                .help("Sets T\(number)'s stickout in every toolpath that uses it. Let the bit out this far in the collet before running.")
+                        }
                     }
                 } icon: {
                     Image(systemName: issue.severity.symbol).foregroundStyle(issue.severity.tint)
                 }
-                .accessibilityElement(children: .ignore)
+                .accessibilityElement(children: issue.fix == nil ? .ignore : .contain)
                 .accessibilityLabel("\(issue.severity.spokenName): \(showOperation ? issue.operation.map { "\($0), " } ?? "" : "")\(issue.message)")
                 .contextMenu {
                     Button("Copy Check") {

@@ -130,7 +130,10 @@ struct SidebarView: View {
         if !issues.isEmpty, workspace.isExpanded(key, issues) {
             CheckLines(issues: issues, sharedName: sharedName, showOperation: showOperation, showAll: Binding(
                 get: { workspace.showAllChecks.contains(key) },
-                set: { if $0 { workspace.showAllChecks.insert(key) } else { workspace.showAllChecks.remove(key) } }))
+                set: { if $0 { workspace.showAllChecks.insert(key) } else { workspace.showAllChecks.remove(key) } }),
+                units: project.displayUnits) { fix in
+                    if case let .setStickout(tool, number, mm) = fix { project.setStickout(tool: tool, number: number, to: mm) }
+                }
                 .padding(.leading, 22)
         }
     }
