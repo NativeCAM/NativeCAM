@@ -113,7 +113,10 @@ struct FluteReachCatalogTests {
         let p = try Self.saved("leg-flutes-before-finish") { Self.legProject(flutesFirst: true) }
         #expect(p == Self.legProject(flutesFirst: true))
         let job = CAMEngine.generate(p)
-        let errors = Self.flutes(job).filter { $0.severity == .error }
+        // Past the leg's foot the blank is still its full size, and the nut comes down onto it where the flutes end:
+        // a real finding (#169), beside the flute reach error this test is about.
+        #expect(Self.flutes(job).contains { $0.isCollision && $0.message.contains("material still standing") })
+        let errors = Self.flutes(job).filter { $0.severity == .error && !$0.isCollision }
         #expect(errors.count == 1, "\(job.issues.map(\.message))")
         let error = try #require(errors.first)
         #expect(error.message.contains("collet nut would hit the stock"), "\(error.message)")
@@ -128,9 +131,11 @@ struct FluteReachCatalogTests {
         let p = try Self.saved("leg-flutes-after-finish") { Self.legProject(flutesFirst: false) }
         #expect(p == Self.legProject(flutesFirst: false))
         let job = CAMEngine.generate(p)
-        let bad = Self.flutes(job).filter { $0.severity != .info }
+        // Past the leg's foot the blank is still its full size, and the nut comes down onto it where the flutes end (#169).
+        let bad = Self.flutes(job).filter { $0.severity != .info && !$0.isCollision }
         #expect(bad.isEmpty, "\(bad.map(\.message))")
-        #expect(!job.issues.contains { $0.severity == .error }, "\(job.issues.map(\.message))")
+        let others = errors(of: job, besides: ["material still standing"])
+        #expect(others.isEmpty, "\(others.map(\.message))")
         // The flutes themselves don't change with their order.
         let before = CAMEngine.generate(Self.legProject(flutesFirst: true)).toolpaths.first { $0.name == "Leg flutes" }
         let after = job.toolpaths.first { $0.name == "Leg flutes" }
@@ -141,7 +146,7 @@ struct FluteReachCatalogTests {
         // the flute depth's, not the stock's.
         var stubby = p
         stubby.operations[1].tool.stickout = 1
-        let short = Self.flutes(CAMEngine.generate(stubby)).filter { $0.severity == .error }
+        let short = Self.flutes(CAMEngine.generate(stubby)).filter { $0.severity == .error && !$0.isCollision }
         #expect(short.count == 1 && short[0].message.hasPrefix("Depth 1.500 mm is more than"), "\(short.map(\.message))")
     }
 

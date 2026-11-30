@@ -172,7 +172,11 @@ public extension MachineProfile {
     /// for any machine, so anything but Avid's Mach4 profile is written as format 2, which they refuse to open.
     /// A rotary axis is format 2 as well: a format 1 build would drop it. On a flat job that changes nothing it
     /// posts; rotary stock, which does, is format 3 (see `Stock.requiredFormatVersion`).
-    var requiredFormatVersion: Int { isLegacyAvidMach4 && customPost == nil && rotary == nil ? 1 : 2 }
+    /// A machine layout or measured rotary parts (`MachineLayoutFormat`) are format 32.
+    var requiredFormatVersion: Int {
+        if layout.map({ !$0.isEmpty }) == true || rotary?.fixtures.map({ !$0.isEmpty }) == true { return MachineLayoutFormat.version }
+        return isLegacyAvidMach4 && customPost == nil && rotary == nil ? 1 : 2
+    }
 
     /// The machine on the controller `family` (a `ControllerFamily` raw value), as the command line's `--controller` sets
     /// it (#207). `mach4` is Avid's Mach4 profile, which a machine stores as no controller at all, as the inspector's

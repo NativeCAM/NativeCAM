@@ -2072,13 +2072,15 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
     /// profiles are format 18. A chamfer with an overcut or a form bit is format 19. Constant scallop, spiral and radial
     /// 3D finishing are format 21. Mouldings are format 22. Flutes that follow a 3D model are format 25. A profile's
     /// separate finishing pass is format 28, and its triangular or hand-placed tabs and chosen start points are format 29
-    /// (`ProfileParams.requiredFormatVersion`). A drill's helical bore is format 31 (`HelixBore.formatVersion`).
+    /// (`ProfileParams.requiredFormatVersion`). A drill's helical bore is format 31 (`HelixBore.formatVersion`). A bit
+    /// with its own holder, overall length or grip is format 32 (`MachineLayoutFormat`).
     public var requiredFormatVersion: Int {
-        var bits = tool.shape.requiredFormatVersion
+        // A bit's holder, length or grip is format 32 (`Tool.requiredFormatVersion`).
+        var bits = tool.requiredFormatVersion
         switch kind {
-        case let .pocket(p): bits = max(bits, p.clearanceTool?.shape.requiredFormatVersion ?? 1)
-        case let .vcarve(p): bits = max(bits, p.clearanceTool?.shape.requiredFormatVersion ?? 1)
-        case let .moulding(p): bits = max(bits, p.roughing?.tool.shape.requiredFormatVersion ?? 1)
+        case let .pocket(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
+        case let .vcarve(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
+        case let .moulding(p): bits = max(bits, p.roughing?.tool.requiredFormatVersion ?? 1)
         default: break
         }
         let own: Int

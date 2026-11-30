@@ -330,6 +330,9 @@ struct ToolEditor: View {
                     }
                     LengthField(title: "Stickout", mm: $tool.stickout, units: units, minimum: 0.1)
                 }
+                Section("Holder and length") {
+                    ToolHolderRows(tool: $tool, units: units)
+                }
                 Section("Feeds & Speeds") {
                     NumberField(title: "Spindle", value: $tool.cutting.spindleRPM, suffix: "RPM", decimals: 0, range: 1000...60000)
                     FeedField(title: "Feed", mmPerMin: $tool.cutting.feedRate, units: units)
