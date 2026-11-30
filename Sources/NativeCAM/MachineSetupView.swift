@@ -330,9 +330,8 @@ struct MachineSetupView: View {
     }
 
     private func saveAcceptance() {
-        let (p, toolpaths) = AcceptanceTest.job(machine: machine)
-        guard let post = PostProcessors.post(for: p) else { return }
-        let files = post.files(toolpaths)
+        guard let program = AcceptanceTest.program(machine: machine), acceptanceChecksAllowSave(program) else { return }
+        let post = program.post, files = program.files
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension, conformingTo: .plainText) ?? .plainText]
         panel.nameFieldStringValue = "NativeCAM acceptance test.\(post.fileExtension)"
@@ -343,6 +342,32 @@ struct MachineSetupView: View {
             let target = files.count == 1 ? url : url.deletingLastPathComponent().appendingPathComponent(stem + (file.suffix ?? "") + "." + post.fileExtension)
             try? file.gcode.data(using: .ascii, allowLossyConversion: true)?.write(to: target)
         }
+    }
+
+    /// The program's checks, as every export has them (#233): errors stop the save, with no override; warnings are
+    /// listed and need acknowledging, and acknowledging is never the default button (Return and Esc cancel).
+    private func acceptanceChecksAllowSave(_ program: AcceptanceProgram) -> Bool {
+        guard program.errorCount + program.warningCount > 0 else { return true }
+        let alert = NSAlert()
+        let listed = program.lines.filter { !$0.hasPrefix("[info]") }
+        let shown = listed.prefix(12).joined(separator: "\n") + (listed.count > 12 ? "\n…and \(listed.count - 12) more." : "")
+        if program.blocked {
+            let n = program.errorCount
+            alert.alertStyle = .critical
+            alert.messageText = "The acceptance test can't be saved for this machine"
+            alert.informativeText = "It has \(n) error\(n == 1 ? "" : "s"), so it isn't saved. Check the machine's settings; if they're right, "
+                + "the program doesn't fit this machine.\n\n" + shown
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return false
+        }
+        let n = program.warningCount
+        alert.alertStyle = .warning
+        alert.messageText = "The acceptance test has \(n) warning\(n == 1 ? "" : "s")"
+        alert.informativeText = shown
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Acknowledge and Save…").keyEquivalent = ""
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     // MARK: Navigation
