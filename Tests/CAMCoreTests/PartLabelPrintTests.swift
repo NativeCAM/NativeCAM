@@ -170,7 +170,7 @@ struct PartLabelPrintTests {
     func postWritesLabels() throws {
         let dir = try CommandLineTests.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let project = L.folder.appendingPathComponent("shelf-two-sheets.nativecam").path
+        let project = try NestReportTests.unclampedShelf(in: dir)
         let out = dir.appendingPathComponent("labels.html").path
         let run = try CommandLineTests.run(["post", project, "-o", dir.appendingPathComponent("Shelf.tap").path, "--labels", out,
                                             "--label-template", "1x2-5/8"])
