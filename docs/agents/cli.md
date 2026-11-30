@@ -68,7 +68,7 @@ The rotary demos (the pawn and the table leg) aren't CLI commands. They're in [`
 ## post
 
 ```text
-nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--rebind] [--force]
+nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--labels out.html [--label-template 2x4|1x2-5/8|4x6]] [--rebind] [--force]
 ```
 
 With a `--restart-*` flag it writes a restart file instead: see [Restart files](#restart-files). With `--group` or `--toolpaths` it writes a file for part of the job: see [Part of the job](#part-of-the-job-a-group-or-chosen-toolpaths).
@@ -84,6 +84,8 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 | `--sheet out.html` | none | Also writes the printable setup sheet (see [Workflows](workflows.md#8-read-the-setup-sheet-and-run-time-estimate)). It's written before the error check, so it's written even when the G-code isn't |
 | `--report out.html` | none | Also writes the nest report: each part cut free with its ID (`2-07`: sheet 2, seventh in reading order from the sheet's front-left corner), name, size and area, counts by name, each sheet's yield and leftover strip (6 in or more across), and the closed shapes that aren't parts, with why. Written only when the G-code is, from the same job, so its file names match. Refused (exit 1, nothing written) with `--air-cut`, `--restart-*`, `--group` or `--toolpaths`. A rotary job prints `No parts on a rotary job` and writes nothing |
 | `--csv out.csv` | none | Also writes the parts list: `sheet,id,name,width_in,height_in,area_in2,inside_of,file,status` (`width_mm,height_mm,area_m2` in a metric project), one row per part, then the shapes not counted with no ID and `not cut out`, `off the sheet` or `partly cut free`. Written and refused as `--report` is |
+| `--labels out.html` | none | Also writes a page of part labels to print at 100 %, one per part cut free: its ID, name, size, sheet, material, the part's outline and where it was on the sheet, and, when the project's `labelSettings.qrCode` is true, a QR code of `NativeCAM · <project> · sheet k of n · <id> · <name>`. Written and refused as `--report` is. Prints `Part labels -> <path> (<n> on <template> labels)` |
+| `--label-template t` | the project's, else `2x4` | The label stock: `2x4` (2" × 4", 10 per Letter sheet), `1x2-5/8` (30 per Letter sheet) or `4x6` (a roll). Only with `--labels`; anything else exits 1 |
 | `--force` | off | Writes the file in spite of errors. **An agent never passes it** (see [AGENTS.md](../../AGENTS.md#hard-safety-rules)) |
 
 **Files.** Usually one: `<stem>.<ext>`. More when the job needs them, named after the stem:

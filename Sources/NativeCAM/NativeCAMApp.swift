@@ -119,6 +119,9 @@ struct AppCommands: Commands {
             Button("Export Nest Report…") { actions?.exportNestReport() }
                 .disabled(actions == nil)
                 .help("Save each sheet's parts with their IDs, the yield and the leftover strip, with a parts list (CSV) if you like")
+            Button("Export Part Labels…") { actions?.exportPartLabels() }
+                .disabled(actions == nil)
+                .help("Save a page of labels to print, one per part, with its ID, name, size and where it was on the sheet")
             Divider()
             Button("Calibration Programs…") { actions?.calibrate() }
                 .disabled(actions == nil)
@@ -220,6 +223,7 @@ struct WorkspaceActions {
     var toggleInspector: () -> Void
     var inspectorShown: Bool
     var exportNestReport: () -> Void
+    var exportPartLabels: () -> Void
     var togglePartLabels: () -> Void
     var partLabelsShown: Bool
 }

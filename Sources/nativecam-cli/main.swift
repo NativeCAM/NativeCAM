@@ -9,7 +9,7 @@ import Foundation
 //   nativecam-cli demosheets <out.nativecam>                 write the shelf, frames and coasters demo (more sheets, part in part)
 //   nativecam-cli new <out.nativecam>                        write an empty project (default PRO6060 setup)
 //   nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html]
-//                     [--report out.html] [--csv out.csv] [--force]
+//                     [--report out.html] [--csv out.csv] [--labels out.html [--label-template 2x4|1x2-5/8|4x6]] [--force]
 //                                                      generate toolpaths + G-code, check the file against the
 //                                                      controller and the toolpaths, print issues. With an error in
 //                                                      the job's checks or the file's, refuses to write it and exits
@@ -19,7 +19,10 @@ import Foundation
 //                                                      write the nest report and parts list (#179) once the G-code is
 //                                                      written: each part's ID, size and sheet, the yield, and the
 //                                                      closed shapes that aren't parts. Refused with --air-cut,
-//                                                      --restart-*, --group and --toolpaths
+//                                                      --restart-*, --group and --toolpaths. --labels out.html writes
+//                                                      a page of part labels to print at 100 %, one per part, on
+//                                                      --label-template 2x4 (default), 1x2-5/8 or 4x6; refused as
+//                                                      --report is
 //   nativecam-cli post <project.nativecam> --restart-toolpath n [--restart-pass p] | --restart-line N
 //                     [--restart-exact] [--restart-no-stop] [--restart-file n] [--restart-from running.tap]
 //                     [--air-cut height] [-o out.tap] [--force]
@@ -384,7 +387,7 @@ case "demo", "demo3d", "demonest", "demosheets", "new":
     }
 
 case "post":
-    guard args.count >= 2 else { fail("usage: nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--rebind] [--force]\n"
+    guard args.count >= 2 else { fail("usage: nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--labels out.html] [--label-template t] [--rebind] [--force]\n"
                                          + "       nativecam-cli post <project.nativecam> --group name | --toolpaths 1,3,Name [--full-retract] "
                                          + "[--air-cut height] [--sheet out.html] [-o out.tap] [--force]\n"
                                          + "       nativecam-cli post <project.nativecam> --restart-toolpath n [--restart-pass p] | --restart-line N "
@@ -399,9 +402,18 @@ case "post":
     }
     let noPost = PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine."
     // The nest report (#179) is for the full job as it's cut: never for an air cut, a restart or part of the job.
-    let reportPath = option("--report", in: args), csvPath = option("--csv", in: args)
-    if reportPath != nil || csvPath != nil {
-        let flag = reportPath != nil ? "--report" : "--csv"
+    let reportPath = option("--report", in: args), csvPath = option("--csv", in: args), labelsPath = option("--labels", in: args)
+    let templateText = option("--label-template", in: args)
+    if templateText != nil && labelsPath == nil { fail("--label-template goes with --labels out.html") }
+    var labelSettings = project.labelSettings ?? LabelSettings()
+    if let t = templateText {
+        guard let template = LabelTemplate(rawValue: t) else {
+            fail("--label-template takes " + LabelTemplate.allCases.map(\.rawValue).joined(separator: ", "))
+        }
+        labelSettings.template = template
+    }
+    if reportPath != nil || csvPath != nil || labelsPath != nil {
+        let flag = reportPath != nil ? "--report" : csvPath != nil ? "--csv" : "--labels"
         if option("--air-cut", in: args) != nil { fail("\(flag) is for the job as it's cut: post it without --air-cut") }
         if args.contains(where: { $0.hasPrefix("--restart") }) { fail("\(flag) is for the full job: post it without --restart-*") }
         if option("--group", in: args) != nil || option("--toolpaths", in: args) != nil {
@@ -460,7 +472,7 @@ case "post":
     }
     let out = outputs.joined(separator: ", ")
     // Written only once the G-code is, from the same job, so its IDs and file names match what was written.
-    if reportPath != nil || csvPath != nil {
+    if reportPath != nil || csvPath != nil || labelsPath != nil {
         let report = NestReport(project: project, job: job, gcodeFile: (stem as NSString).lastPathComponent + "." + post.fileExtension)
         print(report.summaryLine())
         if !report.isRotary {
@@ -471,6 +483,11 @@ case "post":
             if let path = csvPath {
                 do { try report.csv().write(toFile: path, atomically: true, encoding: .utf8) } catch { fail("Can't write \(path): \(error)") }
                 print("Parts list -> \(path)")
+            }
+            if let path = labelsPath {
+                let html = PartLabels.html(report, material: project.stock.materialName, settings: labelSettings)
+                do { try html.write(toFile: path, atomically: true, encoding: .utf8) } catch { fail("Can't write \(path): \(error)") }
+                print("Part labels -> \(path) (\(report.parts.count) on \(labelSettings.template.rawValue) labels\(labelSettings.qrCode ? ", with QR codes" : ""))")
             }
         }
     }

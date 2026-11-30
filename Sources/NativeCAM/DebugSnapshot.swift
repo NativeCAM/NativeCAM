@@ -175,6 +175,8 @@ enum DebugSnapshot {
                 ws.showPartLabels = false
                 ws.rebuildLines(project)
                 try? Data(report.page().utf8).write(to: out.appendingPathComponent("nest-report.html"))
+                let labels = PartLabels.html(report, material: project.stock.materialName, settings: project.labelSettings ?? LabelSettings())
+                try? Data(labels.utf8).write(to: out.appendingPathComponent("part-labels.html"))
             }
         }
         for (i, op) in project.operations.enumerated() {
