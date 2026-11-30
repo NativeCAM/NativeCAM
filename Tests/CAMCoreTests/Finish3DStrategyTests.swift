@@ -29,12 +29,14 @@ struct Finish3DStrategyTests {
         return t
     }
 
-    static func finish(_ params: Finish3DParams, _ shape: DesignShape, tool: Tool = ball, extra: [DesignShape] = []) throws -> Toolpath {
+    static func finish(_ params: Finish3DParams, _ shape: DesignShape, tool: Tool = ball, extra: [DesignShape] = [],
+                       collisions: [String] = [], sourceLocation: SourceLocation = #_sourceLocation) throws -> Toolpath {
         let op = CAMOperation(kind: .finish3D(params), shapeIDs: [shape.id] + extra.map(\.id), tool: tool)
         var project = Model3DFixture.project(shape, ops: [op])
         project.shapes += extra
         let job = CAMEngine.generate(project)
-        #expect(!job.hasErrors, "\(job.issues.map(\.message))")
+        let errors = errors(of: job, besides: collisions, sourceLocation: sourceLocation)
+        #expect(errors.isEmpty, "\(errors.map(\.message))", sourceLocation: sourceLocation)
         return try #require(job.toolpaths.first)
     }
 
@@ -101,7 +103,9 @@ struct Finish3DStrategyTests {
         let height = 20 * tan(slope)
         var cone = DesignShape(name: "Cone", kind: .model(ModelSpec(mesh: coneMesh(), depth: height)), position: Model3DFixture.center)
         cone.id = UUID()
-        let tp = try Self.finish(Finish3DParams(stepoverFraction: 0.2, boundary: .material, strategy: .waterline, smoothLinks: false), cone)
+        // Unroughed, the waterline goes down through the material round the cone with the nut: a real finding (#169).
+        let tp = try Self.finish(Finish3DParams(stepoverFraction: 0.2, boundary: .material, strategy: .waterline, smoothLinks: false), cone,
+                                 collisions: ["material still standing"])
         let runs = Self.levelRuns(tp)
         #expect(runs.count >= 25, "\(runs.count) loops")
         var worst = 0.0
@@ -256,7 +260,9 @@ struct Finish3DStrategyTests {
     @Test func pencilFollowsTheCreaseOfTwoPlanes() throws {
         let (groove, outline) = Self.grooveShapes()
         let tool = Self.smallBall, R = tool.radius
-        let tp = try Self.finish(Finish3DParams(stepoverFraction: 0.1, boundary: .vectors, strategy: .pencil), groove, tool: tool, extra: [outline])
+        // The 1/8" ball's 1/4" shank rubs the crease's walls above its flutes: a real finding (#169).
+        let tp = try Self.finish(Finish3DParams(stepoverFraction: 0.1, boundary: .vectors, strategy: .pencil), groove, tool: tool, extra: [outline],
+                                 collisions: ["The shank of"])
         // Planes in model (x, z): their upward normals and a point on both.
         let n1 = SIMD2(sin(30.0.radians), cos(30.0.radians)), n2 = SIMD2(-sin(45.0.radians), cos(45.0.radians))
         // Centre u, v from the crease point (30, 1): n1 · (u, v) = R and n2 · (u, v) = R.
@@ -455,9 +461,10 @@ struct Finish3DStrategyTests {
     }
 
     /// Posts `p` for Avid's Mach4 profile, compares it with the golden and runs the export checks on it.
-    static func checkGolden(_ p: Project, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+    static func checkGolden(_ p: Project, _ name: String, collisions: [String] = [], sourceLocation: SourceLocation = #_sourceLocation) throws {
         let job = CAMEngine.generate(p)
-        #expect(!job.hasErrors, "\(job.issues.map(\.message))", sourceLocation: sourceLocation)
+        let errors = errors(of: job, besides: collisions, sourceLocation: sourceLocation)
+        #expect(errors.isEmpty, "\(errors.map(\.message))", sourceLocation: sourceLocation)
         let data = GoldenPostTests.post(p, job.toolpaths)
         try GoldenPostTests.check(data, golden: name, sourceLocation: sourceLocation)
         let issues = GCodeCheck.run(String(decoding: data, as: UTF8.self), toolpaths: job.toolpaths, project: p, dialect: .avidMach4)
@@ -478,7 +485,8 @@ struct Finish3DStrategyTests {
 
     @Test func pencilGolden() throws {
         let p = Self.goldenProject(Finish3DParams(boundary: .vectors, strategy: .pencil), shapes: Self.goldenShapes("groove"), tool: Self.smallBall)
-        try Self.checkGolden(p, "finish-pencil")
+        // The 1/8" ball's 1/4" shank rubs the groove's walls above its flutes (#169).
+        try Self.checkGolden(p, "finish-pencil", collisions: ["The shank of"])
     }
 
     @Test func crossHatchGolden() throws {
@@ -517,6 +525,6 @@ struct Finish3DStrategyTests {
         #expect(try Project.decode(p.encoded()) == p)
         let job = CAMEngine.generate(p)
         #expect(job.toolpaths.count == 3 && job.toolpaths.allSatisfy { !$0.isEmpty })
-        try Self.checkGolden(p, "decoded-finishing-v10")
+        try Self.checkGolden(p, "decoded-finishing-v10", collisions: ["The shank of"])
     }
 }

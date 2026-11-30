@@ -96,7 +96,8 @@ public struct Tool: Hashable, Codable, Sendable, Identifiable {
     public var shankDiameter: Double
     /// Length of the cutting edge.
     public var fluteLength: Double
-    /// Tool length out of the collet (informational; used for clearance checks).
+    /// Tool length out of the collet, from the tip to the collet nut's face: the 2.5D depth check and the holder
+    /// collision checks (`CollisionCheck`) place the nut with it.
     public var stickout: Double
     /// Corner radius for bull nose tools.
     public var cornerRadius: Double
@@ -111,6 +112,13 @@ public struct Tool: Hashable, Codable, Sendable, Identifiable {
     public var upcutLength: Double?
     /// Form bits: the shape of the cutting edge. nil for every other shape (and not written to files then).
     public var form: FormProfile?
+    /// The spindle assembly this bit sits in when it isn't the machine's (a mini nut, an extension); nil = the
+    /// machine's (`MachineProfile.holder(for:)`). Format 32.
+    public var holder: HolderStack?
+    /// The bit's length from tip to the end of its shank, and the least shank it has to keep in the collet, mm; nil
+    /// until they're set. Together they cap the stickout a collision check may suggest (`longestStickout`). Format 32.
+    public var overallLength: Double?
+    public var minimumGrip: Double?
 
     public init(id: UUID = UUID(), number: Int, name: String, shape: ToolShape,
                 fluteDirection: FluteDirection = .upcut, fluteCount: Int = 2,

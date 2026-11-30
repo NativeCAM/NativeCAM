@@ -68,7 +68,7 @@ The rotary demos (the pawn and the table leg) aren't CLI commands. They're in [`
 ## post
 
 ```text
-nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--rebind] [--force]
+nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--labels out.html [--label-template 2x4|1x2-5/8|4x6]] [--rebind] [--force]
 ```
 
 With a `--restart-*` flag it writes a restart file instead: see [Restart files](#restart-files). With `--group` or `--toolpaths` it writes a file for part of the job: see [Part of the job](#part-of-the-job-a-group-or-chosen-toolpaths).
@@ -82,6 +82,10 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 | `--air-cut h` | off | Raises every Z, safe height and park height by `h`, in the G-code's units, with X and Y unchanged. The file is named `<stem> (air cut).<ext>`, with `-o` too (a stem already ending in ` (air cut)` doesn't get it twice). `h` must be above zero, or it exits 1 |
 | `--rebind` | off | First has every toolpath that finds its vectors by layer or kind (`vectorSelection`) look again, as Recalculate All does, and prints what changed (lines starting `Rebind:`). Only in memory: the project file isn't saved. Without it, `post` cuts exactly the `shapeIDs` the file lists |
 | `--sheet out.html` | none | Also writes the printable setup sheet (see [Workflows](workflows.md#8-read-the-setup-sheet-and-run-time-estimate)). It's written before the error check, so it's written even when the G-code isn't |
+| `--report out.html` | none | Also writes the nest report: each part cut free with its ID (`2-07`: sheet 2, seventh in reading order from the sheet's front-left corner), name, size and area, counts by name, each sheet's yield and leftover strip (6 in or more across), and the closed shapes that aren't parts, with why. Written only when the G-code is, from the same job, so its file names match. Refused (exit 1, nothing written) with `--air-cut`, `--restart-*`, `--group` or `--toolpaths`. A rotary job prints `No parts on a rotary job` and writes nothing |
+| `--csv out.csv` | none | Also writes the parts list: `sheet,id,name,width_in,height_in,area_in2,inside_of,file,status` (`width_mm,height_mm,area_m2` in a metric project), one row per part, then the shapes not counted with no ID and `not cut out`, `off the sheet` or `partly cut free`. Written and refused as `--report` is |
+| `--labels out.html` | none | Also writes a page of part labels to print at 100 %, one per part cut free: its ID, name, size, sheet, material, the part's outline and where it was on the sheet, and, when the project's `labelSettings.qrCode` is true, a QR code of `NativeCAM · <project> · sheet k of n · <id> · <name>`. Written and refused as `--report` is. Prints `Part labels -> <path> (<n> on <template> labels)` |
+| `--label-template t` | the project's, else `2x4` | The label stock: `2x4` (2" × 4", 10 per Letter sheet), `1x2-5/8` (30 per Letter sheet) or `4x6` (a roll). Only with `--labels`; anything else exits 1 |
 | `--force` | off | Writes the file in spite of errors. **An agent never passes it** (see [AGENTS.md](../../AGENTS.md#hard-safety-rules)) |
 
 **Files.** Usually one: `<stem>.<ext>`. More when the job needs them, named after the stem:
@@ -90,7 +94,13 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 - One per sheet on a job nested onto several: `<stem> - sheet 1 of 2.tap`
 - One per tile on a tiled job
 
-**Stdout.** The job's issues, then the export checks' issues, then `Setup sheet -> <path>` when asked, then a summary line and the run-time estimate:
+**Stdout.** The job's issues, then the export checks' issues, then `Setup sheet -> <path>` when asked, then with `--report` or `--csv` the parts summary and `Nest report -> <path>`, `Parts list -> <path>`, then a summary line and the run-time estimate. The parts summary counts only parts cut free, and names what isn't counted:
+
+```text
+Parts: 19 on 2 sheets (yield 61.3 %); not cut out: 1; off the sheet: 1
+```
+
+The summary line and the estimate:
 
 ```text
 Generated <n> toolpaths in <s>s, <lines> lines -> <file>[, <file>…]
@@ -106,7 +116,7 @@ There's one line per toolpath. On an indexed rotary job, each angle is its own t
 Not written: the job has 1 error. Fix the errors above, or pass --force to write it anyway.
 ```
 
-Errors include a program larger than the machine's travel in X, Y or Z (`[error] G-code: The program moves 78.0541 in in X, retracts and park included, 16.6791 in more than the machine's 61.3750 in of X travel.`) and a 2.5D cut deeper than the bit's stickout. With `--force`, `post` prints the same errors, then `Writing it anyway (--force): …`, writes the file and exits 0; only the human may ask for that. Warnings and infos never stop it.
+Errors include a program larger than the machine's travel in X, Y or Z (`[error] G-code: The program moves 78.0541 in in X, retracts and park included, 16.6791 in more than the machine's 61.3750 in of X travel.`) a 2.5D cut deeper than the bit's stickout, and a holder collision: the bit's shank, the collet nut or the spindle into the model, the material, a clamp or the rotary's parts, with the shortest stickout that clears (see [Verifying output](verification.md#reading-posts-checks)). With `--force`, `post` prints the same errors, then `Writing it anyway (--force): …`, writes the file and exits 0; only the human may ask for that. Warnings and infos never stop it.
 
 **Example.** The demo sign on the default machine:
 
@@ -286,7 +296,7 @@ Rotary blank, job time 0:00:25:
   Wrapped toolpaths: removed 2.0 cm³ all the way round (heights and PNG show the sheet unrolled)
 ```
 
-When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
+When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, and for a project whose holder collision checks fail `[error] <n> holder collision check(s) failed (<e> error(s)): nativecam-cli post lists them` (`[warning]` when none is an error), but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
 
 ## acceptance
 

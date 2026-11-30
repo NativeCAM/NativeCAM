@@ -42,6 +42,7 @@ Don't write a project from nothing. `nativecam-cli new` writes an empty project 
 | `additionalSheets` | array of `{"width", "height"}` | no | Sheets after the first on a job nested onto several. Written only when there are some. `nest` writes it for you |
 | `layers` | array of strings | no | Layers made by name with no shapes on them yet (`template apply --create-layers` writes them) |
 | `toolpathGroups` | array | no | Toolpath groups, in run order: [Toolpath groups and hiding](#toolpath-groups-and-hiding). Written only when there are some |
+| `labelSettings` | object | no | How part labels are printed (**File ▸ Export Part Labels…**, `post --labels`): `{"template": "2x4", "qrCode": false}`. `template` is `"2x4"` (2" × 4", 10 per Letter sheet, the default), `"1x2-5/8"` (30 per Letter sheet) or `"4x6"` (a roll, one per label); an unknown one reads as `"2x4"`. `qrCode` adds a QR code of the label's plain text (no web address). Written only once labels have been exported with it set; it changes no cut, so it doesn't raise `formatVersion` |
 
 Toolpaths and G-code are never stored. They're generated from the project every time.
 
@@ -58,7 +59,7 @@ The demo files show binary rounding (`19.049999999999997` for 0.75 in). That's n
 
 ## Format versions
 
-`Project.currentFormatVersion` (31 on `main`) is the newest format this build reads. Reading a file:
+`Project.currentFormatVersion` (32 on `main`) is the newest format this build reads. Reading a file:
 
 - a `formatVersion` above it is refused: `This project was saved by a newer version of NativeCAM (format 99).`
 - a `formatVersion` at or below it is read. **The number isn't otherwise used on reading.** A file marked `1` that holds an adaptive pocket loads and posts like one marked `13`.
@@ -98,6 +99,7 @@ What raises it, from the code:
 | 29 | A profile's triangular tabs (`"shape": "triangular"`), tabs placed by hand (`placed`) or `startPoints`, on an inside or outside cut |
 | 30 | A flat 3D roughing or finishing that leaves strips under a tabbed cut-out's tabs (saved with `"holdsTabs": true`, below) |
 | 31 | A drill's `helix` (Drill ▸ Method ▸ Helical bore) |
+| 32 | A machine `layout` (spindle, clearances, gantry and Z heights), the rotary's `fixtures`, or a tool's `holder`, `overallLength` or `minimumGrip` (the collision checks) |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -153,7 +155,7 @@ The machine profile is copied into each project, so it posts the same G-code wha
 | `arcFitTolerance` | 0.01 | mm |
 | `lineNumbers` | `false` | Write N numbers |
 
-Optional keys: `controller` (`{"family": "grbl", "sender": "gSender", "firmware": "1.1h"}`; absent means Avid's Mach4 profile), `rotary`, `drive`, `accelerationXY`, `accelerationZ`, `rapidRateZ`, `junctionDeviation`, `lookaheadLines`, `toolChangeSeconds`, `roughingSmoothing`, `libraryID`, `libraryRevision`, `provenance` (where each value came from) and `customPost` (an imported Vectric post). See [Machines and posts](machines-and-posts.md).
+Optional keys: `controller` (`{"family": "grbl", "sender": "gSender", "firmware": "1.1h"}`; absent means Avid's Mach4 profile), `rotary`, `drive`, `accelerationXY`, `accelerationZ`, `rapidRateZ`, `junctionDeviation`, `lookaheadLines`, `toolChangeSeconds`, `roughingSmoothing`, `libraryID`, `libraryRevision`, `provenance` (where each value came from), `customPost` (an imported Vectric post) and `layout` (format 32: what the collision checks know of the machine, below). See [Machines and posts](machines-and-posts.md).
 
 ## shapes
 
@@ -269,6 +271,19 @@ Each operation is one toolpath. They run in array order.
 | `groupID` | no | The toolpath group it's in (a `toolpathGroups` id); absent = ungrouped. See [below](#toolpath-groups-and-hiding) |
 | `hidden` | no | `true` hides it in the app's 3D view. Display only: it's still generated, simulated, checked and exported |
 
+### machine.layout
+
+Optional (format 32); absent means the defaults, which aren't written. It changes no G-code, only what the collision checks call a collision.
+
+| Key | Meaning |
+|---|---|
+| `spindle` | `{"name", "parts": [...], "measured": true}`: the spindle assembly from the collet nut's face up. Each part is `{"kind": "nut" | "nose" | "body" | "mount" | "dustBoot", "diameter", "bottom", "height", "box"}`, mm: `bottom` above the nut's face (negative for a dust boot that hangs below it), `height` absent for one that runs up out of reach, `box` `{"x", "y"}` for drawing a box (it's checked as the cylinder `diameter` round it). Absent: Avid's 3 HP with an ER20 nut for a `vfdSpindle`, a router's nut for a `router` |
+| `clearance`, `shankClearance` | How close the holder parts and the shank may come, mm (2 and 0.5) |
+| `gantryClearance` | The gantry beam's underside above the spoilboard, mm |
+| `nutHeightAtZTop` | The collet nut's face above the spoilboard with Z at the top of its travel, mm |
+
+**Don't fill these in from a guess** (AGENTS.md rule 5): a measurement is the human's. `"measured": true` says the human measured the spindle.
+
 ## tool
 
 Every toolpath carries its own copy of its bit, so the project posts the same whatever happens to the app's tool library. Copy one from a demo file rather than writing it.
@@ -282,7 +297,7 @@ Every toolpath carries its own copy of its bit, so the project posts the same wh
 | `fluteDirection` | yes | `upcut`, `downcut`, `compression`, `straight` |
 | `fluteCount` | yes | Flutes, for chip loads |
 | `diameter` | yes | Cutting diameter (the widest, for tapered bits) |
-| `shankDiameter`, `fluteLength`, `stickout` | yes | Stickout is the length out of the collet, for reach checks |
+| `shankDiameter`, `fluteLength`, `stickout` | yes | Stickout is the length out of the collet, from the tip to the nut's face, for reach and collision checks |
 | `cornerRadius` | yes | Bull nose corner radius (0 otherwise) |
 | `includedAngle` | yes | V-bit, engraving and drill-point angle, degrees (90 when unused) |
 | `tipDiameter` | yes | A V-bit's or engraving bit's flat tip (0 for a point) |
@@ -290,6 +305,8 @@ Every toolpath carries its own copy of its bit, so the project posts the same wh
 | `notes` | yes | Free text |
 | `upcutLength` | no | Compression bits: the upcut section's length |
 | `form` | no | Form bits: the cutting profile; see `ToolProfile.swift` and `Fixtures/router-bit-feeds/form-bit-library.json` |
+| `holder` | no | Format 32: the bit's own spindle assembly (as `machine.layout.spindle`) when it isn't the machine's |
+| `overallLength`, `minimumGrip` | no | Format 32: tip to the shank's end, and the shank it must keep in the collet, mm. Together they cap the stickout a collision check suggests. Only the human's measurements |
 
 ## Toolpath kinds
 

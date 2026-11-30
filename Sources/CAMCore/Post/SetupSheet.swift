@@ -13,6 +13,14 @@ public enum SetupSheet {
             body.insert(contentsOf: "<h2>Part of the job</h2>\n<ul>\n" + part.map { "<li class=\"warning\">\(esc($0))</li>\n" }.joined() + "</ul>\n",
                         at: end.upperBound)
         }
+        // One sheet with parts (#179): their IDs, before the tools. Not on a file that cuts only part of the job.
+        if job.sheets == nil, part.isEmpty, project.stock.rotary == nil {
+            let report = NestReport(project: project, job: job, gcodeFile: gcodeFile, date: date)
+            if report.parts.count >= 2 {
+                let section = report.totalsHTML() + report.sheetHTML(0) + partsMap(project: project, job: job, report: report, sheet: 0)
+                if let tools = body.range(of: "<h2>Tools</h2>") { body.insert(contentsOf: section, at: tools.lowerBound) } else { body += section }
+            }
+        }
         return head(project.name) + body + "</body></html>\n"
     }
 
@@ -76,28 +84,34 @@ public enum SetupSheet {
         </dl>
 
         """
-        h += "<h2>Sheets</h2>\n<table><tr><th>#</th><th>Size</th><th class=\"num\">Parts</th><th>File</th><th class=\"num\">Time</th></tr>\n"
+        h += "<h2>Sheets</h2>\n<table><tr><th>#</th><th>Size</th><th class=\"num\">Parts</th><th class=\"num\">Yield</th>"
+            + "<th>Leftover strip</th><th>File</th><th class=\"num\">Time</th></tr>\n"
+        // Parts that come off each sheet (#225, #179): as nesting finds them (a part in another's hole is a part of its
+        // own), counting only those its toolpaths cut free. The rest are listed after the table, with why.
+        let report = NestReport(project: project, job: job, gcodeFile: gcodeFile, date: date)
         for s in sheets {
-            // As nesting counts them: a part in another's hole is a part of its own.
-            let parts = NestJob.separateParts(of: s.project, toolpaths: s.job.toolpaths).filter(\.isClosed).count
+            let r = report.sheets.first { $0.index == s.index }
             let file = s.cutsAnything ? files(ofSheet: s.index).map(esc).joined(separator: "<br>") : "Nothing to cut: no file"
-            h += "<tr><td>\(s.index + 1)</td><td>\(size(sizes[s.index]))</td><td class=\"num\">\(parts)</td><td>\(file)</td>"
+            h += "<tr><td>\(s.index + 1)</td><td>\(size(sizes[s.index]))</td><td class=\"num\">\(r?.parts.count ?? 0)</td>"
+                + "<td class=\"num\">\(NestReport.percent(r?.yield ?? 0))</td><td>\(r?.leftover.map(size) ?? "")</td><td>\(file)</td>"
                 + "<td class=\"num\">\(time(s.job.estimatedSeconds))</td></tr>\n"
         }
         h += "</table>\n"
+        h += report.totalsHTML()
         // Every bit the job uses, once, in the order they first go in.
         var order: [Tool] = []
         for tp in job.toolpaths where !tp.isEmpty && !order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) {
             order.append(tp.tool)
         }
-        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th></tr>\n"
+        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th><th class=\"num\">Min stick-out</th><th>Holder</th></tr>\n"
         for (i, t) in order.enumerated() {
             var type = t.shape.label
             if t.shape.usesAngle { type += " \(Int(t.includedAngle.rounded()))°" }
             h += "<tr><td>\(i + 1)</td><td>T\(t.number) \(esc(t.name))</td><td>\(esc(type))</td><td class=\"num\">\(len(t.diameter))</td>"
-                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td></tr>\n"
+                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td>\(stickoutCells(t, job: job, len: len))</tr>\n"
         }
         h += "</table>\n"
+        h += unmeasuredNote(project)
         let open = job.issues.filter { $0.severity != .info }
         let fileChecks = checks.filter { $0.severity != .info }
         if !open.isEmpty || !fileChecks.isEmpty {
@@ -114,14 +128,21 @@ public enum SetupSheet {
             h += "<section class=\"tile\">\n"
             h += content(project: s.project, job: s.job, gcodeFile: mine.isEmpty ? nil : mine.joined(separator: ", "), checks: [],
                          date: date, listChecks: false)
-            h += sheetPreview(project: s.project, job: s.job)
+            h += report.sheetHTML(s.index)
+            h += sheetPreview(project: s.project, job: s.job, labels: report.identity.parts(onSheet: s.index).map { ($0.labelPoint, $0.labelRoom, $0.id) })
             h += "</section>\n"
         }
         return h
     }
 
     /// One sheet from above: the material, its shapes and its cuts, and the XY zero.
-    static func sheetPreview(project: Project, job: JobResult) -> String {
+    /// A sheet's map with each part's ID on it, for a one-sheet job's setup sheet.
+    static func partsMap(project: Project, job: JobResult, report: NestReport, sheet: Int) -> String {
+        sheetPreview(project: project, job: job, labels: report.identity.parts(onSheet: sheet).map { ($0.labelPoint, $0.labelRoom, $0.id) })
+    }
+
+    /// `labels`: part IDs, drawn at their points (#179).
+    static func sheetPreview(project: Project, job: JobResult, labels: [(at: Vec2, room: Double, text: String)] = []) -> String {
         let stock = project.stock
         let pad = max(stock.width, stock.height) * 0.03
         let lo = Vec2(-pad, -pad), hi = Vec2(stock.width + pad, stock.height + pad)
@@ -156,6 +177,15 @@ public enum SetupSheet {
         if !d.isEmpty { s += "<path d=\"\(d)\" fill=\"none\" stroke=\"#0b4fb3\" stroke-width=\"\(n(stroke * 1.5))\"/>\n" }
         let zero = stock.originPoint
         let arm = max(size.x, size.y) / 60
+        if !labels.isEmpty {
+            // Sized to the sheet, smaller in a narrow part, on a white halo so the cuts under them don't hide them.
+            for l in labels {
+                let em = max(max(size.x, size.y) / 110, min(max(size.x, size.y) / 55, l.room * 0.8))
+                s += "<text x=\"\(n(l.at.x))\" y=\"\(n(y(l.at.y)))\" font-size=\"\(n(em))\" font-family=\"-apple-system, Helvetica, sans-serif\" "
+                    + "font-weight=\"600\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"#111\" stroke=\"#fff\" "
+                    + "stroke-width=\"\(n(em / 5))\" paint-order=\"stroke\">\(esc(l.text))</text>\n"
+            }
+        }
         s += "<path d=\"M\(n(zero.x - arm)) \(n(y(zero.y)))L\(n(zero.x + arm)) \(n(y(zero.y)))M\(n(zero.x)) \(n(y(zero.y - arm)))L\(n(zero.x)) \(n(y(zero.y + arm)))\" stroke=\"#000\" stroke-width=\"\(n(stroke * 2))\"/>\n"
         s += "</svg>\n"
         return s
@@ -253,15 +283,16 @@ public enum SetupSheet {
             if job.tiling != nil, order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) { continue }
             order.append(tp.tool)
         }
-        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th></tr>\n"
+        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th><th class=\"num\">Min stick-out</th><th>Holder</th></tr>\n"
         for (i, t) in order.enumerated() {
             var type = t.shape.label
             if t.shape.usesAngle { type += " \(Int(t.includedAngle.rounded()))°" }
             type += t.shapeDetail(len)
             h += "<tr><td>\(i + 1)</td><td>T\(t.number) \(esc(t.name))</td><td>\(esc(type))</td><td class=\"num\">\(len(t.diameter))</td>"
-                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td></tr>\n"
+                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td>\(stickoutCells(t, job: job, len: len))</tr>\n"
         }
         h += "</table>\n"
+        h += unmeasuredNote(project)
 
         // Rest-machined pockets: what the larger bit leaves and what the smaller one then cuts.
         var rest: [String] = []
@@ -868,6 +899,32 @@ public enum SetupSheet {
         s += "<path d=\"M\(n(zero.x - arm)) \(n(y(zero.y)))L\(n(zero.x + arm)) \(n(y(zero.y)))M\(n(zero.x)) \(n(y(zero.y - arm)))L\(n(zero.x)) \(n(y(zero.y + arm)))\" stroke=\"#000\" stroke-width=\"\(n(stroke * 2))\"/>\n"
         s += "</svg>\n"
         return s
+    }
+
+    /// The parts of the machine the collision checks don't know yet, so don't check (#169); empty when there are none.
+    static func unmeasuredNote(_ project: Project) -> String {
+        let m = project.machine
+        var parts: [String] = []
+        var h = ""
+        if !m.spindleStack.isMeasured {
+            h += "<p class=\"note\">Collision checks use NativeCAM's default spindle and collet nut (\(esc(m.spindleStack.name))), not "
+                + "measured ones: measure yours under Machine ▸ Spindle and holder.</p>\n"
+        }
+        if m.layout?.gantryClearance == nil { parts.append("the gantry's underside") }
+        if m.layout?.nutHeightAtZTop == nil { parts.append("the nut's height at the top of Z") }
+        if project.stock.rotary != nil {
+            let f = m.rotary?.fixtures ?? RotaryFixtures()
+            parts += f.unmeasured.map { "the rotary's \($0)" }
+        }
+        guard !parts.isEmpty else { return h }
+        return h + "<p class=\"note\">Not measured, so not checked for collisions: \(esc(CollisionCheck.list(parts))).</p>\n"
+    }
+
+    /// The shortest stickout the collision checks found clears and the holder assumed (#169), as two table cells.
+    static func stickoutCells(_ t: Tool, job: JobResult, len: (Double) -> String) -> String {
+        guard let s = job.stickouts.first(where: { $0.toolID == t.id && $0.number == t.number }) else { return "<td></td><td></td>" }
+        let short = s.needed > t.stickout + 1e-6 ? " class=\"num error\"" : " class=\"num\""
+        return "<td\(short)>\(len(s.needed))</td><td>\(esc(s.holder))</td>"
     }
 
     static func esc(_ s: String) -> String {

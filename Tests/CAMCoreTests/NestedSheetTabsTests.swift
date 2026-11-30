@@ -25,15 +25,18 @@ struct NestedSheetTabsTests {
     }
 
     @Test func everyNestedPartKeepsEveryTabAtItsThickness() throws {
-        for (name, project) in try Self.jobs() { try Self.checkEveryTab(name, project) }
+        // The shelf saved before #169 has its bit at 1-1/2", where the nut comes down onto the clamps; the demo's at 1-5/8".
+        for (name, project) in try Self.jobs() {
+            try Self.checkEveryTab(name, project, collisions: name.hasPrefix("decoded-") ? [shelfClampFinding] : [])
+        }
     }
 
     /// Checks that every part each sheet's file cuts out keeps its full tab count at its set thickness (`NestSpacingTests`
     /// uses it too).
-    static func checkEveryTab(_ name: String, _ project: Project) throws {
+    static func checkEveryTab(_ name: String, _ project: Project, collisions: [String] = []) throws {
         do {
             let job = CAMEngine.generate(project)
-            #expect(!job.hasErrors, "\(name)")
+            #expect(errors(of: job, besides: collisions).isEmpty, "\(name)")
             let export = try #require(JobExport.files(project, job: job, date: GoldenPostTests.date))
             for (k, file) in export.files.enumerated() {
                 let sheet = "\(name) sheet \(k + 1)"

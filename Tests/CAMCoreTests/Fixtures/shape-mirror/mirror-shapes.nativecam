@@ -1,0 +1,836 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 29,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Mirror shapes",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "175A0000-0000-4000-8000-000000000001",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "cornerRelief" : {
+              "maxCornerAngle" : 120,
+              "overrides" : [
+                {
+                  "choice" : {
+                    "tBone" : {
+                      "wallAngle" : 30
+                    }
+                  },
+                  "point" : {
+                    "x" : 30,
+                    "y" : 15
+                  },
+                  "shapeID" : "175A0000-0000-4000-8000-000000000101"
+                },
+                {
+                  "choice" : {
+                    "asCut" : {
+
+                    }
+                  },
+                  "point" : {
+                    "x" : -30,
+                    "y" : -15
+                  },
+                  "shapeID" : "175A0000-0000-4000-8000-000000000101"
+                }
+              ],
+              "style" : "dogbone",
+              "tBoneSide" : "longer"
+            },
+            "depth" : {
+              "cutDepth" : 5,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "startPoints" : [
+              {
+                "point" : {
+                  "x" : 0,
+                  "y" : -15
+                },
+                "shapeID" : "175A0000-0000-4000-8000-000000000101"
+              }
+            ],
+            "tabs" : {
+              "count" : 4,
+              "enabled" : true,
+              "placed" : [
+                {
+                  "point" : {
+                    "x" : -30,
+                    "y" : 0
+                  },
+                  "shapeID" : "175A0000-0000-4000-8000-000000000101"
+                },
+                {
+                  "point" : {
+                    "x" : 10,
+                    "y" : 15
+                  },
+                  "shapeID" : "175A0000-0000-4000-8000-000000000101"
+                }
+              ],
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out",
+      "shapeIDs" : [
+        "175A0000-0000-4000-8000-000000000101"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "175A0000-0000-4000-8000-000000000100",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 5,
+          "height" : 30,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rounded rectangle 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 40
+      },
+      "rotation" : 0,
+      "scale" : 1.5
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000101",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 5,
+          "height" : 30,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rounded rectangle 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 40
+      },
+      "rotation" : 30,
+      "scale" : 1.5
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000102",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 5,
+          "height" : 30,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rounded rectangle -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 40
+      },
+      "rotation" : -75,
+      "scale" : 1.5
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000103",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 5,
+          "height" : 30,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rounded rectangle 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 40
+      },
+      "rotation" : 140,
+      "scale" : 1.5
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000200",
+      "kind" : {
+        "circle" : {
+          "radius" : 12
+        }
+      },
+      "layer" : "Default",
+      "name" : "Circle 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 95
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000201",
+      "kind" : {
+        "circle" : {
+          "radius" : 12
+        }
+      },
+      "layer" : "Default",
+      "name" : "Circle 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 95
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000202",
+      "kind" : {
+        "circle" : {
+          "radius" : 12
+        }
+      },
+      "layer" : "Default",
+      "name" : "Circle -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 95
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000203",
+      "kind" : {
+        "circle" : {
+          "radius" : 12
+        }
+      },
+      "layer" : "Default",
+      "name" : "Circle 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 95
+      },
+      "rotation" : 140,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000300",
+      "kind" : {
+        "ellipse" : {
+          "radiusX" : 25,
+          "radiusY" : 10
+        }
+      },
+      "layer" : "Default",
+      "name" : "Ellipse 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 150
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000301",
+      "kind" : {
+        "ellipse" : {
+          "radiusX" : 25,
+          "radiusY" : 10
+        }
+      },
+      "layer" : "Default",
+      "name" : "Ellipse 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 150
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000302",
+      "kind" : {
+        "ellipse" : {
+          "radiusX" : 25,
+          "radiusY" : 10
+        }
+      },
+      "layer" : "Default",
+      "name" : "Ellipse -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 150
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000303",
+      "kind" : {
+        "ellipse" : {
+          "radiusX" : 25,
+          "radiusY" : 10
+        }
+      },
+      "layer" : "Default",
+      "name" : "Ellipse 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 150
+      },
+      "rotation" : 140,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000400",
+      "kind" : {
+        "polygon" : {
+          "radius" : 15,
+          "sides" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pentagon 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 205
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000401",
+      "kind" : {
+        "polygon" : {
+          "radius" : 15,
+          "sides" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pentagon 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 205
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000402",
+      "kind" : {
+        "polygon" : {
+          "radius" : 15,
+          "sides" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pentagon -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 205
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000403",
+      "kind" : {
+        "polygon" : {
+          "radius" : 15,
+          "sides" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pentagon 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 205
+      },
+      "rotation" : 140,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000500",
+      "kind" : {
+        "star" : {
+          "innerRadius" : 8,
+          "outerRadius" : 18,
+          "points" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 260
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000501",
+      "kind" : {
+        "star" : {
+          "innerRadius" : 8,
+          "outerRadius" : 18,
+          "points" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 260
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000502",
+      "kind" : {
+        "star" : {
+          "innerRadius" : 8,
+          "outerRadius" : 18,
+          "points" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 260
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000503",
+      "kind" : {
+        "star" : {
+          "innerRadius" : 8,
+          "outerRadius" : 18,
+          "points" : 5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 260
+      },
+      "rotation" : 140,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000600",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : -20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : 15
+                },
+                {
+                  "x" : -20,
+                  "y" : 15
+                }
+              ]
+            },
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : -15,
+                  "y" : 0
+                },
+                {
+                  "x" : 0,
+                  "y" : 10
+                },
+                {
+                  "x" : 15,
+                  "y" : 4
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L-shaped vectors 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 315
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000601",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : -20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : 15
+                },
+                {
+                  "x" : -20,
+                  "y" : 15
+                }
+              ]
+            },
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : -15,
+                  "y" : 0
+                },
+                {
+                  "x" : 0,
+                  "y" : 10
+                },
+                {
+                  "x" : 15,
+                  "y" : 4
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L-shaped vectors 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 315
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000602",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : -20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : 15
+                },
+                {
+                  "x" : -20,
+                  "y" : 15
+                }
+              ]
+            },
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : -15,
+                  "y" : 0
+                },
+                {
+                  "x" : 0,
+                  "y" : 10
+                },
+                {
+                  "x" : 15,
+                  "y" : 4
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L-shaped vectors -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 315
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000603",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : -20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -15
+                },
+                {
+                  "x" : 20,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : -5
+                },
+                {
+                  "x" : -10,
+                  "y" : 15
+                },
+                {
+                  "x" : -20,
+                  "y" : 15
+                }
+              ]
+            },
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : -15,
+                  "y" : 0
+                },
+                {
+                  "x" : 0,
+                  "y" : 10
+                },
+                {
+                  "x" : 15,
+                  "y" : 4
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L-shaped vectors 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 315
+      },
+      "rotation" : 140,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000700",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 20,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "FR"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Text 0°",
+      "position" : {
+        "x" : 60,
+        "y" : 370
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000701",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 20,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "FR"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Text 30°",
+      "position" : {
+        "x" : 150,
+        "y" : 370
+      },
+      "rotation" : 30,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000702",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 20,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "FR"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Text -75°",
+      "position" : {
+        "x" : 240,
+        "y" : 370
+      },
+      "rotation" : -75,
+      "scale" : 1
+    },
+    {
+      "id" : "175A0000-0000-4000-8000-000000000703",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 20,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "FR"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Text 140°",
+      "position" : {
+        "x" : 330,
+        "y" : 370
+      },
+      "rotation" : 140,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 10,
+    "height" : 420,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "plywood",
+    "materialName" : "Plywood",
+    "plungeHeight" : 2,
+    "thickness" : 19.049999999999997,
+    "width" : 400,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
