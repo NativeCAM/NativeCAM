@@ -28,3 +28,7 @@ Part IDs and the nest report (`NestReportTests`, #179):
 - `tiled-parts.nativecam`: five rungs down a 12" × 96" board fed through in Y: IDs 1-01 to 1-05 over the whole board,
   each with the tiles it's cut in.
 - `rotary-no-report.nativecam`: the indexed rotary golden job: no report.
+
+Printed labels (`PartLabelPrintTests`, #179) use `shelf-two-sheets.nativecam`: its 19 labels on 2" × 4" Letter sheets
+without QR codes (`golden/part-labels-shelf-labels-2x4.html`) and on a 4" × 6" roll with them
+(`golden/part-labels-shelf-labels-4x6.html`), dated 2027-01-15 08:00 UTC.

@@ -115,6 +115,17 @@ struct NestReportTests {
 
     static func shelf() throws -> Project { try L.fixture("shelf-two-sheets", make: { try! Self.shelfTwoSheets() }) }
 
+    /// The shelf with its two clamps taken out, saved in `dir` for the command line. Since #169 the collet-nut check
+    /// finds the nested demo's left-hand parts pass a clamp closer than the default ER20 nut clears, an error `post`
+    /// rightly refuses; these tests are about the report and labels, not the clamps, so they post it without them.
+    static func unclampedShelf(in dir: URL) throws -> String {
+        var p = try shelf()
+        p.shapes.removeAll(where: \.isKeepOut)
+        let url = dir.appendingPathComponent("shelf.nativecam")
+        try p.encoded().write(to: url)
+        return url.path
+    }
+
     // MARK: IDs
 
     /// IDs run per sheet in reading order from the front-left corner (rows 1 in tall, left to right), are zero-padded to
@@ -307,7 +318,7 @@ struct NestReportTests {
     func postWritesTheReportOnlyWithTheGCode() throws {
         let dir = try CommandLineTests.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
-        let project = L.folder.appendingPathComponent("shelf-two-sheets.nativecam").path
+        let project = try Self.unclampedShelf(in: dir)
         let html = dir.appendingPathComponent("report.html").path, csv = dir.appendingPathComponent("parts.csv").path
         let run = try CommandLineTests.run(["post", project, "-o", dir.appendingPathComponent("Shelf.tap").path, "--report", html, "--csv", csv])
         #expect(run.status == 0, "\(run.output)")

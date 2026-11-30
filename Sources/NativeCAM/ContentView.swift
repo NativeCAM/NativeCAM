@@ -228,6 +228,7 @@ struct ContentView: View {
             toggleInspector: { showInspector.toggle() },
             inspectorShown: showInspector,
             exportNestReport: exportNestReport,
+            exportPartLabels: exportPartLabels,
             togglePartLabels: { workspace.showPartLabels.toggle() },
             partLabelsShown: workspace.showPartLabels
         )
@@ -578,7 +579,7 @@ struct ContentView: View {
         }
         // The nest report and parts list (#179), beside the G-code: on by default with 2 or more parts. Never for an air cut.
         let report = height == nil && project.stock.rotary == nil ? NestReport(project: project, job: job) : nil
-        let reportBoxes = report.map { Self.reportAccessory(on: $0.parts.count >= 2) }
+        let reportBoxes = report.map { Self.reportAccessory(on: $0.parts.count >= 2, labels: project.labelSettings ?? LabelSettings()) }
         if let reportBoxes { panel.accessoryView = reportBoxes.view }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // "Sign.nc" becomes "Sign 1 of 2 - T5.nc", "Sign 2 of 2 - T1.nc", or "Sign - tile 1 of 2.nc"; an air cut is always
@@ -603,7 +604,7 @@ struct ContentView: View {
                     try Data(sheet.utf8).write(to: folder.appendingPathComponent(stem + " setup sheet.html"))
                 }
             }
-            if let reportBoxes, reportBoxes.report.state == .on || reportBoxes.csv.state == .on {
+            if let reportBoxes, reportBoxes.report.state == .on || reportBoxes.csv.state == .on || reportBoxes.labels.state == .on {
                 // Named after the files as saved, so its file column matches them.
                 let named = NestReport(project: project, job: job, gcodeFile: stem + "." + post.fileExtension)
                 if reportBoxes.report.state == .on {
@@ -611,6 +612,10 @@ struct ContentView: View {
                 }
                 if reportBoxes.csv.state == .on {
                     try Data(named.csv().utf8).write(to: folder.appendingPathComponent(stem + " parts.csv"))
+                }
+                if reportBoxes.labels.state == .on {
+                    let html = PartLabels.html(named, material: project.stock.materialName, settings: project.labelSettings ?? LabelSettings())
+                    try Data(html.utf8).write(to: folder.appendingPathComponent(stem + " labels.html"))
                 }
             }
         } catch {
@@ -781,17 +786,61 @@ struct ContentView: View {
     }
 
     /// The Export panel's nest report checkboxes: the report (on when the job has 2 or more parts) and the parts list.
-    private static func reportAccessory(on: Bool) -> (view: NSView, report: NSButton, csv: NSButton) {
+    private static func reportAccessory(on: Bool, labels settings: LabelSettings) -> (view: NSView, report: NSButton, csv: NSButton, labels: NSButton) {
         let report = NSButton(checkboxWithTitle: "Save a nest report (part IDs, yield, leftover)", target: nil, action: nil)
         report.state = on ? .on : .off
         let csv = NSButton(checkboxWithTitle: "Save a parts list (CSV)", target: nil, action: nil)
         csv.state = .off
-        let stack = NSStackView(views: [report, csv])
+        let labels = NSButton(checkboxWithTitle: "Save part labels to print (\(settings.template.label))", target: nil, action: nil)
+        labels.state = on ? .on : .off
+        let stack = NSStackView(views: [report, csv, labels])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 4
         stack.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
-        return (stack, report, csv)
+        return (stack, report, csv, labels)
+    }
+
+    /// File ▸ Export Part Labels…: a page of labels to print at 100 %, one per part cut free, on the label stock chosen
+    /// (kept with the project), with QR codes if asked for.
+    private func exportPartLabels() {
+        guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
+        guard project.stock.rotary == nil else {
+            alert = AlertInfo(title: "No part labels for a rotary job", message: "Part labels are for parts cut from flat sheets.")
+            return
+        }
+        let report = NestReport(project: project, job: job)
+        guard !report.parts.isEmpty else {
+            alert = AlertInfo(title: "No parts to label", message: "No closed shape is cut free all the way round and through. "
+                              + "The nest report lists the shapes that aren't parts, with why.")
+            return
+        }
+        var settings = project.labelSettings ?? LabelSettings()
+        let template = NSPopUpButton(frame: .zero, pullsDown: false)
+        for t in LabelTemplate.allCases { template.addItem(withTitle: t.label) }
+        template.selectItem(at: LabelTemplate.allCases.firstIndex(of: settings.template) ?? 0)
+        let qr = NSButton(checkboxWithTitle: "QR code of each label's text (no web address)", target: nil, action: nil)
+        qr.state = settings.qrCode ? .on : .off
+        let row = NSStackView(views: [NSTextField(labelWithString: "Labels:"), template])
+        let box = NSStackView(views: [row, qr])
+        box.orientation = .vertical
+        box.alignment = .leading
+        box.spacing = 6
+        box.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.html]
+        panel.nameFieldStringValue = (project.name.isEmpty ? "Untitled" : project.name) + " labels.html"
+        panel.message = "\(report.parts.count) label\(report.parts.count == 1 ? "" : "s"), one per part. Open it in a browser and print at 100 %."
+        panel.accessoryView = box
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        settings.template = LabelTemplate.allCases[max(0, template.indexOfSelectedItem)]
+        settings.qrCode = qr.state == .on
+        if settings != project.labelSettings { document.project.labelSettings = settings }
+        do {
+            try Data(PartLabels.html(report, material: project.stock.materialName, settings: settings).utf8).write(to: url)
+        } catch {
+            alert = AlertInfo(title: "Couldn't save the part labels", message: error.localizedDescription)
+        }
     }
 
     /// File ▸ Export Nest Report…: each sheet's parts with their IDs and sizes, the yield, the leftover strip and the

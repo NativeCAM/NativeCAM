@@ -228,7 +228,7 @@ Generated 1 toolpaths in 0.02s, 305 lines -> inlay-plug.tap
 1. Have each part as a closed shape that a toolpath cuts out (an outside or on-the-line profile), with its holes and inside work in the same project. `demonest` and `demosheets` show the layout.
 2. Run `nest` with `--evaluations` and `--seed`, so the layout repeats, and `--svg` to see it.
 3. Read the result: `Nested x of y`, the sheets used, parts left over.
-4. Post the nested project with `--report` and `--csv`. A job on several sheets posts one file per sheet. The report gives every part cut free its ID (`1-01`, `2-07`), so the human can label and count the parts as they come off; read its `Parts:` line.
+4. Post the nested project with `--report`, `--csv` and, if the human labels parts, `--labels` (and `--label-template`). A job on several sheets posts one file per sheet. The report gives every part cut free its ID (`1-01`, `2-07`), so the human can label and count the parts as they come off; read its `Parts:` line.
 
 ```text
 $ "$CLI" demosheets parts.nativecam

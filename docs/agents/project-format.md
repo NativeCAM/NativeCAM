@@ -42,6 +42,7 @@ Don't write a project from nothing. `nativecam-cli new` writes an empty project 
 | `additionalSheets` | array of `{"width", "height"}` | no | Sheets after the first on a job nested onto several. Written only when there are some. `nest` writes it for you |
 | `layers` | array of strings | no | Layers made by name with no shapes on them yet (`template apply --create-layers` writes them) |
 | `toolpathGroups` | array | no | Toolpath groups, in run order: [Toolpath groups and hiding](#toolpath-groups-and-hiding). Written only when there are some |
+| `labelSettings` | object | no | How part labels are printed (**File ▸ Export Part Labels…**, `post --labels`): `{"template": "2x4", "qrCode": false}`. `template` is `"2x4"` (2" × 4", 10 per Letter sheet, the default), `"1x2-5/8"` (30 per Letter sheet) or `"4x6"` (a roll, one per label); an unknown one reads as `"2x4"`. `qrCode` adds a QR code of the label's plain text (no web address). Written only once labels have been exported with it set; it changes no cut, so it doesn't raise `formatVersion` |
 
 Toolpaths and G-code are never stored. They're generated from the project every time.
 
