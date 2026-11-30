@@ -143,7 +143,7 @@ grep -E 'check (PASS|FAIL)' .build/snap.log
 | `-NativeCAMSnapshotCalibration YES` | Saves the calibration programs to `calibration/` in the output folder and draws the sheet's tabs (`calibration-programs.png`, `calibration-fit.png`) |
 | `-NativeCAMSnapshotSurfacing YES` | Builds and saves File ▸ Surface Spoilboard…'s programs (the whole bed, a 24 × 36 in board along Y one way) to `surfacing/` in the output folder, logs their checks, and draws the sheet (`surfacing-sheet.png`, `surfacing-sheet-custom.png`) and a refusal (`surfacing-sheet-refused.png`) |
 
-**What it writes:** `window.png` (the whole window as the window server composites it, Metal viewport included), `sim-iso.png`, `sim-top.png` and `sim-below.png` (the finished simulation; `sim-below.png` is the iso view from underneath, showing the bottom face and the through cuts), `toolpaths-iso.png`, `inspector-*.png` (Job Setup, each toolpath's inspector, the machine setup step), `tool-T*.png` (each bit's editor), `setup-sheet.html`, and, where they apply, `sim-turning.png`, `sim-tile-2.png`, `tiles-top.png`, `corners-op-*.png` and `rest-op-*.png`. The full list is in [Development](../development.md#developer-aids).
+**What it writes:** `window.png` (the whole window as the window server composites it, Metal viewport included), `sim-iso.png`, `sim-top.png` and `sim-below.png` (the finished simulation; `sim-below.png` is the iso view from underneath, showing the bottom face and the through cuts), `toolpaths-iso.png`, `inspector-*.png` (Job Setup, each toolpath's inspector, the machine setup step), `tool-T*.png` (each bit's editor), `setup-sheet.html`, and, where they apply, `sim-turning.png`, `sim-tile-2.png`, `tiles-top.png`, `corners-op-*.png`, `rest-op-*.png`, and on a job of 2 or more parts `part-labels.png` (`part-labels-sheet-2.png`, …: the top view with View ▸ Show Part Labels on) and `nest-report.html`. The full list is in [Development](../development.md#developer-aids).
 
 **What it logs** on stderr, each line starting `snapshot: `: the job's issues (`job info: …`, `job warning: …`), the export checks (`export check: 0 job errors, 0 G-code errors`), and self-checks as `check PASS: …` or `check FAIL: …`. **`check PASS: window.png is a real frame`** means the capture isn't blank. Without it, don't use the PNGs.
 
@@ -169,5 +169,6 @@ PASS  Tests/CAMCoreTests/Fixtures/projects/cut-direction-v27.nativecam
 - [ ] units: `outputUnits` is what the human's controller runs in (the file's header says `G20` or `G21`)
 - [ ] tools: every bit has its own number, and the setup sheet's load order matches what the human has
 - [ ] for rotary jobs: the direction note and the centre-height note passed on
+- [ ] for nested or multi-part jobs: `post --report` printed `Parts:` with the count expected, and every shape it lists as `not cut out`, `off the sheet` or `partly cut free` is explained to the human
 - [ ] for any controller other than Avid Mach4: said that its output hasn't been run on a real machine
 - [ ] if code changed: `scripts/test.sh` passes, and any golden diff is explained
