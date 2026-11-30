@@ -121,7 +121,7 @@ Before the save panel, Export shows every check that remains, the job's and the 
 
 ## Trying a new controller safely
 
-The acceptance program has a square, circles from 1 to 50 mm radius in all four quadrants, a helix, a 3-second dwell and two tool changes. Run it in check mode first where the controller has one (Grbl's `$C`), then as an air cut, then 0.5 mm deep in scrap, and measure the circles: unit and arc errors show up in their sizes, and re-zero errors in the depth after each tool change. Save it from the last page of the setup assistant, or:
+The acceptance program has a square, circles from 1 to 50 mm radius in all four quadrants, a helix, a 3-second dwell and two tool changes. Run it in check mode first where the controller has one (Grbl's `$C`), then as an air cut, then 0.5 mm deep in scrap, and measure the circles: unit and arc errors show up in their sizes, and re-zero errors in the depth after each tool change. Save it from the last page of the setup assistant, or with the command below. It's checked as every export is: an error for your machine (a program larger than its travel, say) stops it being saved, and warnings are listed for you to acknowledge first.
 
 ```bash
 swift run -c release nativecam-cli acceptance --controller grbl --sender gSender --units mm

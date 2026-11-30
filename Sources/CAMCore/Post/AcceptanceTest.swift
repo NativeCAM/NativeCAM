@@ -59,3 +59,58 @@ public enum AcceptanceTest {
         return (project, [shapes, helixPath, long])
     }
 }
+
+/// The acceptance test program, posted and checked as every other export is (#233): the job checks that apply to its
+/// toolpaths (machine travel, the bit's reach, spindle range, maximum feed, rapids into the material, tool numbers, a post
+/// for the controller) and `GCodeCheck` on each file. Errors stop the file being written; warnings are shown first.
+public struct AcceptanceProgram: Sendable {
+    public var project: Project
+    public var toolpaths: [Toolpath]
+    public var post: any PostProcessor
+    public var files: [PostedFile]
+    /// The job checks on the program's toolpaths.
+    public var jobIssues: [JobIssue]
+    /// `GCodeCheck` on each file, with the file's suffix when the program is saved as several.
+    public var fileIssues: [(file: String?, issue: GCodeCheck.Issue)]
+
+    public var errorCount: Int { jobIssues.count { $0.severity == .error } + fileIssues.count { $0.issue.severity == .error } }
+    public var warningCount: Int { jobIssues.count { $0.severity == .warning } + fileIssues.count { $0.issue.severity == .warning } }
+    /// An error: the program isn't written, with no override (as `post` without `--force`, and the app's export).
+    public var blocked: Bool { errorCount > 0 }
+
+    /// Every check, worst first, one line each: "[error] Helix and 3 s dwell: …", "[warning] G-code: Line 12: …".
+    public var lines: [String] {
+        let job = jobIssues.map { (s: $0.severity, t: "[\($0.severity.rawValue)] \($0.operation.map { "\($0): " } ?? "")\($0.message)") }
+        let file = fileIssues.map { (s: $0.issue.severity, t: "[\($0.issue.severity.rawValue)] G-code\($0.file ?? ""): \($0.issue.text)") }
+        func rank(_ s: Severity) -> Int { s == .error ? 0 : s == .warning ? 1 : 2 }
+        return (job + file).enumerated().sorted { (rank($0.element.s), $0.offset) < (rank($1.element.s), $1.offset) }.map(\.element.t)
+    }
+}
+
+extension AcceptanceTest {
+    /// The program for `machine`, posted and checked; nil when there's no post for its controller.
+    public static func program(machine: MachineProfile) -> AcceptanceProgram? {
+        let (project, toolpaths) = job(machine: machine)
+        guard let post = PostProcessors.post(for: project) else { return nil }
+        var jobIssues: [JobIssue] = []
+        for tp in toolpaths {
+            // Hand-built toolpaths, so each is checked as a plain 2.5D cut on the line at its own depth.
+            let op = CAMOperation(id: tp.id, name: tp.name, kind: .profile(ProfileParams(side: .on, depth: DepthSettings(
+                cutDepth: -(tp.cuttingExtents?.min.z ?? 0)))), shapeIDs: [], tool: tp.tool)
+            jobIssues += (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) }
+            jobIssues += tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) }
+            // Not the chip-load advice: the program's feeds and speeds are fixed so every controller runs the same moves,
+            // and it cuts 0.5 mm in scrap. It's about the finish and the bit's life, not a crash, a gouge or wrong G-code.
+            let chipLoad = Set(CAMEngine.chipLoadIssues(tp, project: project, operation: op))
+            jobIssues += CAMEngine.validate(tp, operation: op, project: project).filter { !chipLoad.contains($0) }
+        }
+        jobIssues += CAMEngine.sharedToolNumberIssues(toolpaths, machine: machine)
+        let files = post.files(toolpaths)
+        let fileIssues = files.flatMap { file in
+            GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: project, dialect: post.dialect)
+                .map { (file: files.count > 1 ? file.suffix : nil, issue: $0) }
+        }
+        return AcceptanceProgram(project: project, toolpaths: toolpaths, post: post, files: files, jobIssues: jobIssues,
+                                 fileIssues: fileIssues)
+    }
+}

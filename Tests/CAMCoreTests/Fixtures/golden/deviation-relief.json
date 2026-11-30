@@ -1,0 +1,52 @@
+{
+  "against" : "model",
+  "allowance" : 0,
+  "bands" : [
+    0,
+    0,
+    0,
+    290375,
+    1091,
+    4436,
+    10964
+  ],
+  "cellSize" : 0.2,
+  "compared" : 306866,
+  "excludedCut" : 46051,
+  "gougeClusters" : 0,
+  "gouged" : 0,
+  "gouges" : [
+
+  ],
+  "left" : 16491,
+  "leftoverClusters" : 2,
+  "leftovers" : [
+    {
+      "area" : 659.52,
+      "cells" : 16488,
+      "deviation" : 1.865,
+      "kind" : "left",
+      "move" : 7776,
+      "steep" : false,
+      "toolpath" : "Finish relief",
+      "x" : 134.7,
+      "y" : 102.3
+    },
+    {
+      "area" : 0.12,
+      "cells" : 3,
+      "deviation" : 0.14,
+      "kind" : "left",
+      "move" : 8768,
+      "steep" : false,
+      "toolpath" : "Finish relief",
+      "x" : 88.9,
+      "y" : 63.5
+    }
+  ],
+  "narrowest" : 0.4,
+  "steep" : 0,
+  "tolerance" : 0.102,
+  "toleranceFloor" : 0.011,
+  "within" : 290375
+}

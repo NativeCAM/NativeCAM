@@ -1,0 +1,215 @@
+import Foundation
+import simd
+
+/// What the simulated stock should be, cell by cell, for the deviation map (issue #172): the design surface a job's 3D
+/// toolpaths cut to, sampled on the simulation's own cells so cell (c, r) of the target is cell (c, r) of the
+/// `HeightGrid`.
+///
+/// - **Model** cells: where a 3D model covers the cell centre, its top surface there (plus the roughing allowance when
+///   comparing against it). Every toolpath's cuts count against it.
+/// - **Base** cells: with Boundary: Selected vectors or Whole material, inside the boundary and off the model, the
+///   model's base, which the 3D toolpaths cut down to.
+/// - **Surround** cells: with Boundary: Model outline, the material round the model, within the bit's radius and the
+///   boundary margin of the model's exact outline. It must stay at the material top, so only gouges count. A cell a
+///   2.5D toolpath of the job cuts by design (a cut-out round the relief, a pocket) isn't compared.
+///
+/// The target only reads the project and its toolpaths: it never changes what's cut.
+public struct DeviationTarget: Sendable {
+    public enum Kind: UInt8, Sendable {
+        case none = 0, model, base, surround
+    }
+
+    /// What the stock is compared with.
+    public enum Against: Sendable, Equatable {
+        /// The model itself.
+        case model
+        /// The model plus this allowance, mm: what 3D roughing leaves.
+        case allowance(Double)
+
+        public var allowance: Double {
+            if case let .allowance(a) = self { return a }
+            return 0
+        }
+    }
+
+    public let columns: Int
+    public let rows: Int
+    public let cellSize: Double
+    /// Design XY of the centre of cell (0, 0), the `HeightGrid`'s.
+    public let origin: Vec2
+    /// Target Z per cell, mm; +infinity where nothing is compared.
+    public var z: [Float]
+    /// Cosine of the model surface's slope per cell (the up-normal's Z, from the triangle that's highest there); 1 off the model.
+    public var cosine: [Float]
+    public var kind: [Kind]
+    public let against: Against
+    /// Cells off the model (base or surround) left out because a 2.5D toolpath cuts them below the target by design.
+    public let excludedCut: Int
+    /// The 3D toolpaths' tools, for the grid's sampling error (`DeviationMap.toleranceFloor`).
+    public let tools: [Tool]
+
+    @inlinable public func index(_ c: Int, _ r: Int) -> Int { r * columns + c }
+    public func center(_ c: Int, _ r: Int) -> Vec2 { Vec2(origin.x + Double(c) * cellSize, origin.y + Double(r) * cellSize) }
+
+    /// Why a job can't be compared.
+    public enum Refusal: Error, Equatable, CustomStringConvertible {
+        case rotary
+        case sheets
+        case noModel
+
+        public var description: String {
+            switch self {
+            case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
+            case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
+            case .noModel: "nothing to compare: the job has no 3D roughing or finishing toolpath with a model"
+            }
+        }
+    }
+
+    /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
+    public static func roughingAllowance(_ project: Project) -> Double? {
+        project.operations.compactMap { op -> Double? in
+            guard op.enabled, case let .rough3D(p) = op.kind else { return nil }
+            return p.allowance
+        }.max()
+    }
+
+    /// Builds the target for `project` on `grid`'s cells. `job` is the project's generated job: its 2.5D toolpaths
+    /// mark the surround cells cut by design. The simulated toolpaths themselves (the job's, or a G-code file's) play
+    /// no part, so a posted file is compared with the design, not with itself.
+    public static func build(project: Project, job: JobResult, grid: HeightGrid, against: Against = .model) throws -> DeviationTarget {
+        if project.stock.rotary != nil { throw Refusal.rotary }
+        if project.sheetCount > 1 { throw Refusal.sheets }
+        let stock = project.stock
+
+        struct Op { var models: [DesignShape]; var regions: [Region]; var mode: ModelBoundary; var band: Double; var tool: Tool }
+        var ops: [Op] = []
+        var ids = Set<UUID>()
+        for op in project.operations where op.enabled {
+            let boundary: ModelBoundary, margin: Double
+            switch op.kind {
+            case let .rough3D(p): boundary = p.boundary; margin = p.boundaryMargin ?? Rough3DParams.autoMargin(tool: op.tool)
+            case let .finish3D(p): boundary = p.boundary; margin = p.boundaryMargin ?? Finish3DParams.autoMargin(tool: op.tool)
+            default: continue
+            }
+            let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
+            var warnings: [String] = []
+            guard let (models, regions, mode) = Model3DGenerator.boundaryRegions(shapes: shapes, boundary: boundary, margin: margin,
+                                                                                stock: stock, warnings: &warnings) else { continue }
+            ops.append(Op(models: models, regions: regions, mode: mode, band: op.tool.radius + margin, tool: op.tool))
+            ids.insert(op.id)
+        }
+        guard !ops.isEmpty else { throw Refusal.noModel }
+
+        let cols = grid.columns, rws = grid.rows, cell = grid.cellSize
+        var surface = SurfaceGrid(origin: grid.origin, cellSize: cell, columns: cols, rows: rws)
+        var cosine = [Float](repeating: 1, count: cols * rws)
+        var seen = Set<UUID>()
+        for op in ops {
+            for m in op.models where seen.insert(m.id).inserted {
+                m.forEachModelTriangle { a, b, c in rasterize(&surface, &cosine, a, b, c) }
+            }
+        }
+
+        let a = Float(against.allowance)
+        let floor = grid.floorZ
+        var z = [Float](repeating: .infinity, count: cols * rws)
+        var kind = [Kind](repeating: .none, count: cols * rws)
+        let stockRect = stock.bounds
+        // The model itself, where it covers the cell centre.
+        for i in z.indices where surface.covered[i] {
+            z[i] = max(floor, min(0, surface.heights[i] + a))
+            kind[i] = .model
+        }
+        // Selected vectors / Whole material: inside the boundary, off the model, down to the model's base. The tool's centre
+        // stays inside the boundary, so only cells a radius in from its edge are surely reached.
+        var offModel = [Bool](repeating: false, count: cols * rws)
+        for op in ops where op.mode != .model {
+            let base = max(floor, Float(op.models.compactMap { $0.modelSpec?.bottomZ }.min() ?? 0) + a)
+            let mask = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: -op.tool.radius) }, surface)
+            for i in mask.indices where mask[i] && kind[i] != .model {
+                // Two boundaries over one cell: the deeper base is what's cut there.
+                if kind[i] == .none || base < z[i] { z[i] = min(0, base); kind[i] = .base; offModel[i] = true }
+            }
+        }
+        // Model outline: the uncut material round the model, gouges only.
+        for op in ops where op.mode == .model {
+            let band = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: op.band) }, surface)
+            let inside = Model3DGenerator.regionMask(op.regions, surface)
+            for r in 0..<rws {
+                for c in 0..<cols {
+                    let i = r * cols + c
+                    guard band[i], !inside[i], kind[i] == .none, stockRect.contains(surface.center(c, r)) else { continue }
+                    z[i] = 0
+                    kind[i] = .surround
+                    offModel[i] = true
+                }
+            }
+        }
+        // Off the model, a cell a 2.5D toolpath of the job cuts below the target by design (the cut-out round the relief, a
+        // pocket beside it) isn't the 3D toolpaths' to keep: it isn't compared. On the model every cut counts.
+        var excluded = 0
+        let others = job.toolpaths.filter { !ids.contains($0.id) && !$0.isEmpty }
+        if !others.isEmpty && offModel.contains(true) {
+            var sim = MaterialSimulator(stock: stock, cellSize: cell)
+            for tp in others { tp.forEachMotion { s, m in sim.apply(m, from: s, tool: tp.tool) } }
+            let cut = sim.grid.heights
+            // And a cell either side of such a cut: a posted file's arcs, stepped as chords, put the kerf's edge a hair
+            // from where the job's own toolpath puts it, which would read as a one-cell gouge along every cut-out.
+            var byDesign = [Bool](repeating: false, count: cols * rws)
+            for r in 0..<rws {
+                for c in 0..<cols where cut[r * cols + c] < -1e-4 {
+                    for rr in max(0, r - 1)...min(rws - 1, r + 1) {
+                        for cc in max(0, c - 1)...min(cols - 1, c + 1) {
+                            let k = rr * cols + cc
+                            if offModel[k] && cut[r * cols + c] < z[k] - 1e-4 { byDesign[k] = true }
+                        }
+                    }
+                }
+            }
+            for i in byDesign.indices where byDesign[i] {
+                z[i] = .infinity
+                kind[i] = .none
+                excluded += 1
+            }
+        }
+        return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
+                               against: against, excludedCut: excluded, tools: ops.map(\.tool))
+    }
+
+    /// Z-buffers one triangle like `SurfaceGrid.rasterizeTriangle`, keeping the winning triangle's slope per cell.
+    static func rasterize(_ g: inout SurfaceGrid, _ cosine: inout [Float], _ a: SIMD3<Double>, _ b: SIMD3<Double>, _ c: SIMD3<Double>) {
+        let area2 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        guard abs(area2) > 1e-12 else { return }
+        let n = simd_cross(b - a, c - a)
+        let len = simd_length(n)
+        guard len > 0 else { return }
+        let cz = Float(abs(n.z) / len)
+        let inv = 1 / area2
+        let cs = g.cellSize, ox = g.origin.x, oy = g.origin.y
+        let c0 = max(0, Int(((min(a.x, b.x, c.x) - ox) / cs).rounded(.up)))
+        let c1 = min(g.columns - 1, Int(((max(a.x, b.x, c.x) - ox) / cs).rounded(.down)))
+        let r0 = max(0, Int(((min(a.y, b.y, c.y) - oy) / cs).rounded(.up)))
+        let r1 = min(g.rows - 1, Int(((max(a.y, b.y, c.y) - oy) / cs).rounded(.down)))
+        guard c0 <= c1, r0 <= r1 else { return }
+        let cols = g.columns
+        for r in r0...r1 {
+            let py = oy + Double(r) * cs
+            for col in c0...c1 {
+                let px = ox + Double(col) * cs
+                let w0 = ((b.x - px) * (c.y - py) - (b.y - py) * (c.x - px)) * inv
+                let w1 = ((c.x - px) * (a.y - py) - (c.y - py) * (a.x - px)) * inv
+                let w2 = 1 - w0 - w1
+                if w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9 { continue }
+                let z = Float(w0 * a.z + w1 * b.z + w2 * c.z)
+                let k = r * cols + col
+                // On a shared edge the steeper face wins a tie: a wall's edge reads as the wall.
+                if z > g.heights[k] || (z == g.heights[k] && cz < cosine[k]) {
+                    g.heights[k] = z
+                    cosine[k] = cz
+                }
+                g.covered[k] = true
+            }
+        }
+    }
+}

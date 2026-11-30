@@ -71,6 +71,7 @@ For what each check covers, see [Export checks](../controllers.md#export-checks-
 - **Rapids through material.** `[error] n rapid move(s) cut through material` is a crash waiting to happen. `sim` still exits 0, so grep its stdout for `[error]`.
 - **Holder collisions.** `[error] n holder collision check(s) failed …` counts the collision checks `post` lists in full (the nut, the spindle or the shank into something).
 - **Removed volume.** `Removed 82.8 cm³ of material`. Compare it with what the design should remove (a pocket's area × depth, say). A figure near zero means the toolpaths cut nothing. On a rotary job, each face's removal is reported on its own.
+- **Gouges and material left (3D jobs).** `sim --deviation --fail-on-gouge` compares the stock with the model: it exits 1 on a gouge beyond the tolerance and names the toolpath and move. Run it on every job with a 3D model, and report the cell size it printed with the result: a gouge narrower than about two cells may not show. For a posted file, `sim file.tap --project job.nativecam --deviation` checks what the controller will run. See [Deviation map](cli.md#deviation-map).
 - **The picture.** `--png` writes the heightmap, shaded, and darker where deeper. Look at it: holes where holes should be, nothing cut where nothing should be, letters the right way round.
 - **Before and after.** To measure how much a change alters the part, simulate both G-code files on the same grid and compare the heightmaps:
 
@@ -166,6 +167,7 @@ PASS  Tests/CAMCoreTests/Fixtures/projects/cut-direction-v27.nativecam
 - [ ] no `[error]` lines; every `[warning]` read, fixed or reported
 - [ ] `sim` printed no `[error]`, and its removed volume is plausible
 - [ ] the heightmap PNG (or snapshot) looks like the design
+- [ ] on a 3D job: `sim --deviation --fail-on-gouge` exited 0, and its cell size is reported
 - [ ] units: `outputUnits` is what the human's controller runs in (the file's header says `G20` or `G21`)
 - [ ] tools: every bit has its own number, and the setup sheet's load order matches what the human has
 - [ ] for rotary jobs: the direction note and the centre-height note passed on

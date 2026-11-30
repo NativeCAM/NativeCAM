@@ -255,6 +255,8 @@ The file opens with its own tool change (`T5M6`), as every NativeCAM file does. 
 
 ```text
 nativecam-cli sim <project.nativecam | file.tap|.nc|.gcode|.ngc|.cnc|.txt|.sbp> [--png out.png] [--cell mm] [--heights out.bin] [--no-arcs] [--rebind]
+                  [--project p.nativecam] [--deviation] [--deviation-png out.png] [--deviation-report out.json]
+                  [--tolerance x] [--against model|allowance] [--fail-on-gouge]
 ```
 
 Simulates material removal on a heightmap and prints what it found.
@@ -267,8 +269,15 @@ Simulates material removal on a heightmap and prints what it found.
 | `--heights out.bin` | none | Writes the heightmap as little-endian binary: Int32 columns, Int32 rows, Float64 cell size, Float64 origin x, Float64 origin y, then columns × rows Float32 heights (mm, Z = 0 at the material top) |
 | `--no-arcs` | off | Projects only: posts without arc fitting (`outputArcs` off) before simulating |
 | `--rebind` | off | Projects only: rebinds in memory first, as `post --rebind` does, and prints what changed. A G-code file with it is refused |
+| `--project p.nativecam` | none | G-code files only: the project the file was posted from. It supplies the material block, its bits by number (before the starter library's) and, for the deviation map, the model. A project input with it is refused |
+| `--deviation` | off | Compares the simulated stock with the 3D model and prints the summary ([Deviation map](#deviation-map)). Every flag below turns it on too |
+| `--deviation-png out.png` | none | Writes the deviation map: the stock tinted blue where material is left and red where it's gouged, with a legend |
+| `--deviation-report out.json` | none | Writes the summary and the worst places as JSON, lengths in mm |
+| `--tolerance x` | 0.004 in / 0.1 mm | The band either side of the model that counts as on target, in the project's units. Never below what the cells can show for the bits used: a finer one is refused |
+| `--against model\|allowance` | `model` | `allowance` compares with the model plus the largest 3D roughing allowance, to check a roughing pass |
+| `--fail-on-gouge` | off | Exits 1 when any gouge goes beyond the tolerance |
 
-**A project** is generated as `post` would generate it, and played at its run-time estimate's pace. **A G-code file** is read with the default project's settings: the 24 × 18 × 0.75 in sheet, the Avid Mach4 dialect, and the starter library's tools by number (an unknown number gets T1). A job on other material is simulated on the wrong block. Its job time is the simulator's own timing of the moves, without the estimate's planner model. Tapping and boring cycles are read as Avid Mach4 runs them. Words it can't read come out as `[warning]` lines.
+**A project** is generated as `post` would generate it, and played at its run-time estimate's pace. **A G-code file** is read with `--project`'s block and bits when given, or else with the default project's settings: the 24 × 18 × 0.75 in sheet, the Avid Mach4 dialect, and the starter library's tools by number (an unknown number gets T1). A job on other material is simulated on the wrong block. Its job time is the simulator's own timing of the moves, without the estimate's planner model. Tapping and boring cycles are read as Avid Mach4 runs them. Words it can't read come out as `[warning]` lines.
 
 **Stdout**, on a flat job:
 
@@ -298,6 +307,46 @@ Rotary blank, job time 0:00:25:
 
 When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, and for a project whose holder collision checks fail `[error] <n> holder collision check(s) failed (<e> error(s)): nativecam-cli post lists them` (`[warning]` when none is an error), but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
 
+### Deviation map
+
+`--deviation` (or any deviation flag) compares the simulated stock with the design the job's 3D roughing and finishing toolpaths cut to, cell by cell. Positive values are material left; negative ones are gouges. What's compared on a flat job:
+
+- **The model**, wherever it covers a cell. Every toolpath's cuts count against it, a 2.5D one's too.
+- **The model's base**, inside a Selected vectors or Whole material boundary and off the model, where the 3D toolpaths cut down to it.
+- **The material round the model** with Boundary: Model outline, within the bit's radius and the margin of the model's outline. It must stay uncut, so only gouges count there.
+
+Off the model, cells a 2.5D toolpath of the project cuts by design (the cut-out's kerf, a pocket beside the relief) aren't compared. Rotary jobs, jobs nested onto several sheets and jobs with no 3D model can't be compared yet. Any deviation flag on one of them exits 1 with `nothing to compare: …`, so a script never takes silence for a pass. A G-code file needs `--project` to supply the model.
+
+```text
+$ nativecam-cli sim relief.nativecam --deviation --fail-on-gouge
+Simulated 20185 steps on a 889x635 grid (0.20 mm cells) in 0.58s
+Removed 101.5 cm³ of material; job time 0:08:26
+Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+  Compared 309422 cells: 93.9% within tolerance, 6.1% left, 0.0% gouged
+  Gouge: none beyond tolerance
+  Left: 2 place(s) beyond tolerance; most 0.0734 in at X 5.3031 Y 4.0276 in, 1.165 in², cut deepest by "Finish relief" move 7776
+  Not compared: 43495 cells off the model that 2.5D toolpaths cut by design
+```
+
+With a gouge, the summary gives each place beyond the tolerance, worst first, with its depth, where it is, its area, and the toolpath and move that cut deepest there (and the file's line, for a G-code file):
+
+```text
+  [warning] Gouge: 1 place(s) beyond tolerance; worst at least 0.0191 in at X 5.9409 Y 3.2795 in, 0.008 in², cut deepest by "Segment 2 (T7)" move 3449 (line 6003)
+[error] 1 gouge(s) beyond the tolerance (--fail-on-gouge)
+```
+
+How to read it:
+
+- **A gouge is at least as deep as shown.** The simulation can only leave a cell higher than the true cut, so cells hide a gouge narrower than about two of them, or read it shallower. They don't invent one. Pass a smaller `--cell` to look closer.
+- **Material left** is the sum of everything a bit can't reach (a ball's radius in a corner, a groove narrower than a tapered ball's tip) and of the cells' own coarseness.
+- **Steep surfaces.** The value is the vertical difference times the slope's cosine, an estimate of the distance across the surface, so a wall a hair off doesn't read as millimetres. Cells steeper than 80° are counted on a `Steep` line and flagged `steep` in the report. They're still compared.
+- **The tolerance's floor.** A cell centre can be 0.7 of a cell from where a bit's tip passed, which leaves the bit's profile height there standing, and arcs are simulated as chords. The tolerance can't go below those two.
+- **Without any deviation flag,** `sim` prints exactly what it always has.
+
+`--deviation-report` writes the same as JSON (`against`, `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
+
+The deviation map only reads the toolpaths. It never changes G-code, and `post` doesn't run it.
+
 ## acceptance
 
 ```text
@@ -315,7 +364,7 @@ Writes the acceptance test program for a controller: a square, circles from 1 to
 | `--tool-change t` | the machine's | `m6`, `pause` (M0) or `atc`; other values are ignored |
 | `-o stem` | `acceptance-<dialect id>` | The output stem; the extension is the controller's |
 
-It prints the export checks' issues and `<post name> acceptance test -> <file>` for each file. A post that writes one file per tool writes three: `acceptance-grbl 1 of 3 - T1.nc`, `… 2 of 3 - T2.nc` and `… 3 of 3 - T1.nc`. It exits 1 only when the controller has no post. Check-error lines don't change the exit status, so read them.
+It checks the program as [`post`](#post) checks a job: the job checks that apply to its toolpaths (machine travel, the bit's stickout and cutting length, spindle range, maximum feed, rapids into the material, tool numbers) and the export checks on each file, errors first. Chip-load advice is left out: the program's feeds are fixed so every controller runs the same moves. Then it prints `<post name> acceptance test -> <file>` for each file. A post that writes one file per tool writes three: `acceptance-grbl 1 of 3 - T1.nc`, `… 2 of 3 - T2.nc` and `… 3 of 3 - T1.nc`. **An error writes nothing and exits 1** (`Not written: the acceptance test has N errors for this machine`), as does a controller with no post; there's no `--force`. Warnings are printed and the file is written, so report them.
 
 ```text
 $ nativecam-cli acceptance
