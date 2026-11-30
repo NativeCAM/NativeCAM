@@ -75,7 +75,7 @@ extension Model3DGenerator {
         if levels.isEmpty { levels = [top / 2] }
         let values = field.distance.map { Float(-$0) }
         let cols = map.columns, rows = map.rows
-        func contour(_ level: Double, mask: [Bool]) -> [Polyline] {
+        @Sendable func contour(_ level: Double, mask: [Bool]) -> [Polyline] {
             GridContours.loops(mask: mask, columns: cols, rows: rows, origin: map.origin, cellSize: map.pitch,
                                field: values, level: Float(-level), steepSlope: .infinity, interpolationLimit: 0.5)
         }
@@ -87,7 +87,7 @@ extension Model3DGenerator {
             if half < top, k + 1 == levels.count || half < levels[k + 1] { jobs.append((half, true)) }
         }
         let found = ParallelResults<[Polyline]>(count: jobs.count, initial: [])
-        DispatchQueue.concurrentPerform(iterations: jobs.count) { j in
+        DispatchQueue.concurrentPerform(iterations: jobs.count) { [jobs] j in
             let (level, isHalf) = jobs[j]
             var mask = field.distance.map { $0 >= level }
             if isHalf {
@@ -102,7 +102,7 @@ extension Model3DGenerator {
         }
         let dropped = ParallelResults<[Vec3]>(count: loops.count, initial: [])
         let conventional = f.params.directionInUse == .conventional
-        DispatchQueue.concurrentPerform(iterations: loops.count) { i in
+        DispatchQueue.concurrentPerform(iterations: loops.count) { [loops] i in
             let loop = loops[i].points + [loops[i].points[0]]
             dropped[i] = drop(conventional ? loop.reversed() : loop, f)
         }
@@ -404,7 +404,7 @@ extension Model3DGenerator {
             runs += runsInside(samples, f).map { (k, $0) }
         }
         let dropped = ParallelResults<[Vec3]>(count: runs.count, initial: [])
-        DispatchQueue.concurrentPerform(iterations: runs.count) { i in dropped[i] = drop(runs[i].points, f) }
+        DispatchQueue.concurrentPerform(iterations: runs.count) { [runs] i in dropped[i] = drop(runs[i].points, f) }
         let spokes = dropped.array
 
         // Whole: the spokes in turn, every other one coming back in (its runs reversed), in that order. One way, every
@@ -656,7 +656,7 @@ extension Model3DGenerator {
         let stride = max(1, nodes.count / 250_000)
         let sample = Swift.stride(from: 0, to: nodes.count, by: stride).map { nodes[$0] }
         let gaps = ParallelResults<Double>(count: sample.count, initial: 0)
-        DispatchQueue.concurrentPerform(iterations: max(1, sample.count / 1024 + 1)) { chunk in
+        DispatchQueue.concurrentPerform(iterations: max(1, sample.count / 1024 + 1)) { [segments, buckets] chunk in
             for j in (chunk * 1024)..<min(sample.count, (chunk + 1) * 1024) {
                 let i = sample[j]
                 let q = map.node(i % cols, i / cols)

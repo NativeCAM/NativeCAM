@@ -977,7 +977,7 @@ enum ProfileGenerator {
             notes.append(startsMoved.count == 1 ? "The lead didn't fit at the start chosen on 1 loop, so it's entered \(context.length(far)) away."
                 : "The leads didn't fit at the starts chosen on \(startsMoved.count) loops, so they're entered up to \(context.length(far)) away.")
         }
-        if let finish {
+        if finish != nil {
             if finishEnteredOnWall > 0 {
                 warnings.append("The finishing pass's lead didn't fit in the roughing's kerf on \(finishEnteredOnWall == 1 ? "1 loop" : "\(finishEnteredOnWall) loops"), "
                     + "so the finish entered on the wall there, which may leave a mark. A larger finish allowance gives the lead room.")
