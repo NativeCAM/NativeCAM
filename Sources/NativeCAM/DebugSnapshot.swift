@@ -156,6 +156,27 @@ enum DebugSnapshot {
             }
             try? Data(SetupSheet.html(project: project, job: job).utf8).write(to: out.appendingPathComponent("setup-sheet.html"))
         }
+        // A job of 2 or more parts from above with View ▸ Show Part Labels on, a sheet at a time (part-labels.png,
+        // part-labels-sheet-2.png, …), with its nest report (#179).
+        if let job = ws.job, project.stock.rotary == nil {
+            let report = NestReport(project: project, job: job)
+            if report.parts.count >= 2 {
+                log("parts: \(report.summaryLine())")
+                ws.showPartLabels = true
+                for k in 0..<project.sheetCount {
+                    ws.show(sheet: k, project: project)
+                    ws.rebuildLines(project)
+                    let name = k == 0 ? "part-labels.png" : "part-labels-sheet-\(k + 1).png"
+                    if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .top) {
+                        write(img, to: out.appendingPathComponent(name))
+                    }
+                }
+                ws.show(sheet: 0, project: project)
+                ws.showPartLabels = false
+                ws.rebuildLines(project)
+                try? Data(report.page().utf8).write(to: out.appendingPathComponent("nest-report.html"))
+            }
+        }
         for (i, op) in project.operations.enumerated() {
             guard let corners = ws.job?.toolpaths.first(where: { $0.sourceOperationID == op.id && $0.reliefCorners != nil })?.reliefCorners,
                   !corners.isEmpty else { continue }

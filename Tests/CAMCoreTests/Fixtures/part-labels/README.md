@@ -14,3 +14,17 @@ with why, never counted.
   under one tabbed profile. All three are cut free.
 - `part-in-hole.nativecam`: a frame whose window is cut free from inside by the same outside profile, with a coaster
   in the window. Two parts, both cut free, the coaster in the frame's hole.
+
+Part IDs and the nest report (`NestReportTests`, #179):
+
+- `shelf-two-sheets.nativecam`: the frames and coasters demo nested onto two 24" × 48" sheets (`nest --evaluations 200
+  --seed 1`), plus a plaque on sheet 2 that's only pocketed and a spare apron beside sheet 1 in the cut-out profile.
+  19 parts, IDs 1-01 to 1-08 and 2-01 to 2-11, five in frames' holes; one not cut out, one off the sheet. Its report,
+  parts list and `post --report` summary are frozen in `golden/part-labels-shelf-report.html`,
+  `golden/part-labels-shelf-parts.csv` and `golden/cli-post-report-summary.txt`.
+- `one-sheet-parts.nativecam`: the shelf parts demo nested onto its one 48" sheet: IDs 1-nn, a parts section on the
+  setup sheet.
+- `metric-shelf.nativecam`: the same in millimetres: the report and CSV in mm and m².
+- `tiled-parts.nativecam`: five rungs down a 12" × 96" board fed through in Y: IDs 1-01 to 1-05 over the whole board,
+  each with the tiles it's cut in.
+- `rotary-no-report.nativecam`: the indexed rotary golden job: no report.

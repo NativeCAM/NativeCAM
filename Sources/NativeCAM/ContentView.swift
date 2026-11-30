@@ -81,6 +81,7 @@ struct ContentView: View {
         }
         .onChange(of: workspace.showVectors) { _, _ in workspace.rebuildLines(project) }
         .onChange(of: workspace.showToolpaths) { _, _ in workspace.rebuildLines(project) }
+        .onChange(of: workspace.showPartLabels) { _, _ in workspace.rebuildVectorLines(project) }
         .onChange(of: workspace.showRapids) { _, _ in workspace.rebuildLines(project) }
         .onChange(of: workspace.showModelPreview) { _, _ in workspace.rebuildLines(project) }
         .onChange(of: workspace.showToolpathsWhileSimulating) { _, _ in workspace.rebuildLines(project) }
@@ -225,7 +226,10 @@ struct ContentView: View {
             duplicate: { canvas.viewportPerform(.duplicate) },
             canDuplicate: !workspace.selectedShapeIDs.isEmpty,
             toggleInspector: { showInspector.toggle() },
-            inspectorShown: showInspector
+            inspectorShown: showInspector,
+            exportNestReport: exportNestReport,
+            togglePartLabels: { workspace.showPartLabels.toggle() },
+            partLabelsShown: workspace.showPartLabels
         )
     }
 
@@ -572,6 +576,10 @@ struct ContentView: View {
         if hidden > 0 {
             panel.message += " — saves all \(included.count) included toolpaths (\(hidden) hidden in the view are included)."
         }
+        // The nest report and parts list (#179), beside the G-code: on by default with 2 or more parts. Never for an air cut.
+        let report = height == nil && project.stock.rotary == nil ? NestReport(project: project, job: job) : nil
+        let reportBoxes = report.map { Self.reportAccessory(on: $0.parts.count >= 2) }
+        if let reportBoxes { panel.accessoryView = reportBoxes.view }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // "Sign.nc" becomes "Sign 1 of 2 - T5.nc", "Sign 2 of 2 - T1.nc", or "Sign - tile 1 of 2.nc"; an air cut is always
         // "Sign (air cut).nc" (or "Sign (air cut) - tile 1 of 2.nc"), even when " (air cut)" was taken out of the name (#192).
@@ -593,6 +601,16 @@ struct ContentView: View {
                 if job.tiling != nil || job.sheets != nil {
                     let sheet = SetupSheet.html(project: project, job: job, gcodeFile: stem + "." + post.fileExtension, checks: allChecks)
                     try Data(sheet.utf8).write(to: folder.appendingPathComponent(stem + " setup sheet.html"))
+                }
+            }
+            if let reportBoxes, reportBoxes.report.state == .on || reportBoxes.csv.state == .on {
+                // Named after the files as saved, so its file column matches them.
+                let named = NestReport(project: project, job: job, gcodeFile: stem + "." + post.fileExtension)
+                if reportBoxes.report.state == .on {
+                    try Data(named.page().utf8).write(to: folder.appendingPathComponent(stem + " nest report.html"))
+                }
+                if reportBoxes.csv.state == .on {
+                    try Data(named.csv().utf8).write(to: folder.appendingPathComponent(stem + " parts.csv"))
                 }
             }
         } catch {
@@ -762,6 +780,51 @@ struct ContentView: View {
                           message: PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine.")
     }
 
+    /// The Export panel's nest report checkboxes: the report (on when the job has 2 or more parts) and the parts list.
+    private static func reportAccessory(on: Bool) -> (view: NSView, report: NSButton, csv: NSButton) {
+        let report = NSButton(checkboxWithTitle: "Save a nest report (part IDs, yield, leftover)", target: nil, action: nil)
+        report.state = on ? .on : .off
+        let csv = NSButton(checkboxWithTitle: "Save a parts list (CSV)", target: nil, action: nil)
+        csv.state = .off
+        let stack = NSStackView(views: [report, csv])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 4
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        return (stack, report, csv)
+    }
+
+    /// File ▸ Export Nest Report…: each sheet's parts with their IDs and sizes, the yield, the leftover strip and the
+    /// closed shapes that aren't parts; with a parts list (CSV) beside it if asked for.
+    private func exportNestReport() {
+        guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
+        guard project.stock.rotary == nil else {
+            alert = AlertInfo(title: "No nest report for a rotary job", message: "A nest report lists the parts cut from flat sheets.")
+            return
+        }
+        let report = NestReport(project: project, job: job)
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.html]
+        let base = project.name.isEmpty ? "Untitled" : project.name
+        panel.nameFieldStringValue = base + " nest report.html"
+        panel.message = report.summaryLine()
+        let csv = NSButton(checkboxWithTitle: "Also save a parts list (CSV)", target: nil, action: nil)
+        csv.state = .off
+        let box = NSStackView(views: [csv])
+        box.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        panel.accessoryView = box
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try Data(report.page().utf8).write(to: url)
+            if csv.state == .on {
+                let stem = url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: " nest report", with: "")
+                try Data(report.csv().utf8).write(to: url.deletingLastPathComponent().appendingPathComponent(stem + " parts.csv"))
+            }
+        } catch {
+            alert = AlertInfo(title: "Couldn't save the nest report", message: error.localizedDescription)
+        }
+    }
+
     /// Saves a printable setup sheet: material and zero, tools in order, run order with times, clamps, open checks.
     private func exportSetupSheet() {
         guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
@@ -836,6 +899,7 @@ struct ViewportOverlay: View {
                 Toggle("Toolpaths", isOn: $workspace.showToolpaths)
                 Toggle("Rapid Moves", isOn: $workspace.showRapids)
                 Toggle("3D Model Preview", isOn: $workspace.showModelPreview)
+                Toggle("Part Labels", isOn: $workspace.showPartLabels)
                 Divider()
                 Toggle("Toolpaths While Simulating", isOn: $workspace.showToolpathsWhileSimulating)
             } label: {

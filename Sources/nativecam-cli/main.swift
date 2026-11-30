@@ -8,13 +8,18 @@ import Foundation
 //   nativecam-cli demonest <out.nativecam>                   write the shelf-parts demo project (for Nest Parts)
 //   nativecam-cli demosheets <out.nativecam>                 write the shelf, frames and coasters demo (more sheets, part in part)
 //   nativecam-cli new <out.nativecam>                        write an empty project (default PRO6060 setup)
-//   nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--force]
+//   nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html]
+//                     [--report out.html] [--csv out.csv] [--force]
 //                                                      generate toolpaths + G-code, check the file against the
 //                                                      controller and the toolpaths, print issues. With an error in
 //                                                      the job's checks or the file's, refuses to write it and exits
 //                                                      1 unless --force (warnings don't stop it). --air-cut raises
 //                                                      every Z by height (in the G-code's units); --sheet writes a
-//                                                      printable setup sheet
+//                                                      printable setup sheet. --report out.html and --csv out.csv
+//                                                      write the nest report and parts list (#179) once the G-code is
+//                                                      written: each part's ID, size and sheet, the yield, and the
+//                                                      closed shapes that aren't parts. Refused with --air-cut,
+//                                                      --restart-*, --group and --toolpaths
 //   nativecam-cli post <project.nativecam> --restart-toolpath n [--restart-pass p] | --restart-line N
 //                     [--restart-exact] [--restart-no-stop] [--restart-file n] [--restart-from running.tap]
 //                     [--air-cut height] [-o out.tap] [--force]
@@ -379,7 +384,7 @@ case "demo", "demo3d", "demonest", "demosheets", "new":
     }
 
 case "post":
-    guard args.count >= 2 else { fail("usage: nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--rebind] [--force]\n"
+    guard args.count >= 2 else { fail("usage: nativecam-cli post <project.nativecam> [-o out.tap] [--air-cut height] [--sheet out.html] [--report out.html] [--csv out.csv] [--rebind] [--force]\n"
                                          + "       nativecam-cli post <project.nativecam> --group name | --toolpaths 1,3,Name [--full-retract] "
                                          + "[--air-cut height] [--sheet out.html] [-o out.tap] [--force]\n"
                                          + "       nativecam-cli post <project.nativecam> --restart-toolpath n [--restart-pass p] | --restart-line N "
@@ -393,6 +398,16 @@ case "post":
         print("[\(issue.severity.rawValue)] \(issue.operation.map { "\($0): " } ?? "")\(issue.message)")
     }
     let noPost = PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine."
+    // The nest report (#179) is for the full job as it's cut: never for an air cut, a restart or part of the job.
+    let reportPath = option("--report", in: args), csvPath = option("--csv", in: args)
+    if reportPath != nil || csvPath != nil {
+        let flag = reportPath != nil ? "--report" : "--csv"
+        if option("--air-cut", in: args) != nil { fail("\(flag) is for the job as it's cut: post it without --air-cut") }
+        if args.contains(where: { $0.hasPrefix("--restart") }) { fail("\(flag) is for the full job: post it without --restart-*") }
+        if option("--group", in: args) != nil || option("--toolpaths", in: args) != nil {
+            fail("\(flag) is for the full job: post it without --group or --toolpaths")
+        }
+    }
     var airCut: Double?
     if let text = option("--air-cut", in: args) {
         guard let h = Double(text), h > 0 else { fail("--air-cut needs a height above zero") }
@@ -444,6 +459,21 @@ case "post":
         outputs.append(path)
     }
     let out = outputs.joined(separator: ", ")
+    // Written only once the G-code is, from the same job, so its IDs and file names match what was written.
+    if reportPath != nil || csvPath != nil {
+        let report = NestReport(project: project, job: job, gcodeFile: (stem as NSString).lastPathComponent + "." + post.fileExtension)
+        print(report.summaryLine())
+        if !report.isRotary {
+            if let path = reportPath {
+                do { try report.page().write(toFile: path, atomically: true, encoding: .utf8) } catch { fail("Can't write \(path): \(error)") }
+                print("Nest report -> \(path)")
+            }
+            if let path = csvPath {
+                do { try report.csv().write(toFile: path, atomically: true, encoding: .utf8) } catch { fail("Can't write \(path): \(error)") }
+                print("Parts list -> \(path)")
+            }
+        }
+    }
     let gcode = output.files.map(\.gcode).joined()
     let lines = gcode.components(separatedBy: "\n").count - 1
     print(String(format: "Generated %d toolpaths in %.2fs, %d lines -> %@", job.toolpaths.count, elapsed, lines, out))
