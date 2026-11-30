@@ -35,7 +35,7 @@ jobs:
       # Golden-file mismatches are never cached, so a stale one can't come back as this run's artifact.
       - name: Restore the SwiftPM build cache
         id: spm-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             .build
@@ -56,7 +56,7 @@ jobs:
       # Pushes to main only: a cache per pull-request run would be about a gigabyte each and fill the 10 GB limit.
       - name: Save the SwiftPM build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             .build
