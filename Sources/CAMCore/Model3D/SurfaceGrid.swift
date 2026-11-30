@@ -21,6 +21,17 @@ public struct SurfaceGrid: Sendable {
         covered = [Bool](repeating: false, count: columns * rows)
     }
 
+    /// A grid with its cells given: cell (0, 0) centred on `origin`. Laid on a `HeightGrid`'s cells (origin, cell size,
+    /// columns and rows), cell (c, r) of each is the same cell.
+    public init(origin: Vec2, cellSize: Double, columns: Int, rows: Int) {
+        self.origin = origin
+        self.cellSize = cellSize
+        self.columns = max(1, columns)
+        self.rows = max(1, rows)
+        heights = [Float](repeating: -.infinity, count: self.columns * self.rows)
+        covered = [Bool](repeating: false, count: self.columns * self.rows)
+    }
+
     @inlinable public func index(_ c: Int, _ r: Int) -> Int { r * columns + c }
     @inlinable public func center(_ c: Int, _ r: Int) -> Vec2 { Vec2(origin.x + Double(c) * cellSize, origin.y + Double(r) * cellSize) }
 

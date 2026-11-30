@@ -46,6 +46,12 @@ import Foundation
 //                                                       Float64 cell, origin x, origin y, then Float32 heights)
 //                                                      simulate material removal, print stats (a G-code file's
 //                                                      tapping and boring cycles are read as Avid Mach4 runs them)
+//          [--deviation] [--deviation-png out.png] [--deviation-report out.json] [--tolerance x]
+//          [--against model|allowance] [--fail-on-gouge] [--project p.nativecam (for a G-code file)]
+//                                                      compare the simulated stock with the 3D model (issue #172):
+//                                                      material left, gouges, the toolpath and move that cut each;
+//                                                      --fail-on-gouge exits 1 on a gouge beyond the tolerance, and
+//                                                      every deviation flag exits 1 when there's nothing to compare
 //   nativecam-cli acceptance [machine.nativecam] [--controller mach4|grbl|grblHAL|fluidNC|carbideMotion|…] [--sender gSender]
 //                     [--units inch|mm] [--tool-change m6|pause|atc] [-o out]
 //                                                      write the acceptance test program for a controller: run it in
@@ -365,7 +371,7 @@ func postSubset(_ project: Project, job: JobResult, airCut: Double?) {
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard let command = args.first else {
-    print("usage: nativecam-cli demo <out.nativecam> | post <project> [-o out.tap] [--air-cut h] [--group name | --toolpaths list] [--full-retract] [--restart-*] | surface [project] [-o file] | sim <project|tap> [--png out.png] [--cell mm]"
+    print("usage: nativecam-cli demo <out.nativecam> | post <project> [-o out.tap] [--air-cut h] [--group name | --toolpaths list] [--full-retract] [--restart-*] | surface [project] [-o file] | sim <project|tap> [--png out.png] [--cell mm] [--deviation] [--fail-on-gouge]"
           + " | tools <library> [-o out.json] | import <project> <file>… (-o out | --in-place) | rebind <project> (-o out | --in-place)"
           + " | save <project> (-o out | --in-place)")
     exit(0)
@@ -840,17 +846,27 @@ case "template":
     }
 
 case "sim":
-    guard args.count >= 2 else { fail("usage: nativecam-cli sim <project|tap|nc|sbp> [--png out.png]") }
+    guard args.count >= 2 else { fail("usage: nativecam-cli sim <project|tap|nc|sbp> [--png out.png] [--deviation] [--deviation-png out.png] [--deviation-report out.json] [--tolerance x] [--against model|allowance] [--fail-on-gouge] [--project p.nativecam]") }
     let path = args[1]
     var project: Project
     var toolpaths: [Toolpath]
     // A project's simulation runs at its run-time estimate's pace, as in the app.
     var estimate: CycleTimeEstimate?
     var holderIssues: [JobIssue] = []
+    // A G-code file's source line for each of its toolpaths' motions, for the deviation map's worst spots.
+    var sourceLines: [[Int]]?
+    var job: JobResult?
+    let deviationFlags = ["--deviation", "--deviation-png", "--deviation-report", "--fail-on-gouge", "--tolerance", "--against"]
+    let compare = deviationFlags.contains { args.contains($0) }
     let ext = URL(fileURLWithPath: path).pathExtension.lowercased()
-    if ["tap", "nc", "gcode", "ngc", "cnc", "txt", "sbp"].contains(ext) {
+    let gcodeInput = ["tap", "nc", "gcode", "ngc", "cnc", "txt", "sbp"].contains(ext)
+    if !gcodeInput && args.contains("--project") { fail("--project is for a G-code file: a project supplies its own model") }
+    if gcodeInput {
         if args.contains("--rebind") { fail("--rebind is for a project: a G-code file has no toolpaths to rebind") }
-        project = Project()
+        // --project supplies the stock the file is cut from and, for the deviation map, the model it's compared with.
+        let given = option("--project", in: args).map(loadProject)
+        if compare && given == nil { fail("The deviation map of a G-code file needs --project <project.nativecam>: it supplies the model and the stock") }
+        project = given ?? Project()
         // Files from older CAM programs aren't always UTF-8; Latin-1 reads any bytes.
         guard let text = (try? String(contentsOfFile: path, encoding: .utf8))
             ?? (try? String(contentsOfFile: path, encoding: .isoLatin1)) else {
@@ -860,8 +876,13 @@ case "sim":
             let program = ext == "sbp" ? OpenSBPParser.parse(text)
                 : try GCodeParser.parse(text, controller: Dialect.for(project.machine))
             program.warnings.forEach { print("[warning] \($0)") }
-            toolpaths = program.toolpaths(tools: ToolLibrary.starter.tools, stock: project.stock,
-                                          fallback: ToolLibrary.starter.tools[0])
+            // The project's own bits first, by number, when one is given.
+            let tools = (given?.operations.map(\.tool) ?? []) + ToolLibrary.starter.tools
+            toolpaths = program.toolpaths(tools: tools, stock: project.stock, fallback: ToolLibrary.starter.tools[0])
+            if toolpaths.count == program.segments.count,
+               zip(toolpaths, program.segments).allSatisfy({ $0.motions.count == $1.lines.count }) {
+                sourceLines = program.segments.map(\.lines)
+            }
         } catch {
             fail("G-code error: \(error.localizedDescription)")
         }
@@ -869,10 +890,11 @@ case "sim":
         project = loadProject(path)
         if args.contains("--rebind") { project = rebound(project) }
         if args.contains("--no-arcs") { project.machine.outputArcs = false }
-        let job = CAMEngine.generate(project)
-        toolpaths = job.toolpaths
-        estimate = job.estimate
-        holderIssues = job.issues.filter { $0.isCollision }
+        let generated = CAMEngine.generate(project)
+        job = generated
+        toolpaths = generated.toolpaths
+        estimate = generated.estimate
+        holderIssues = generated.issues.filter { $0.isCollision }
     }
     let cell = option("--cell", in: args).flatMap(Double.init)
     var session = SimulationSession(toolpaths: toolpaths, stock: project.stock,
@@ -915,6 +937,10 @@ case "sim":
     }
     if let png = option("--png", in: args) {
         do { try HeightmapImage.writePNG(grid, to: URL(fileURLWithPath: png)); print("Wrote \(png)") } catch { fail("PNG: \(error)") }
+    }
+    if compare {
+        simDeviation(project: project, job: job ?? CAMEngine.generate(project), grid: grid, toolpaths: toolpaths,
+                     lines: sourceLines, args: args)
     }
 
 case "nest":
@@ -1192,4 +1218,55 @@ case "save":
 
 default:
     fail("unknown command \(command)")
+}
+
+/// `sim`'s deviation map (issue #172): the simulated stock against the project's 3D model. Prints the summary, writes the
+/// PNG and the JSON report when asked, and with --fail-on-gouge exits 1 on a gouge beyond the tolerance. A job with nothing
+/// to compare (no 3D model, a rotary blank) exits 1 too, so a script never takes silence for a pass.
+func simDeviation(project: Project, job: JobResult, grid: HeightGrid, toolpaths: [Toolpath], lines: [[Int]]?, args: [String]) {
+    let u = project.displayUnits
+    let against: DeviationTarget.Against
+    switch option("--against", in: args) ?? "model" {
+    case "model": against = .model
+    case "allowance":
+        guard let a = DeviationTarget.roughingAllowance(project) else {
+            fail("--against allowance: the job has no 3D roughing toolpath, so there's no roughing allowance to add")
+        }
+        against = .allowance(a)
+    case let other: fail("--against takes model or allowance, not \(other)")
+    }
+    let target: DeviationTarget
+    do { target = try DeviationTarget.build(project: project, job: job, grid: grid, against: against) } catch {
+        fail("Deviation: \(error)")
+    }
+    let floor = DeviationMap.toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: grid.cellSize)
+    var tolerance = max(DeviationMap.defaultTolerance(u), floor)
+    if let text = option("--tolerance", in: args) {
+        guard let v = Double(text), v > 0 else { fail("--tolerance takes a length in \(u.symbol)") }
+        let mm = u.toMM(v)
+        if mm < floor - 1e-9 {
+            fail("--tolerance \(text) \(u.symbol) is finer than \(String(format: "%.2f", grid.cellSize)) mm cells can show for these bits"
+                 + " (at least \(u.format(floor)) \(u.symbol)); pass --cell with a finer cell to compare more closely")
+        }
+        tolerance = mm
+    }
+    let map = DeviationMap(grid: grid, target: target, tolerance: tolerance)
+    let report = DeviationReport(map: map, target: target, toleranceFloor: floor, toolpaths: toolpaths, lines: lines)
+    report.lines(units: u).forEach { print($0) }
+    if let png = option("--deviation-png", in: args) {
+        let legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
+                      String(format: "%.2f mm cells: gouges narrower than about %@ %@ may not show", grid.cellSize,
+                             u.format(2 * grid.cellSize), u.symbol)]
+        do {
+            try DeviationImage.writePNG(grid: grid, map: map, units: u, legend: legend, to: URL(fileURLWithPath: png))
+            print("Wrote \(png)")
+        } catch { fail("Deviation PNG: \(error)") }
+    }
+    if let path = option("--deviation-report", in: args) {
+        do { try report.json().write(to: URL(fileURLWithPath: path)); print("Wrote \(path)") } catch { fail("Deviation report: \(error)") }
+    }
+    if args.contains("--fail-on-gouge") && report.hasGouge {
+        print("[error] \(report.gougeClusters) gouge(s) beyond the tolerance (--fail-on-gouge)")
+        exit(1)
+    }
 }

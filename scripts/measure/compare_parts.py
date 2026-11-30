@@ -5,6 +5,9 @@ Usage: compare_parts.py before.bin after.bin --ellipse cx cy rx ry   (mm, design
        compare_parts.py before.bin after.bin --rect x0 y0 x1 y1
 Reports how many part cells differ by more than 0.005 in (0.127 mm) and the largest difference, both ways.
 Inputs must use the same grid (same stock and --cell).
+
+This compares two simulations with each other (before and after a change). To compare one simulation with the 3D
+model it should match, use `nativecam-cli sim ... --deviation` instead (see docs/agents/cli.md#deviation-map).
 """
 import struct
 import sys
