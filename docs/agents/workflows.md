@@ -228,7 +228,7 @@ Generated 1 toolpaths in 0.02s, 305 lines -> inlay-plug.tap
 1. Have each part as a closed shape that a toolpath cuts out (an outside or on-the-line profile), with its holes and inside work in the same project. `demonest` and `demosheets` show the layout.
 2. Run `nest` with `--evaluations` and `--seed`, so the layout repeats, and `--svg` to see it.
 3. Read the result: `Nested x of y`, the sheets used, parts left over.
-4. Post the nested project. A job on several sheets posts one file per sheet.
+4. Post the nested project with `--report`, `--csv` and, if the human labels parts, `--labels` (and `--label-template`). A job on several sheets posts one file per sheet. The report gives every part cut free its ID (`1-01`, `2-07`), so the human can label and count the parts as they come off; read its `Parts:` line.
 
 ```text
 $ "$CLI" demosheets parts.nativecam
@@ -239,13 +239,16 @@ In other parts' holes: Bracket 3 in Frame 2, Coaster 1 in Frame 1, Coaster 2 in 
 Parts fill 57% of the 44.5181 in of the last sheet they use (61% of all the sheets' area)
 Wrote layout.svg
 Wrote nested.nativecam
-$ "$CLI" post nested.nativecam -o nested.tap
+$ "$CLI" post nested.nativecam -o nested.tap --report nested-report.html --csv nested-parts.csv
 …
 [info] Nested onto 2 sheets, cut one after another. Export saves 2 files, one per sheet, and a setup sheet with a page for each sheet.
+Parts: 19 on 2 sheets (yield 60.5 %)
+Nest report -> nested-report.html
+Parts list -> nested-parts.csv
 Generated 4 toolpaths in 0.02s, 2209 lines -> nested - sheet 1 of 2.tap, nested - sheet 2 of 2.tap
 ```
 
-**Check:** every part placed (`19 of 19`); no `Didn't fit` lines; no `extends beyond the material edges` warnings or travel errors from `post`; the SVG looks right. Options: `--sheets n` caps the sheets, `--sheet-size 48x96` (display units) sizes the sheets after the first, `--no-holes` keeps parts out of other parts' holes, `--turns none` or `--grain` for grain direction, and `--spacing` and `--margin` for gaps. A rotary job can't be nested. Write to a new file (`-o`), never `--in-place` on the human's project.
+**Check:** every part placed (`19 of 19`); no `Didn't fit` lines; the `Parts:` count matches the parts you meant to cut, with nothing `not cut out`, `off the sheet` or `partly cut free` you didn't expect (each is listed by name in the report); no `extends beyond the material edges` warnings or travel errors from `post`; the SVG looks right. Options: `--sheets n` caps the sheets, `--sheet-size 48x96` (display units) sizes the sheets after the first, `--no-holes` keeps parts out of other parts' holes, `--turns none` or `--grain` for grain direction, and `--spacing` and `--margin` for gaps. A rotary job can't be nested. Write to a new file (`-o`), never `--in-place` on the human's project.
 
 ## 5. A 3D relief: adaptive roughing, finishing and rest finishing
 

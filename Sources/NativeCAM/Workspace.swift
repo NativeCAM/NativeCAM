@@ -25,7 +25,7 @@ struct SubsetExportRequest: Identifiable, Equatable {
 @Observable
 final class Workspace {
     // Generated output
-    private(set) var job: JobResult?
+    private(set) var job: JobResult? { didSet { partIdentity = nil } }
     /// The project `job` was generated from, as it cuts (`Project.cuttingState`).
     private var jobSource: Project?
     private(set) var isGenerating = false
@@ -56,6 +56,11 @@ final class Workspace {
     var showVectors = true
     var showToolpaths = true
     var showRapids = true
+    /// View ▸ Show Part Labels (#179): each part's ID (as the setup sheet and nest report give it) drawn on it.
+    var showPartLabels = false
+    /// The parts of `job`, for the labels; worked out when they're first shown after the job changes.
+    private var partIdentity: PartIdentity?
+    private var labelGlyphs: [String: [Polyline]] = [:]
     /// Toolpath lines over the simulated material hide the result, so they're off while simulating by default.
     var showToolpathsWhileSimulating = false
 
@@ -752,6 +757,7 @@ final class Workspace {
     }
 
     func rebuildVectorLines(_ project: Project) {
+        let labels = partLabelLines(project)
         let project = shown(project)
         var v: [LineVertex] = []
         let selected = Set(selectedShapeIDs)
@@ -784,8 +790,39 @@ final class Workspace {
         v += restAreaLines(project)
         v += wrapGuideLines(project)
         v += tileLines(project)
+        v += labels
         vectorLines = v
         publishLines()
+    }
+
+    /// View ▸ Show Part Labels: each counted part's ID on the sheet shown, in outline text sized to the part, at the point
+    /// farthest inside it. From the job as generated, as the setup sheet and the nest report number it.
+    private func partLabelLines(_ project: Project) -> [LineVertex] {
+        guard showPartLabels, rotaryAxis == nil, project.stock.rotary == nil, let job else { return [] }
+        if partIdentity == nil { partIdentity = PartIdentity.identify(project, job: job) }
+        guard let identity = partIdentity else { return [] }
+        let k = job.sheets == nil ? 0 : min(sheet, project.sheetCount - 1)
+        let color = SIMD4<Float>(1, 0.85, 0.3, isSimulating ? 0.5 : 1)
+        var v: [LineVertex] = []
+        let z: Float = 0.06
+        for part in identity.parts(onSheet: k) {
+            // To fit the room round its point (an ID is about 3 capitals wide), from 1/4" to 1".
+            let cap = max(0.25.inch, min(1.inch, part.labelRoom * 0.55))
+            let key = part.id + String(format: "@%.1f", cap)
+            let glyphs = labelGlyphs[key] ?? {
+                let g = TextOutliner.outlines(for: TextSpec(string: part.id, fontName: "Helvetica-Bold", capHeight: cap), tolerance: cap / 40)
+                labelGlyphs[key] = g
+                return g
+            }()
+            for poly in glyphs {
+                for i in 0..<poly.segmentCount {
+                    let (a, b) = poly.segment(i)
+                    v.append(LineVertex(SIMD3(Float(a.x + part.labelPoint.x), Float(a.y + part.labelPoint.y), z), color))
+                    v.append(LineVertex(SIMD3(Float(b.x + part.labelPoint.x), Float(b.y + part.labelPoint.y), z), color))
+                }
+            }
+        }
+        return v
     }
 
     /// On a tiled job: the tile lines in yellow, the overlap either side of each hatched in red (Vectric's colours), and

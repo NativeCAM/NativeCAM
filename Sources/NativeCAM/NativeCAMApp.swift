@@ -116,6 +116,12 @@ struct AppCommands: Commands {
                 .help("Save a file for the selected toolpaths or group only, cut down from the whole job")
             Button("Export Setup Sheet…") { actions?.exportSetupSheet() }
                 .disabled(actions == nil)
+            Button("Export Nest Report…") { actions?.exportNestReport() }
+                .disabled(actions == nil)
+                .help("Save each sheet's parts with their IDs, the yield and the leftover strip, with a parts list (CSV) if you like")
+            Button("Export Part Labels…") { actions?.exportPartLabels() }
+                .disabled(actions == nil)
+                .help("Save a page of labels to print, one per part, with its ID, name, size and where it was on the sheet")
             Divider()
             Button("Calibration Programs…") { actions?.calibrate() }
                 .disabled(actions == nil)
@@ -171,6 +177,9 @@ struct AppCommands: Commands {
                 .disabled(!(actions?.hasHiddenToolpaths ?? false))
             Button("Show Only Selected Toolpaths") { actions?.showOnlySelected() }
                 .disabled(!(actions?.hasSelectedToolpaths ?? false))
+            Button(actions?.partLabelsShown == true ? "Hide Part Labels" : "Show Part Labels") { actions?.togglePartLabels() }
+                .disabled(actions == nil)
+                .help("Draw each part's ID on it, as the setup sheet, the nest report and the labels number it")
             Divider()
             Button(actions?.inspectorShown == false ? "Show Inspector" : "Hide Inspector") { actions?.toggleInspector() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
@@ -213,6 +222,10 @@ struct WorkspaceActions {
     var canDuplicate: Bool
     var toggleInspector: () -> Void
     var inspectorShown: Bool
+    var exportNestReport: () -> Void
+    var exportPartLabels: () -> Void
+    var togglePartLabels: () -> Void
+    var partLabelsShown: Bool
 }
 
 struct WorkspaceActionsKey: FocusedValueKey { typealias Value = WorkspaceActions }

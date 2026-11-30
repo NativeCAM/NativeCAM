@@ -353,6 +353,124 @@ public struct NestJob: Sendable {
         return (reach, freed, ops)
     }
 
+    // MARK: Parts cut free (#225)
+
+    /// What `toolpaths` do to a part's outer outline, as `holeCut` does to a hole but from outside: the share of the
+    /// outline (0…1) a cutter running round it reaches, and the share it cuts right through the material. The cutter's
+    /// centre has to be outside the outline or on it (an outside or on-the-line profile), not inside it: a pocket, a
+    /// V-carve or an inside profile on the outline cuts into the part and frees nothing. A part is cut free when the
+    /// cutter reaches all of it but a few corners (≥ 95 %) and cuts through along nearly all of it (≥ 80 %, tabs
+    /// aside), the same thresholds as a hole.
+    public static func cutFree(_ outline: Polyline, toolpaths: [Toolpath], thickness: Double) -> (reached: Double, through: Double) {
+        struct Edge { var at: Vec2; var radius: Double; var through: Bool }
+        var edge: [Edge] = []
+        let box = outline.bounds
+        for tp in toolpaths {
+            let r = tp.tool.radius
+            let near = box.insetBy(-r - 0.6)
+            func visit(_ q: Vec3) {
+                guard q.z < -0.01, near.contains(q.xy) else { return }
+                let d = outline.closestPoint(to: q.xy).distance
+                // How far the centre is outside the outline (less than 0 inside it), against the bit's width where it
+                // meets the material top: a V-bit carving up to the edge from inside has its centre a radius in.
+                let out = outline.contains(q.xy) ? -d : d
+                let w = max(0.05, min(r, tp.tool.radius(atHeight: -q.z)))
+                if out >= -0.5 * w - 0.01 && out <= r + 0.5 {
+                    edge.append(Edge(at: q.xy, radius: max(w, out), through: q.z <= -thickness + 0.05))
+                }
+            }
+            var pos = tp.start
+            for m in tp.motions {
+                defer { pos = m.end }
+                switch m.kind {
+                case .rapid, .dwell:
+                    continue
+                case .arcCW, .arcCCW:
+                    for q in m.samples(from: pos, maxStep: 0.5) { visit(q) }
+                case .feed:
+                    guard Rect2(min: Vec2(min(pos.x, m.end.x), min(pos.y, m.end.y)), max: Vec2(max(pos.x, m.end.x), max(pos.y, m.end.y))).intersects(near) else { continue }
+                    let n = max(1, Int((pos.distance(to: m.end) / 0.5).rounded(.up)))
+                    for k in 1...n { visit(pos.lerp(to: m.end, Double(k) / Double(n))) }
+                }
+            }
+        }
+        guard !edge.isEmpty else { return (0, 0) }
+        // Points round the outline, every 2 mm (at least 24).
+        let perimeter = outline.length
+        let count = max(24, min(4000, Int((perimeter / 2).rounded(.up))))
+        let samples = (0..<count).map { outline.point(atDistance: perimeter * Double($0) / Double(count)) }
+        let cell = max(0.5, (edge.map(\.radius).max() ?? 1) * 1.5 + 0.1)
+        struct Key: Hashable { var x: Int; var y: Int }
+        func key(_ p: Vec2) -> Key { Key(x: Int((p.x / cell).rounded(.down)), y: Int((p.y / cell).rounded(.down))) }
+        var grid: [Key: [Int]] = [:]
+        for (i, e) in edge.enumerated() { grid[key(e.at), default: []].append(i) }
+        var reached = 0, cutThrough = 0
+        for s in samples {
+            let k = key(s)
+            var any = false, through = false
+            for dx in -1...1 {
+                for dy in -1...1 {
+                    for i in grid[Key(x: k.x + dx, y: k.y + dy)] ?? [] where edge[i].at.distance(to: s) <= edge[i].radius * 1.5 + 0.1 {
+                        any = true
+                        if edge[i].through { through = true }
+                    }
+                }
+            }
+            if any { reached += 1 }
+            if through { cutThrough += 1 }
+        }
+        return (Double(reached) / Double(count), Double(cutThrough) / Double(count))
+    }
+
+    /// Whether a part comes off its sheet when the file runs.
+    public enum CutOut: Sendable, Equatable {
+        /// Cut free all the way round: a part that comes off the sheet.
+        case cutFree
+        /// Drawn but not cut out: no toolpath cuts round it (none on it, it's only pocketed, V-carved or engraved, or
+        /// its toolpath is off).
+        case notCutOut
+        /// Its outline isn't inside the sheet (moved beside it after a nest where it didn't fit).
+        case offSheet
+        /// The cutter goes all the way round but not through (an onion skin, a profile too shallow, tabs too long): it
+        /// has to be finished by hand. `through` is the share of the outline cut right through (0…1).
+        case partlyFreed(through: Double)
+
+        /// Why a part isn't counted, as the setup sheet says it; nil for a part cut free.
+        public var reason: String? {
+            switch self {
+            case .cutFree: nil
+            case .notCutOut: "drawn but not cut out"
+            case .offSheet: "off the sheet"
+            case let .partlyFreed(through): "partly cut free (\(Int((through * 100).rounded(.down))) % cut through): finish by hand"
+            }
+        }
+    }
+
+    /// The closed parts on a sheet (`project` is the sheet's own, as `Project.sheetProject` makes it, or a job of one
+    /// sheet), each with whether `toolpaths` (that sheet's, as generated: toolpaths turned off have none) cut it free.
+    /// Only toolpaths on a part's own shapes count, as for its holes (`separateParts`). Parts made only of open vectors
+    /// aren't parts and aren't listed.
+    public static func cutOut(of project: Project, toolpaths: [Toolpath]) -> [(part: Part, status: CutOut)] {
+        let thickness = project.stock.thickness
+        let sheet = Rect2(x: 0, y: 0, width: project.stock.width, height: project.stock.height).insetBy(-0.01)
+        return separateParts(of: project, toolpaths: toolpaths).filter(\.isClosed).map { part in
+            let b = part.bounds
+            guard sheet.contains(b.min), sheet.contains(b.max) else { return (part, .offSheet) }
+            let shapeIDs = Set(part.shapeIDs)
+            let opIDs = Set(project.operations.filter { !Set($0.shapeIDs).isDisjoint(with: shapeIDs) }.map(\.id))
+            let mine = toolpaths.filter { opIDs.contains($0.sourceOperationID) && ($0.sheet ?? 0) == part.sheet }
+            var reached = 1.0, through = 1.0
+            for outline in part.outlines {
+                let cut = cutFree(outline, toolpaths: mine, thickness: thickness)
+                reached = min(reached, cut.reached)
+                through = min(through, cut.through)
+            }
+            if reached >= 0.95 && through >= 0.8 { return (part, .cutFree) }
+            if reached >= 0.95 { return (part, .partlyFreed(through: through)) }
+            return (part, .notCutOut)
+        }
+    }
+
     /// Groups the parts by the toolpaths that cut them, and says which groups each hole takes: those whose every
     /// toolpath runs before the hole is freed, or is the profile that frees it (it cuts the loops inside first).
     static func assignGroups(_ parts: inout [Part], in project: Project) {
