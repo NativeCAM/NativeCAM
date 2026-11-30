@@ -305,7 +305,7 @@ Writes the acceptance test program for a controller: a square, circles from 1 to
 | `--tool-change t` | the machine's | `m6`, `pause` (M0) or `atc`; other values are ignored |
 | `-o stem` | `acceptance-<dialect id>` | The output stem; the extension is the controller's |
 
-It prints the export checks' issues and `<post name> acceptance test -> <file>` for each file. A post that writes one file per tool writes three: `acceptance-grbl 1 of 3 - T1.nc`, `… 2 of 3 - T2.nc` and `… 3 of 3 - T1.nc`. It exits 1 only when the controller has no post. Check-error lines don't change the exit status, so read them.
+It checks the program as [`post`](#post) checks a job: the job checks that apply to its toolpaths (machine travel, the bit's stickout and cutting length, spindle range, maximum feed, rapids into the material, tool numbers) and the export checks on each file, errors first. Chip-load advice is left out: the program's feeds are fixed so every controller runs the same moves. Then it prints `<post name> acceptance test -> <file>` for each file. A post that writes one file per tool writes three: `acceptance-grbl 1 of 3 - T1.nc`, `… 2 of 3 - T2.nc` and `… 3 of 3 - T1.nc`. **An error writes nothing and exits 1** (`Not written: the acceptance test has N errors for this machine`), as does a controller with no post; there's no `--force`. Warnings are printed and the file is written, so report them.
 
 ```text
 $ nativecam-cli acceptance

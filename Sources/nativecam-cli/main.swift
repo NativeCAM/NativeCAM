@@ -42,6 +42,7 @@ import Foundation
 //                     [--units inch|mm] [--tool-change m6|pause|atc] [-o out]
 //                                                      write the acceptance test program for a controller: run it in
 //                                                      check mode, then as an air cut, then 0.5 mm deep in scrap.
+//                                                      Checked as post checks a job: an error writes nothing, exit 1
 //                                                      --controller (here, in calibrate and in surface) sets the model
 //                                                      to Custom, except mach4: Avid's Mach4 profile, the model kept
 //   nativecam-cli calibrate timing|rotary|ladder [project.nativecam] [--controller c] [--sender s] [--units inch|mm] [-o stem]
@@ -465,15 +466,18 @@ case "acceptance":
     case "m6": machine.toolChange = .manualM6
     default: break
     }
-    let (project, toolpaths) = AcceptanceTest.job(machine: machine)
-    guard let post = PostProcessors.post(for: project) else {
+    // Checked as `post` checks a job (#233): errors stop it, with no --force; warnings are printed with it.
+    guard let program = AcceptanceTest.program(machine: machine) else {
         fail(PostProcessors.unavailableReason(for: machine) ?? "No post processor for this machine.")
     }
+    let post = program.post
+    for line in program.lines { print(line) }
+    if program.blocked {
+        let n = program.errorCount
+        fail("Not written: the acceptance test has \(n) error\(n == 1 ? "" : "s") for this machine. Check its settings; if they're right, the program doesn't fit it.")
+    }
     let stem = option("-o", in: args).map { ($0 as NSString).deletingPathExtension } ?? "acceptance-\(post.dialect.id)"
-    for file in post.files(toolpaths) {
-        for issue in GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: project, dialect: post.dialect) {
-            print("[\(issue.severity.rawValue)] G-code\(file.suffix ?? ""): \(issue.text)")
-        }
+    for file in program.files {
         let path = stem + (file.suffix ?? "") + "." + post.fileExtension
         do { try file.gcode.write(toFile: path, atomically: true, encoding: .ascii) } catch { fail("Can't write \(path): \(error)") }
         print("\(post.name) acceptance test -> \(path)")
