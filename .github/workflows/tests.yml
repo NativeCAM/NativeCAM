@@ -23,7 +23,15 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
+      # The full history, so the next step can find each file's last commit.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # A fresh checkout gives every file a new time, which makes SwiftPM recompile everything even with the build
+      # cache restored. Commit times let unchanged files match the cached build, so only changed files recompile.
+      - name: Set file times to their commit times
+        run: scripts/restore-mtimes.py
 
       - name: Show the toolchain
         run: |
