@@ -34,6 +34,10 @@ final class Workspace {
 
     // Selection and view
     var selection: Set<SidebarItem> = [.setup]
+    /// Which toolpaths' checks (and the job's) are open in the sidebar (#220).
+    var checkDisclosure = CheckDisclosure()
+    /// Rows showing all their checks, past `CheckLines.limit`.
+    var showAllChecks: Set<CheckDisclosure.Key> = []
     /// On a job nested onto several sheets, the sheet the canvas and the simulation show (from 0).
     private(set) var sheet = 0
     /// Add Toolpath ▸ Inlay…, waiting in its sheet (any of the add-toolpath menus can ask for it).
@@ -193,6 +197,34 @@ final class Workspace {
         return job
     }
 
+    // MARK: Checks
+
+    /// The job's checks under the toolpaths they name, for the sidebar.
+    func checks(_ project: Project) -> CheckIndex {
+        CheckIndex(issues: job?.issues ?? [], operations: project.operations)
+    }
+
+    func isExpanded(_ key: CheckDisclosure.Key, _ issues: [JobIssue]) -> Bool { checkDisclosure.isExpanded(key, issues: issues) }
+
+    func toggleChecks(_ key: CheckDisclosure.Key, _ issues: [JobIssue]) {
+        checkDisclosure.setExpanded(!isExpanded(key, issues), key, issues: issues)
+    }
+
+    /// After a new job: forgets closings with nothing left outstanding, and tells VoiceOver about a toolpath (or the
+    /// job) that has gained an error.
+    private func checksChanged(from before: CheckIndex?, to result: JobResult, project: Project) {
+        let after = CheckIndex(issues: result.issues, operations: project.operations)
+        checkDisclosure.update(after, operations: project.operations.map(\.id))
+        guard let before else { return }
+        func hasError(_ issues: [JobIssue]) -> Bool { issues.contains { $0.severity == .error } }
+        var gained = project.operations.filter { hasError(after.issues(for: $0.id)) && !hasError(before.issues(for: $0.id)) }.map(\.name)
+        if hasError(after.jobWide) && !hasError(before.jobWide) { gained.append("the job") }
+        guard !gained.isEmpty, let window = NSApp.keyWindow else { return }
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+            .announcement: "New error in \(gained.joined(separator: ", "))", .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+    }
+
     // MARK: Toolpath generation
 
     /// Regenerates toolpaths in the background, debounced so typing in a field doesn't thrash.
@@ -214,8 +246,10 @@ final class Workspace {
                 (CAMEngine.generate(project), Workspace.previewSurface(view), RotaryModelPreview.surface(project))
             }.value
             guard !Task.isCancelled, let self, token == self.generationCounter else { return }
+            let before = self.job.map { CheckIndex(issues: $0.issues, operations: project.operations) }
             self.job = result
             self.jobSource = project.cuttingState
+            self.checksChanged(from: before, to: result, project: project)
             if self.sheet >= project.sheetCount { self.sheet = project.sheetCount - 1 }
             self.publishPreview(preview, project: project)
             self.publishRotaryPreview(radial, project: project)
