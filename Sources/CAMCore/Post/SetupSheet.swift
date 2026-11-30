@@ -77,14 +77,27 @@ public enum SetupSheet {
 
         """
         h += "<h2>Sheets</h2>\n<table><tr><th>#</th><th>Size</th><th class=\"num\">Parts</th><th>File</th><th class=\"num\">Time</th></tr>\n"
+        // Parts that come off each sheet (#225): as nesting finds them (a part in another's hole is a part of its own),
+        // counting only those its toolpaths cut free. The rest are listed under the table, with why.
+        var notCounted: [(sheet: Int, name: String, status: NestJob.CutOut)] = []
         for s in sheets {
-            // As nesting counts them: a part in another's hole is a part of its own.
-            let parts = NestJob.separateParts(of: s.project, toolpaths: s.job.toolpaths).filter(\.isClosed).count
+            let found = NestJob.cutOut(of: s.project, toolpaths: s.job.toolpaths)
+            let parts = found.count { $0.status == .cutFree }
+            notCounted += found.filter { $0.status != .cutFree }.map { (s.index, $0.part.name, $0.status) }
             let file = s.cutsAnything ? files(ofSheet: s.index).map(esc).joined(separator: "<br>") : "Nothing to cut: no file"
             h += "<tr><td>\(s.index + 1)</td><td>\(size(sizes[s.index]))</td><td class=\"num\">\(parts)</td><td>\(file)</td>"
                 + "<td class=\"num\">\(time(s.job.estimatedSeconds))</td></tr>\n"
         }
         h += "</table>\n"
+        if !notCounted.isEmpty {
+            h += "<h2>Not counted as parts</h2>\n<ul>\n"
+            for n in notCounted {
+                let warn: Bool
+                if case .partlyFreed = n.status { warn = true } else { warn = false }
+                h += "<li\(warn ? " class=\"warning\"" : "")>Sheet \(n.sheet + 1): \(esc(n.name)): \(esc(n.status.reason ?? ""))</li>\n"
+            }
+            h += "</ul>\n"
+        }
         // Every bit the job uses, once, in the order they first go in.
         var order: [Tool] = []
         for tp in job.toolpaths where !tp.isEmpty && !order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) {
