@@ -4,6 +4,7 @@
 
 - [Opening projects](#opening-projects)
 - [Workflow](#workflow)
+- [Checks](#checks)
 - [Supported files](#supported-files)
 - [Keyboard and mouse](#keyboard-and-mouse)
 - [Toolpaths and features](#toolpaths-and-features)
@@ -53,11 +54,30 @@ If Finder doesn't open `.nativecam` files with NativeCAM, move `NativeCAM.app` i
 | **2. Add artwork** | Use the shape button in the toolbar for rectangles, circles, ellipses, polygons, stars and text (any installed macOS font), or import a file with **⌘I** or by dropping it on the canvas. |
 | **3. Pick bits** | Open the **Tool Library** (**⇧⌘T**) to add or edit bits: flat, ball, bull nose, V-bit, engraving, surfacing and drill, with full geometry and feeds and speeds. |
 | **4. Create toolpaths** | Select vectors, then use the toolpath button in the toolbar or right-click them. Toolpaths run in sidebar order; drag to reorder, or choose **Toolpaths ▸ Optimize Run Order** for the fewest tool changes (**⌘Z** puts the old order back). Fold toolpaths into [groups](#toolpath-groups) (**⌥⌘G**), turn a group on or off, and hide toolpaths you don't need to see with their eye. For a job you cut again and again, add a set you saved earlier with **Toolpaths ▸ Apply Template**, and save this one with **Toolpaths ▸ Save Toolpaths as Template…** (see [Templates](#templates)). |
-| **5. Review checks** | Warnings appear under **Checks** in the sidebar as you edit. |
+| **5. Review checks** | Each toolpath's checks appear under it in the sidebar as you edit, and the job's under **Material & Machine** (see [Checks](#checks)). |
 | **6. Simulate** | **⌘R** plays the material-removal simulation; **⌘.** stops it. |
 | **7. Export** | **⌘E** checks and saves the file for your controller (`.tap` for Mach4, `.nc` for Grbl, `.sbp` for ShopBot, and so on; one file per tool where the controller can't stop for a tool change). **File ▸ Export Air Cut…** (**⌥⌘E**) saves the same program with every Z raised, to run above the material first. **File ▸ Export Setup Sheet…** saves a printable page for the person at the machine. **Export Group…** (right-click a group) and **File ▸ Export Selected Toolpaths…** save part of the job (see [Toolpath groups](#toolpath-groups)). See [Export checks, air cuts and setup sheets](controllers.md#export-checks-air-cuts-and-setup-sheets). |
 
 Load the file on your controller, zero X/Y, touch off Z and air-cut it before cutting material.
+
+## Checks
+
+NativeCAM checks the job as you edit it, and shows each check under the toolpath it's about:
+
+- **The badge** on a toolpath's row shows its most serious check, with how many warnings and errors it has: a red
+  octagon for an error, an orange triangle for a warning, a grey ⓘ for information (shown with no number, since it
+  needs nothing from you). Click the badge to show or hide the checks.
+- **Warnings and errors open by themselves.** Close them, and they stay closed until a new check appears, or one
+  changes: a different depth or feed is a different finding, so changing a value can open a toolpath's checks again.
+  Information stays closed until you open it. What's open isn't saved with the project.
+- **The job's own checks** (the machine and its travel, the material, the post, tiles, sheets and the run order as a
+  whole) are under **Material & Machine**, the same way.
+- A check about two toolpaths, such as one that runs before its roughing or two bits sharing a tool number, is under the
+  one it's about, and its message names the other. When two toolpaths share a name, their checks show under each.
+- A folded [group](#toolpath-groups) shows the worst check on its toolpaths; unfold it to see them. A check never
+  unfolds a group.
+- Right-click a check for **Copy Check**. VoiceOver reads each row's count ("1 error, 2 warnings") and announces a
+  toolpath that gains an error.
 
 ## Supported files
 
@@ -128,7 +148,7 @@ The bit is only part of what goes down into the work. **Checks** also keeps the 
   - against **clamps** (keep-out zones and their heights), on every job;
   - against the rotary's **chuck, headstock and tailstock**, and the **gantry**, once they're measured.
 - **What it says.** A part that would go into something is an error, so Export asks before saving and `post` refuses. One that comes within the clearance (2 mm, 0.5 mm for the shank) is a warning. The dust boot only ever warns, since its bristles give. Each message names the part, the toolpath, the move, X, Y and Z (on a rotary job X and A, the program's A and the angle round the blank), and the shortest stickout that clears it, rounded up to 1/16" or 1 mm. It says too when that's more than the bit can give, or more than the Z travel allows. Where the model isn't in the way but the material over it is, it says so, since the fix may be roughing first rather than a longer stickout. A shank hit has no stickout fix: use a bit with longer flutes or a thinner shank.
-- **Set stickout.** A collision in Checks has a **Set stickout to …** button. It sets that bit's stickout in every toolpath that uses it, and only when you click it. Then let the bit out that far in the collet before you run the job.
+- **Set stickout.** A collision check under a toolpath has a **Set stickout to …** button. It sets that bit's stickout in every toolpath that uses it, and only when you click it. Then let the bit out that far in the collet before you run the job.
 - **Your spindle.** **Material & Machine ▸ Spindle and Holder** (and the setup assistant's Setup step) picks the spindle and nut: Avid's 3 HP or 4 HP with an ER20 or ER20 mini nut, or a router's nut, each read off the maker's drawings and rounded up. You can also edit each part's diameter, height and how far above the nut's face it starts. Until you turn on **Measured on my machine**, every message and the setup sheet say the holder is a default. Measure the nut's diameter and height, the distance from its face to the spindle's nose, and the nose's diameter and length (a photo with a ruler beside it helps). The same section sets the clearances, the **Gantry underside** (its height above the spoilboard) and the **Nut height at Z top** (the nut's face above the spoilboard with Z all the way up), which lets Checks say whether safe Z is in reach, especially over a rotary.
 - **A bit in another holder.** **Tool Library ▸ Holder and length** gives a bit its own holder (a mini nut, an extension), and its **Overall length** and the shank it has to keep in the collet, so a suggested stickout it can't give is called out.
 - **The rotary's parts.** **Rotary Axis ▸ Chuck, headstock and tailstock** takes the chuck's diameter and length, the headstock's and tailstock's tops above the axis and their lengths, and the live centre's. Until they're measured, Checks says they aren't checked.
@@ -642,7 +662,7 @@ A job with an inlay pair, rest passes, edge profiles, roughing and several finis
 
 - **Make a group.** Select toolpaths in the sidebar, then **Toolpaths ▸ Group Selected** (**⌥⌘G**, as in Keynote and Pages; **⌘G** is Find Next in text fields) or right-click ▸ **Group Selected**. The group goes where its first toolpath was. **Rename…**, **Ungroup** (**⌥⇧⌘G**, its toolpaths stay where they are), **Duplicate** and **Delete Group…** (which asks whether to keep its toolpaths) are on the group's right-click menu; **Move to Group** and **Remove from Group** on a toolpath's.
 - **One run order.** A group is a run of toolpaths next to each other in the run order, one level deep. Drag a toolpath among a group's rows to put it in the group, or below the group to take it out; drag a group's header to move the whole group. **⌘Z** undoes each.
-- **The group's row** shows its tools and run time, and, folded, a badge with its toolpaths' worst open check and how many there are. **Checks** still lists every one.
+- **The group's row** shows its tools and run time, and, folded, a badge with its toolpaths' worst open check and how many there are. Unfold it to see them under each toolpath.
 - **The group's checkbox** sets **Include in output** on each of its toolpaths, and shows a dash when only some are included. There's no switch of the group's own, so a file saved by an older NativeCAM cuts exactly the same.
 - **The eye** hides a toolpath's lines in the 3D view, or a whole group's. **Hiding is display only:** a hidden toolpath still cuts in the simulation, counts in the run time and the checks, and is exported. When some are hidden, the Export panel says how many it still includes. **View ▸ Show All Toolpaths** and **Show Only Selected Toolpaths** bring them back or hide the rest. Hidden toolpaths and folded groups are saved with the project.
 - **Optimize Run Order** reorders inside each group and inside the toolpaths between groups, and keeps your groups in your order. When something has to run before a toolpath in an earlier group (the work inside a part before its cut-out, roughing before its finish, a rest pass's reference), it doesn't move it across: **Checks** says which group to move before which.

@@ -219,6 +219,7 @@ enum DebugSnapshot {
         ws.rebuildLines(project)
         // 4. Each inspector at full height, sections below the fold included, and the checks Export runs.
         renderInspectors(project, workspace: ws, out: out, spin: spin)
+        sidebarChecks(project, workspace: ws, out: out, log: log, spin: spin)
         exportCheck(project, job: ws.job, log: log)
         groupsCheck(project, workspace: ws, out: out, log: log, spin: spin)
         starterLibraryCheck(log: log)
@@ -720,6 +721,35 @@ enum DebugSnapshot {
         log("tool library add missing: \(report.title) | \(report.message.replacingOccurrences(of: "\n", with: " / "))")
         let none = StarterLibraryText.report(ToolLibrary.starter.missingStarterTools())
         log("tool library add missing (up to date): \(none.title) | \(none.message)")
+    }
+
+    /// The sidebar with each toolpath's checks under it, as they open by themselves (sidebar.png), and with every row's
+    /// checks closed by hand (sidebar-checks-closed.png); logs where each check went and which rows open (#220).
+    @MainActor
+    private static func sidebarChecks(_ project: Project, workspace ws: Workspace, out: URL, log: (String) -> Void,
+                                      spin: (Double) -> Void) {
+        let checks = ws.checks(project)
+        for op in project.operations {
+            let issues = checks.issues(for: op.id)
+            guard let badge = CheckBadge(issues) else { continue }
+            log("checks \(op.name): \(badge.severity.rawValue), \(badge.spoken), "
+                + (ws.isExpanded(.operation(op.id), issues) ? "open" : "closed"))
+        }
+        if let badge = checks.jobBadge {
+            log("checks job: \(badge.severity.rawValue), \(badge.spoken), " + (ws.isExpanded(.job, checks.jobWide) ? "open" : "closed"))
+        }
+        let size = NSSize(width: 340, height: 1400)
+        var document = project
+        let sidebar = { SidebarView(project: Binding(get: { document }, set: { document = $0 }), workspace: ws)
+            .environment(ToolLibraryStore.shared) }
+        render(sidebar(), size: size, out: out, name: "sidebar.png", spin: spin)
+        let saved = ws.checkDisclosure
+        for op in project.operations where !checks.issues(for: op.id).isEmpty {
+            ws.checkDisclosure.setExpanded(false, .operation(op.id), issues: checks.issues(for: op.id))
+        }
+        ws.checkDisclosure.setExpanded(false, .job, issues: checks.jobWide)
+        render(sidebar(), size: size, out: out, name: "sidebar-checks-closed.png", spin: spin)
+        ws.checkDisclosure = saved
     }
 
     /// Logs the job's issues and the export checks of every file the post writes, as Export would show them.

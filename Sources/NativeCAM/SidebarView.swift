@@ -7,15 +7,24 @@ struct SidebarView: View {
     @Environment(ToolLibraryStore.self) private var library
 
     var body: some View {
+        let checks = workspace.checks(project)
         List(selection: $workspace.selection) {
             Section {
-                Label {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Material & Machine")
-                        Text("\(fmt(project.stock.width)) × \(fmt(project.stock.height)) × \(fmt(project.stock.thickness)) \(project.displayUnits.symbol)")
-                            .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Material & Machine")
+                                Text("\(fmt(project.stock.width)) × \(fmt(project.stock.height)) × \(fmt(project.stock.thickness)) \(project.displayUnits.symbol)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "shippingbox") }
+                        Spacer()
+                        checkBadge(.job, checks.jobWide)
                     }
-                } icon: { Image(systemName: "shippingbox") }
+                    // The job's own checks: the machine, the material, the post, the run order as a whole.
+                    checkLines(.job, checks.jobWide, showOperation: true)
+                }
                 .tag(SidebarItem.setup)
                 .cardRow(0, of: 1)
             } header: {
@@ -60,12 +69,12 @@ struct SidebarView: View {
                 ForEach(Array(rows.enumerated()), id: \.element) { index, row in
                     switch row {
                     case let .group(g):
-                        groupRow(g)
+                        groupRow(g, checks: checks)
                             .tag(SidebarItem.toolpathGroup(g))
                             .cardRow(index, of: rows.count)
                     case let .operation(id):
                         if let k = project.operations.firstIndex(where: { $0.id == id }) {
-                            operationRow(k)
+                            operationRow(k, checks: checks)
                                 .tag(SidebarItem.operation(id))
                                 .cardRow(index, of: rows.count)
                         }
@@ -97,34 +106,6 @@ struct SidebarView: View {
                 .padding(.trailing, 6)
             }
 
-            if let issues = workspace.job?.issues, !issues.isEmpty {
-                Section {
-                    ForEach(Array(issues.enumerated()), id: \.element.id) { index, issue in
-                        Label {
-                            VStack(alignment: .leading, spacing: 1) {
-                                if let op = issue.operation { Text(op).font(.caption).foregroundStyle(.secondary) }
-                                Text(issue.message).font(.callout).lineLimit(1...4).fixedSize(horizontal: false, vertical: true)
-                                if case let .setStickout(tool, number, mm)? = issue.fix {
-                                    // The human's click sets it: nothing else writes a stickout (#169).
-                                    Button("Set stickout to \(project.displayUnits.format(mm)) \(project.displayUnits.symbol)") {
-                                        project.setStickout(tool: tool, number: number, to: mm)
-                                    }
-                                    .controlSize(.small)
-                                    .help("Sets T\(number)'s stickout in every toolpath that uses it. Let the bit out this far in the collet before running.")
-                                }
-                            }
-                        } icon: {
-                            Image(systemName: issue.severity == .error ? "xmark.octagon.fill" :
-                                    issue.severity == .warning ? "exclamationmark.triangle.fill" : "info.circle")
-                                .foregroundStyle(issue.severity == .error ? .red : issue.severity == .warning ? .orange : .secondary)
-                        }
-                        .selectionDisabled()
-                        .cardRow(index, of: issues.count)
-                    }
-                } header: {
-                    SectionTitle("Checks")
-                }
-            }
         }
         .listStyle(.sidebar)
         .onDeleteCommand { deleteSelection() }
@@ -134,28 +115,57 @@ struct SidebarView: View {
 
     // MARK: Run order rows
 
-    /// A toolpath's row: colour, name and tool, its eye and its "Include in output" checkbox, indented in a group.
+    /// The badge for a row's checks, which shows and hides them; nothing when it has none.
     @ViewBuilder
-    private func operationRow(_ index: Int) -> some View {
-        let op = project.operations[index]
-        HStack(spacing: 6) {
-            Circle()
-                .fill(Color(simd: workspace.colorForOperation(index)))
-                .frame(width: 8, height: 8)
-                .opacity(op.isHidden ? 0.35 : 1)
-            Label {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(op.name).foregroundStyle(op.enabled ? .primary : .secondary)
-                    // A clearance tool cuts first: "T10, then T2 1/8" Upcut End Mill".
-                    Text("\(op.clearanceTool.map { "T\($0.number), then " } ?? "")T\(op.tool.number) \(op.tool.name)")
-                        .font(.caption).foregroundStyle(.secondary)
+    private func checkBadge(_ key: CheckDisclosure.Key, _ issues: [JobIssue]) -> some View {
+        if let badge = CheckBadge(issues) {
+            CheckBadgeButton(badge: badge, expanded: workspace.isExpanded(key, issues)) { workspace.toggleChecks(key, issues) }
+        }
+    }
+
+    /// A row's checks, when they're open.
+    @ViewBuilder
+    private func checkLines(_ key: CheckDisclosure.Key, _ issues: [JobIssue], sharedName: String? = nil,
+                            showOperation: Bool = false) -> some View {
+        if !issues.isEmpty, workspace.isExpanded(key, issues) {
+            CheckLines(issues: issues, sharedName: sharedName, showOperation: showOperation, showAll: Binding(
+                get: { workspace.showAllChecks.contains(key) },
+                set: { if $0 { workspace.showAllChecks.insert(key) } else { workspace.showAllChecks.remove(key) } }),
+                units: project.displayUnits) { fix in
+                    if case let .setStickout(tool, number, mm) = fix { project.setStickout(tool: tool, number: number, to: mm) }
                 }
-            } icon: { Image(systemName: icon(for: op.kind)) }
-            Spacer()
-            EyeButton(hidden: op.isHidden) { project.setHidden([op.id], !op.isHidden) }
-            Toggle("", isOn: Binding(get: { op.enabled }, set: { project.operations[index].enabled = $0 }))
-                .labelsHidden().toggleStyle(.checkbox)
-                .help("Include in output")
+                .padding(.leading, 22)
+        }
+    }
+
+    /// A toolpath's row: colour, name and tool, its checks' badge, its eye and its "Include in output" checkbox, then
+    /// its checks when they're open; indented in a group.
+    @ViewBuilder
+    private func operationRow(_ index: Int, checks: CheckIndex) -> some View {
+        let op = project.operations[index]
+        let issues = checks.issues(for: op.id)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color(simd: workspace.colorForOperation(index)))
+                    .frame(width: 8, height: 8)
+                    .opacity(op.isHidden ? 0.35 : 1)
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(op.name).foregroundStyle(op.enabled ? .primary : .secondary)
+                        // A clearance tool cuts first: "T10, then T2 1/8" Upcut End Mill".
+                        Text("\(op.clearanceTool.map { "T\($0.number), then " } ?? "")T\(op.tool.number) \(op.tool.name)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: icon(for: op.kind)) }
+                Spacer()
+                checkBadge(.operation(op.id), issues)
+                EyeButton(hidden: op.isHidden) { project.setHidden([op.id], !op.isHidden) }
+                Toggle("", isOn: Binding(get: { op.enabled }, set: { project.operations[index].enabled = $0 }))
+                    .labelsHidden().toggleStyle(.checkbox)
+                    .help("Include in output")
+            }
+            checkLines(.operation(op.id), issues, sharedName: checks.sharedNames.contains(op.name) ? op.name : nil)
         }
         .padding(.leading, op.groupID == nil ? 0 : 14)
         .contextMenu { operationMenu(op) }
@@ -164,7 +174,7 @@ struct SidebarView: View {
     /// A group's header: fold, name, its tools and run time, its worst open check when folded, its eye and its checkbox,
     /// which sets each member's "Include in output".
     @ViewBuilder
-    private func groupRow(_ g: UUID) -> some View {
+    private func groupRow(_ g: UUID, checks: CheckIndex) -> some View {
         let group = project.toolpathGroup(id: g) ?? ToolpathGroup(id: g, name: "Group")
         let members = project.members(ofGroup: g)
         let allHidden = !members.isEmpty && members.allSatisfy(\.isHidden)
@@ -186,12 +196,15 @@ struct SidebarView: View {
                 }
             } icon: { Image(systemName: "folder") }
             Spacer()
-            if group.collapsed, let badge = groupBadge(members) {
-                Label("\(badge.count)", systemImage: badge.severity == .error ? "xmark.octagon.fill" : badge.severity == .warning
-                      ? "exclamationmark.triangle.fill" : "info.circle")
-                    .labelStyle(.titleAndIcon).font(.caption)
-                    .foregroundStyle(badge.severity == .error ? .red : badge.severity == .warning ? .orange : .secondary)
-                    .help("\(badge.count) check\(badge.count == 1 ? "" : "s") on the group's toolpaths: see Checks")
+            if group.collapsed, let badge = CheckBadge(checks.issues(forAny: members.map(\.id))) {
+                HStack(spacing: 3) {
+                    Image(systemName: badge.severity.symbol)
+                    if badge.outstanding > 0 { Text("\(badge.outstanding)").monospacedDigit() }
+                }
+                .font(.caption).foregroundStyle(badge.severity.tint)
+                .help("\(badge.spoken) on the group's toolpaths: unfold the group to see them")
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(badge.spoken) on the group's toolpaths")
             }
             EyeButton(hidden: allHidden) { project.setGroupHidden(g, !allHidden) }
             Toggle(sources: groupInclusionBindings(g, count: members.count), isOn: \.self) { EmptyView() }
@@ -223,15 +236,6 @@ struct SidebarView: View {
         let n = members.count
         let what = tools.isEmpty ? "\(n) toolpath\(n == 1 ? "" : "s"), none included" : tools.map { "T\($0)" }.joined(separator: ", ")
         return seconds > 0 ? "\(what) · \(formatDuration(seconds))" : what
-    }
-
-    /// The worst open check on the group's toolpaths, and how many there are.
-    private func groupBadge(_ members: [CAMOperation]) -> (severity: Severity, count: Int)? {
-        let names = Set(members.map(\.name))
-        let issues = (workspace.job?.issues ?? []).filter { $0.operation.map(names.contains) ?? false }
-        let order: [Severity] = [.error, .warning, .info]
-        guard let worst = order.first(where: { s in issues.contains { $0.severity == s } }) else { return nil }
-        return (worst, issues.count)
     }
 
     /// The toolpaths a menu item acts on: the selection when the clicked one is in it, else the clicked one.
