@@ -220,7 +220,7 @@ enum DebugSnapshot {
         // 4. Each inspector at full height, sections below the fold included, and the checks Export runs.
         renderInspectors(project, workspace: ws, out: out, spin: spin)
         sidebarChecks(project, workspace: ws, out: out, log: log, spin: spin)
-        exportCheck(project, job: ws.job, log: log)
+        exportCheck(project, job: ws.job, out: out, log: log, spin: spin)
         groupsCheck(project, workspace: ws, out: out, log: log, spin: spin)
         starterLibraryCheck(log: log)
         interactionSelfCheck(project, log: log)
@@ -752,21 +752,44 @@ enum DebugSnapshot {
         ws.checkDisclosure = saved
     }
 
-    /// Logs the job's issues and the export checks of every file the post writes, as Export would show them.
+    /// Logs the job's issues and the export checks of every file the post writes, and what Export's review decides;
+    /// draws the review sheet Export would show (export-checks.png) when there's anything to review, and the same
+    /// job with an error added (export-checks-blocked.png), so the blocked sheet is drawn for every project.
     @MainActor
-    private static func exportCheck(_ project: Project, job: JobResult?, log: (String) -> Void) {
+    private static func exportCheck(_ project: Project, job: JobResult?, out: URL, log: (String) -> Void, spin: (Double) -> Void) {
         guard let job, let output = JobExport.files(project, job: job) else { return log("export check: no job or no post") }
         for issue in job.issues { log("job \(issue.severity.rawValue): \(issue.operation.map { "\($0): " } ?? "")\(issue.message)") }
         var fileErrors = 0
-        for file in output.files {
+        var fileIssues: [(file: String?, issue: GCodeCheck.Issue)] = []
+        for (n, file) in output.files.enumerated() {
             if output.files.count > 1 { log("file\(file.suffix ?? ""): \(file.toolpaths.count) toolpaths") }
-            for issue in GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: file.project, dialect: output.post.dialect)
-            where issue.severity != .info {
+            let checks = GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: file.project, dialect: output.post.dialect)
+            fileIssues += checks.map { (output.files.count > 1 ? (file.suffix ?? "File \(n + 1)") : nil, $0) }
+            for issue in checks where issue.severity != .info {
                 log("G-code\(file.suffix ?? "") \(issue.severity.rawValue): \(issue.text)")
                 if issue.severity == .error { fileErrors += 1 }
             }
         }
         log("export check: \(job.issues.filter { $0.severity == .error }.count) job errors, \(fileErrors) G-code errors")
+        let review = ExportReview(jobIssues: job.issues, fileIssues: fileIssues, operations: project.operations)
+        let what = output.files.count > 1 ? "these \(output.files.count) files" : "this file"
+        log("export review: \(review.decision), \(review.errorCount) errors, \(review.warningCount) warnings, \(review.noteCount) notes, "
+            + "sections \(review.sections.map(\.title).joined(separator: ", "))")
+        let ok = switch review.decision {
+        case .clear: review.allowsExport(acknowledged: false)
+        case .needsAcknowledgement: !review.allowsExport(acknowledged: false) && review.allowsExport(acknowledged: true)
+        case .blocked: !review.allowsExport(acknowledged: false) && !review.allowsExport(acknowledged: true)
+        }
+        log("check \(ok ? "PASS" : "FAIL"): export review lets the file through only when acknowledged, and never with an error")
+        if review.decision != .clear {
+            render(ExportChecksView(review: review, what: what) { _ in }, size: ExportChecksView.size, out: out, name: "export-checks.png", spin: spin)
+        }
+        // The same job with an error under its last toolpath (or the job), to draw the sheet that blocks.
+        let last = project.operations.last?.name
+        let blocked = ExportReview(jobIssues: job.issues + [JobIssue(.error, "Snapshot: an error added to draw the blocked sheet.", operation: last)],
+                                   fileIssues: fileIssues, operations: project.operations)
+        log("check \(blocked.decision == .blocked && !blocked.allowsExport(acknowledged: true) ? "PASS" : "FAIL"): an error blocks export")
+        render(ExportChecksView(review: blocked, what: what) { _ in }, size: ExportChecksView.size, out: out, name: "export-checks-blocked.png", spin: spin)
     }
 
     private static func write(_ image: CGImage, to url: URL) {
