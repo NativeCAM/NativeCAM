@@ -1,0 +1,6 @@
+Parts: 19 on 2 sheets (yield 60.5 %); not cut out: 1; off the sheet: 1
+--report is for the job as it's cut: post it without --air-cut
+--report is for the full job: post it without --restart-*
+--report is for the full job: post it without --group or --toolpaths
+--report is for the full job: post it without --group or --toolpaths
+No parts on a rotary job

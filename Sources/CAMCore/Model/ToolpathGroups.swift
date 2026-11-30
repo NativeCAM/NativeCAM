@@ -84,6 +84,7 @@ public extension Project {
             p.operations = ops
         }
         for i in p.toolpathGroups.indices { p.toolpathGroups[i].isCollapsed = nil }
+        p.labelSettings = nil
         return p
     }
 

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Shelf two sheets nest report</title>
+<style>
+body { font: 13px/1.4 -apple-system, "Helvetica Neue", sans-serif; color: #111; background: #fff; margin: 24px; }
+h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 15px; margin: 22px 0 6px; }
+.sub { color: #555; margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+th { font-weight: 600; background: #f4f4f4; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 0; } dt { color: #555; } dd { margin: 0; }
+.change td { background: #fff7e0; } tr.tilerow td { background: #e8f1ff; } .error { color: #b00020; } .warning { color: #8a5a00; }
+section.tile { break-before: page; margin-top: 28px; border-top: 2px solid #ccc; padding-top: 6px; }
+svg.preview { width: 100%; max-height: 520px; border: 1px solid #ddd; background: #fafafa; margin-top: 10px; }
+@media print { body { margin: 0; } h2 { break-after: avoid; } tr { break-inside: avoid; } section.tile { border-top: none; margin-top: 0; } }
+</style></head><body>
+<h1>Shelf two sheets</h1>
+<div class="sub">Nest report · 2027-01-15 08:00</div>
+<h2>Parts in the job</h2>
+<dl>
+<dt>Parts</dt><dd>19 on 2 sheets: Apron × 1, Bracket 1 × 1, Bracket 2 × 1, Bracket 3 × 1, Bracket 4 × 1, Coaster 1 × 1, Coaster 2 × 1, Coaster 3 × 1, Coaster 4 × 1, Coaster 5 × 1, Coaster 6 × 1, Frame 1 × 1, Frame 2 × 1, Shelf 1 × 1, Shelf 2 × 1, Side 1 × 1, Side 2 × 1, Top × 1, Tray × 1</dd>
+<dt>Yield</dt><dd>60.5 % of the material, waste 39.5 %</dd>
+</dl>
+<p class="sub">IDs are for the job as it is now: export the G-code again if you nest again.</p>
+<h2>Not counted as parts</h2>
+<ul>
+<li>Sheet 1: Spare apron: off the sheet</li>
+<li>Sheet 2: Plaque: drawn but not cut out</li>
+</ul>
+<h2>Sheet 1 of 2: 24.000 × 48.000 in</h2>
+<p>Shelf - sheet 1 of 2.tap · about 10:32</p>
+<h2>Parts</h2>
+<table><tr><th>ID</th><th>Name</th><th class="num">W × H</th><th class="num">Area</th><th>Notes</th></tr>
+<tr><td><b>1-01</b></td><td>Side 1</td><td class="num">9.250 × 24.000 in</td><td class="num">222.0 in²</td><td></td></tr>
+<tr><td><b>1-02</b></td><td>Side 2</td><td class="num">9.250 × 24.000 in</td><td class="num">222.0 in²</td><td></td></tr>
+<tr><td><b>1-03</b></td><td>Apron</td><td class="num">3.500 × 18.000 in</td><td class="num">48.9 in²</td><td></td></tr>
+<tr><td><b>1-04</b></td><td>Shelf 2</td><td class="num">18.000 × 9.000 in</td><td class="num">162.0 in²</td><td></td></tr>
+<tr><td><b>1-05</b></td><td>Coaster 2</td><td class="num">3.499 × 3.498 in</td><td class="num">9.6 in²</td><td>In the hole of 1-07</td></tr>
+<tr><td><b>1-06</b></td><td>Bracket 3</td><td class="num">5.500 × 5.500 in</td><td class="num">14.3 in²</td><td>In the hole of 1-07</td></tr>
+<tr><td><b>1-07</b></td><td>Frame 2</td><td class="num">16.000 × 12.000 in</td><td class="num">96.0 in²</td><td></td></tr>
+<tr><td><b>1-08</b></td><td>Coaster 5</td><td class="num">3.499 × 3.498 in</td><td class="num">9.6 in²</td><td></td></tr>
+</table>
+<p><b>Counts:</b> Apron × 1, Bracket 3 × 1, Coaster 2 × 1, Coaster 5 × 1, Frame 2 × 1, Shelf 2 × 1, Side 1 × 1, Side 2 × 1</p>
+<p>Yield 68.1 %, waste 31.9 %.</p>
+<h2>Sheet 2 of 2: 24.000 × 48.000 in</h2>
+<p>Shelf - sheet 2 of 2.tap · about 9:42</p>
+<h2>Parts</h2>
+<table><tr><th>ID</th><th>Name</th><th class="num">W × H</th><th class="num">Area</th><th>Notes</th></tr>
+<tr><td><b>2-01</b></td><td>Top</td><td class="num">18.000 × 10.000 in</td><td class="num">175.7 in²</td><td></td></tr>
+<tr><td><b>2-02</b></td><td>Shelf 1</td><td class="num">18.000 × 9.000 in</td><td class="num">162.0 in²</td><td></td></tr>
+<tr><td><b>2-03</b></td><td>Bracket 1</td><td class="num">5.500 × 5.500 in</td><td class="num">14.3 in²</td><td></td></tr>
+<tr><td><b>2-04</b></td><td>Bracket 4</td><td class="num">5.500 × 5.500 in</td><td class="num">14.3 in²</td><td></td></tr>
+<tr><td><b>2-05</b></td><td>Tray</td><td class="num">10.996 × 11.000 in</td><td class="num">95.0 in²</td><td></td></tr>
+<tr><td><b>2-06</b></td><td>Bracket 2</td><td class="num">5.500 × 5.500 in</td><td class="num">14.3 in²</td><td></td></tr>
+<tr><td><b>2-07</b></td><td>Coaster 6</td><td class="num">3.498 × 3.499 in</td><td class="num">9.6 in²</td><td></td></tr>
+<tr><td><b>2-08</b></td><td>Coaster 3</td><td class="num">3.498 × 3.499 in</td><td class="num">9.6 in²</td><td>In the hole of 2-11</td></tr>
+<tr><td><b>2-09</b></td><td>Coaster 1</td><td class="num">3.499 × 3.498 in</td><td class="num">9.6 in²</td><td>In the hole of 2-11</td></tr>
+<tr><td><b>2-10</b></td><td>Coaster 4</td><td class="num">3.498 × 3.499 in</td><td class="num">9.6 in²</td><td>In the hole of 2-11</td></tr>
+<tr><td><b>2-11</b></td><td>Frame 1</td><td class="num">16.000 × 12.000 in</td><td class="num">96.0 in²</td><td></td></tr>
+</table>
+<p><b>Counts:</b> Bracket 1 × 1, Bracket 2 × 1, Bracket 4 × 1, Coaster 1 × 1, Coaster 3 × 1, Coaster 4 × 1, Coaster 6 × 1, Frame 1 × 1, Shelf 1 × 1, Top × 1, Tray × 1</p>
+<p>Yield 53.0 %, waste 47.0 %.</p>
+</body></html>
