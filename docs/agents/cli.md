@@ -106,7 +106,7 @@ There's one line per toolpath. On an indexed rotary job, each angle is its own t
 Not written: the job has 1 error. Fix the errors above, or pass --force to write it anyway.
 ```
 
-Errors include a program larger than the machine's travel in X, Y or Z (`[error] G-code: The program moves 78.0541 in in X, retracts and park included, 16.6791 in more than the machine's 61.3750 in of X travel.`) and a 2.5D cut deeper than the bit's stickout. With `--force`, `post` prints the same errors, then `Writing it anyway (--force): …`, writes the file and exits 0; only the human may ask for that. Warnings and infos never stop it.
+Errors include a program larger than the machine's travel in X, Y or Z (`[error] G-code: The program moves 78.0541 in in X, retracts and park included, 16.6791 in more than the machine's 61.3750 in of X travel.`) a 2.5D cut deeper than the bit's stickout, and a holder collision: the bit's shank, the collet nut or the spindle into the model, the material, a clamp or the rotary's parts, with the shortest stickout that clears (see [Verifying output](verification.md#reading-posts-checks)). With `--force`, `post` prints the same errors, then `Writing it anyway (--force): …`, writes the file and exits 0; only the human may ask for that. Warnings and infos never stop it.
 
 **Example.** The demo sign on the default machine:
 
@@ -286,7 +286,7 @@ Rotary blank, job time 0:00:25:
   Wrapped toolpaths: removed 2.0 cm³ all the way round (heights and PNG show the sheet unrolled)
 ```
 
-When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
+When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, and for a project whose holder collision checks fail `[error] <n> holder collision check(s) failed (<e> error(s)): nativecam-cli post lists them` (`[warning]` when none is an error), but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
 
 ## acceptance
 

@@ -13,7 +13,7 @@
 
 1. **Machine.** Pick the vendor, model and size from the [built-in catalogue](#the-machine-catalogue), start from a generic machine, or import your controller's settings.
 2. **Controller.** When a machine can run more than one (an Avid PRO on Mach4 or the newer EX, which runs Centroid CNC12), choose yours. For Grbl, say which program sends the files, since that decides whether a tool change can stop the job (see [Grbl family](controllers.md#grbl-family)).
-3. **Setup.** The G-code units your controller runs in, how tools change, the spindle and the dust collector, and travel for a custom machine. Import `$$` or `Machine.ini` here for real speeds and accelerations.
+3. **Setup.** The G-code units your controller runs in, how tools change, the spindle and the dust collector, the spindle and collet nut the [collision checks](using-nativecam.md#collision-checks-the-holder-and-the-machine) keep clear of the work, and travel for a custom machine. Import `$$` or `Machine.ini` here for real speeds and accelerations.
 4. **Summary.** A plain-language description of what NativeCAM will write ("Grbl can't stop for a tool change, so a job with several tools is saved as one file per tool…"), a preview of the [acceptance test program](controllers.md#trying-a-new-controller-safely), and a button to save it.
 
 The machine goes into your machine library (`machines.json` beside `tools.json` in `~/Library/Application Support/NativeCAM/`). **Settings ▸ Machine** lists your saved machines and picks the one new documents start with; until you change it, that's an Avid PRO6060 on Mach4. Each document keeps its own copy, so it posts the same G-code later, and Job Setup offers the library's newer settings when a saved machine changes.

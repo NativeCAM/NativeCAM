@@ -288,6 +288,7 @@ struct RotaryAxisRows: View {
             OptionalLengthField(title: "Centre height", mm: Binding(get: { axis.centerHeight }, set: { machine.rotary?.centerHeight = $0 }),
                                 units: units, prompt: "Not measured",
                                 help: "Height of the chuck centre above the spoilboard, so NativeCAM can check that a job fits under the Z travel")
+            RotaryFixtureRows(machine: $machine, units: units)
             Text(axis.turnsByHand
                  ? "The program stops before each new angle with the spindle off and says which angle to turn the blank to. Angles count up as the top of the blank rolls toward \(axis.alignment.topRolls(reversed: axis.reversed))."
                  : "To check Reversed, jog A positive: the top of the blank should roll toward \(forward)"

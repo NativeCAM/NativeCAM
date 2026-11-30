@@ -90,14 +90,15 @@ public enum SetupSheet {
         for tp in job.toolpaths where !tp.isEmpty && !order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) {
             order.append(tp.tool)
         }
-        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th></tr>\n"
+        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th><th class=\"num\">Min stick-out</th><th>Holder</th></tr>\n"
         for (i, t) in order.enumerated() {
             var type = t.shape.label
             if t.shape.usesAngle { type += " \(Int(t.includedAngle.rounded()))°" }
             h += "<tr><td>\(i + 1)</td><td>T\(t.number) \(esc(t.name))</td><td>\(esc(type))</td><td class=\"num\">\(len(t.diameter))</td>"
-                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td></tr>\n"
+                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td>\(stickoutCells(t, job: job, len: len))</tr>\n"
         }
         h += "</table>\n"
+        h += unmeasuredNote(project)
         let open = job.issues.filter { $0.severity != .info }
         let fileChecks = checks.filter { $0.severity != .info }
         if !open.isEmpty || !fileChecks.isEmpty {
@@ -253,15 +254,16 @@ public enum SetupSheet {
             if job.tiling != nil, order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) { continue }
             order.append(tp.tool)
         }
-        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th></tr>\n"
+        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th><th class=\"num\">Min stick-out</th><th>Holder</th></tr>\n"
         for (i, t) in order.enumerated() {
             var type = t.shape.label
             if t.shape.usesAngle { type += " \(Int(t.includedAngle.rounded()))°" }
             type += t.shapeDetail(len)
             h += "<tr><td>\(i + 1)</td><td>T\(t.number) \(esc(t.name))</td><td>\(esc(type))</td><td class=\"num\">\(len(t.diameter))</td>"
-                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td></tr>\n"
+                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td>\(stickoutCells(t, job: job, len: len))</tr>\n"
         }
         h += "</table>\n"
+        h += unmeasuredNote(project)
 
         // Rest-machined pockets: what the larger bit leaves and what the smaller one then cuts.
         var rest: [String] = []
@@ -868,6 +870,32 @@ public enum SetupSheet {
         s += "<path d=\"M\(n(zero.x - arm)) \(n(y(zero.y)))L\(n(zero.x + arm)) \(n(y(zero.y)))M\(n(zero.x)) \(n(y(zero.y - arm)))L\(n(zero.x)) \(n(y(zero.y + arm)))\" stroke=\"#000\" stroke-width=\"\(n(stroke * 2))\"/>\n"
         s += "</svg>\n"
         return s
+    }
+
+    /// The parts of the machine the collision checks don't know yet, so don't check (#169); empty when there are none.
+    static func unmeasuredNote(_ project: Project) -> String {
+        let m = project.machine
+        var parts: [String] = []
+        var h = ""
+        if !m.spindleStack.isMeasured {
+            h += "<p class=\"note\">Collision checks use NativeCAM's default spindle and collet nut (\(esc(m.spindleStack.name))), not "
+                + "measured ones: measure yours under Machine ▸ Spindle and holder.</p>\n"
+        }
+        if m.layout?.gantryClearance == nil { parts.append("the gantry's underside") }
+        if m.layout?.nutHeightAtZTop == nil { parts.append("the nut's height at the top of Z") }
+        if project.stock.rotary != nil {
+            let f = m.rotary?.fixtures ?? RotaryFixtures()
+            parts += f.unmeasured.map { "the rotary's \($0)" }
+        }
+        guard !parts.isEmpty else { return h }
+        return h + "<p class=\"note\">Not measured, so not checked for collisions: \(esc(CollisionCheck.list(parts))).</p>\n"
+    }
+
+    /// The shortest stickout the collision checks found clears and the holder assumed (#169), as two table cells.
+    static func stickoutCells(_ t: Tool, job: JobResult, len: (Double) -> String) -> String {
+        guard let s = job.stickouts.first(where: { $0.toolID == t.id && $0.number == t.number }) else { return "<td></td><td></td>" }
+        let short = s.needed > t.stickout + 1e-6 ? " class=\"num error\"" : " class=\"num\""
+        return "<td\(short)>\(len(s.needed))</td><td>\(esc(s.holder))</td>"
     }
 
     static func esc(_ s: String) -> String {

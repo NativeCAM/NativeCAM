@@ -61,6 +61,16 @@ public struct JobIssue: Hashable, Sendable, Identifiable {
     public var severity: Severity
     public var operation: String?
     public var message: String
+    /// A change the app can offer with one click (the human still clicks; nothing applies it for them).
+    public var fix: Fix?
+    /// Found by the holder and machine collision checks (`CollisionCheck`).
+    public var isCollision = false
+
+    public enum Fix: Hashable, Sendable {
+        /// Set the stickout of every copy of a bit in the project (`Tool.id`, with its T number) to the shortest that
+        /// clears what a collision check found (#169).
+        case setStickout(tool: UUID, number: Int, to: Double)
+    }
 
     public init(_ severity: Severity, _ message: String, operation: String? = nil) {
         self.severity = severity
@@ -81,6 +91,8 @@ public struct JobResult: Sendable {
     /// On a job nested onto several sheets, each sheet's own job; `toolpaths` is then all of them, sheet after sheet,
     /// each in its sheet's coordinates (`Toolpath.sheet`).
     public var sheets: [SheetJob]?
+    /// Each bit's stickout and the shortest the collision checks found clears (`CollisionCheck`), for the setup sheet.
+    public var stickouts: [ToolStickout] = []
 
     public var hasErrors: Bool { issues.contains { $0.severity == .error } }
 
@@ -195,6 +207,15 @@ public enum CAMEngine {
                                          endSeconds: estimates.reduce(0) { $0 + $1.endSeconds })
         }
         var job = JobResult(toolpaths: toolpaths, issues: issues, estimate: estimate, sheets: sheets)
+        for s in sheets {
+            for t in s.job.stickouts {
+                if let i = job.stickouts.firstIndex(where: { $0.toolID == t.toolID && $0.number == t.number }) {
+                    job.stickouts[i].needed = max(job.stickouts[i].needed, t.needed)
+                } else {
+                    job.stickouts.append(t)
+                }
+            }
+        }
         if operationIDs == nil {
             let (more, reorder) = schedulingIssues(project)
             job.issues += more
@@ -525,8 +546,14 @@ public enum CAMEngine {
                     + "before running each.\(hint)"))
             }
         }
+        // The bit's shank, the collet nut, the spindle and the rotary's parts against the model, the stock, clamps and the
+        // gantry (#169). They only read the toolpaths.
+        let collisions = CollisionCheck.run(project, toolpaths: toolpaths, tiled: tiled != nil)
+        issues.append(contentsOf: collisions.issues)
         let estimate = CycleTimeEstimator.estimate(toolpaths, project: project)
-        return JobResult(toolpaths: toolpaths, issues: issues, estimate: estimate, tiling: tiled)
+        var job = JobResult(toolpaths: toolpaths, issues: issues, estimate: estimate, tiling: tiled)
+        job.stickouts = collisions.stickouts
+        return job
     }
 
     /// Points out (never applies) a run order that fixes dependencies or needs fewer tool changes.
