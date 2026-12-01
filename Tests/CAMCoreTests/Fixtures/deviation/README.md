@@ -1,7 +1,7 @@
 # Deviation map fixtures
 
 Fixtures for the deviation map (#172), the simulated stock compared with the 3D model and the 2.5D design cell by
-cell, used by `DeviationTests` and `DeviationDesignTests`. Each test simulates a job, builds the target on the simulation's own cells (`DeviationTarget`) and
+cell, used by `DeviationTests`, `DeviationDesignTests` and `DeviationSlopeTests`. Each test simulates a job, builds the target on the simulation's own cells (`DeviationTarget`) and
 checks the map, its clusters and the toolpath and move named for a gouge.
 
 - `relief.nativecam`: the demo relief (`nativecam-cli demo3d`), saved so the model stays put when the demo changes.
@@ -29,3 +29,16 @@ The 2.5D design (`DeviationDesignTests`):
   allowance) and plant a plunge 0.5 mm below its floor.
 - `overcut-2d.nativecam`: the same sign cut out with a −0.5 mm allowance, 0.5 mm inside its drawn outline: a gouge
   through the material along the wall, split at the tabs, named for "Cut out sign".
+
+The sloped 2.5D surfaces (#256, `DeviationSlopeTests`):
+
+- `sign-2d.nativecam` again: its V-carved title is compared down its walls (the distance in from the outline over
+  tan(half angle)) and is clean, with no wall cell below half the tolerance. A plunge 0.5 mm below a wall is caught and
+  named for "V-carve title"; posted, with a dip 0.02" below a wall written into the file, `--fail-on-gouge` exits 1 and
+  names the dip's line.
+- `inlay-2d.nativecam`: the catalog's `projects/inlay-v6.nativecam` with both sides turned on. Its pocket and its plug
+  (carved round the mirrored design from the plug's start depth), each run on its own, are clean.
+- `prism-2d.nativecam`: the catalog's `projects/shaped-v8.nativecam` with only its diamond prism on, and a five-pointed
+  star added as a full prism. Clean, the star's inside corners compared as valleys rising along their bisectors (measured
+  as rounded corners instead, they'd read as gouges about 1.8 mm deep along each valley). A plunge 0.5 mm below the
+  star's slope is caught and named for "Star".

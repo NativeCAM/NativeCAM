@@ -48,6 +48,11 @@ public struct DeviationMap: Sendable {
         return grid + sagitta
     }
 
+    /// `toleranceFloor` for `target`'s tools, plus its 2.5D sloped surfaces' share (`DeviationTarget.slopeFloor`).
+    public static func toleranceFloor(target: DeviationTarget, toolpaths: [Toolpath], cellSize: Double) -> Double {
+        toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: cellSize) + target.slopeFloor
+    }
+
     public init(grid: HeightGrid, target: DeviationTarget, tolerance: Double) {
         precondition(grid.columns == target.columns && grid.rows == target.rows, "the target must be built on the grid's cells")
         columns = grid.columns

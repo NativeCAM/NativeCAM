@@ -144,7 +144,7 @@ extension Workspace {
                 do {
                     let target = try DeviationTarget.build(project: project, job: job, grid: session.grid, against: against)
                     let toolpaths = session.timeline.toolpaths
-                    let floor = DeviationMap.toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: session.grid.cellSize)
+                    let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: session.grid.cellSize)
                     var end = session
                     end.runToEnd()
                     return .success((DeviationCache(target: target, end: end.grid, toolpaths: toolpaths,
@@ -215,7 +215,7 @@ extension Workspace {
         switch refusal {
         case .rotary: "Not available on rotary jobs yet"
         case .sheets: "Not available on jobs nested onto several sheets yet"
-        case .nothing: "Nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket or drilling"
+        case .nothing: "Nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket, drilling, V-carve or prism"
         }
     }
 }
@@ -272,8 +272,9 @@ struct DeviationLegend: View {
             } else {
                 Text(verbatim: "Compared against: \(!state.hasModel ? "2.5D design (gouges only)" : state.hasDesign ? "Model and 2.5D design" : "Model")")
                     .bold()
-                    .help("Where no 3D toolpath reaches, the job's profiles, pockets and holes: their parts and the material beside "
-                          + "them stay at the top, and nothing goes deeper than its cut depth. Only gouges count there.")
+                    .help("Where no 3D toolpath reaches, the job's profiles, pockets, holes, V-carves and prisms: their parts and the "
+                          + "material beside them stay at the top, nothing goes deeper than its cut depth, and a V-carve or prism "
+                          + "nowhere below its slope. Only gouges count there.")
             }
             Spacer(minLength: 0)
         }

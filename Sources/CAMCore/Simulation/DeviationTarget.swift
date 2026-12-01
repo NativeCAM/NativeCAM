@@ -14,7 +14,7 @@ import simd
 ///   2.5D toolpath of the job cuts by design (a cut-out round the relief, a pocket) isn't compared.
 /// - **Part** cells: the 2.5D design (`DeviationTarget2D.swift`), wherever no 3D toolpath reaches: a profile's part and
 ///   the material beside a pocket, a hole or a groove stay at the material top, and nothing goes deeper than the cut
-///   depth it's designed to. Only gouges count.
+///   depth it's designed to; a V-carve's or a prism's sloped surface is followed cell by cell. Only gouges count.
 ///
 /// The target only reads the project and its toolpaths: it never changes what's cut.
 public struct DeviationTarget: Sendable {
@@ -57,6 +57,8 @@ public struct DeviationTarget: Sendable {
     public let hasModel: Bool
     /// The 3D toolpaths' tools, for the grid's sampling error (`DeviationMap.toleranceFloor`).
     public let tools: [Tool]
+    /// The 2.5D design's sloped surfaces' share of the tolerance floor (`DeviationTarget.slopeError`), mm.
+    public let slopeFloor: Double
 
     @inlinable public func index(_ c: Int, _ r: Int) -> Int { r * columns + c }
     public func center(_ c: Int, _ r: Int) -> Vec2 { Vec2(origin.x + Double(c) * cellSize, origin.y + Double(r) * cellSize) }
@@ -71,7 +73,7 @@ public struct DeviationTarget: Sendable {
             switch self {
             case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
-            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket or drilling"
+            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket, drilling, V-carve or prism"
             }
         }
     }
@@ -86,6 +88,7 @@ public struct DeviationTarget: Sendable {
             switch op.kind {
             case .rough3D, .finish3D: return project.shapes(for: op).contains { $0.modelSpec != nil }
             case .profile, .pocket, .drill: return project.shapes(for: op).contains { !$0.isKeepOut }
+            case .vcarve, .prism: return op.tool.shape.isTapered && project.shapes(for: op).contains { !$0.isKeepOut }
             default: return false
             }
         }
@@ -252,10 +255,11 @@ public struct DeviationTarget: Sendable {
             let m = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: op.mode == .model ? op.band : op.tool.radius) }, surface)
             for i in m.indices where m[i] { reach[i] = true }
         }
-        let designCells = apply(design, surface: surface, reach: reach, stock: stockRect, floor: floor, z: &z, kind: &kind)
+        let designCells = apply(design, surface: surface, reach: reach, stock: stockRect, floor: floor, z: &z, kind: &kind,
+                                cosine: &cosine)
         return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
                                against: against, excludedCut: excluded, designCells: designCells, hasModel: !ops.isEmpty,
-                               tools: ops.map(\.tool))
+                               tools: ops.map(\.tool), slopeFloor: designCells > 0 ? design.slopeFloor : 0)
     }
 
     /// Z-buffers one triangle like `SurfaceGrid.rasterizeTriangle`, keeping the winning triangle's slope per cell.
