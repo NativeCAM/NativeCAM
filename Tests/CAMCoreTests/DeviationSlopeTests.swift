@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import CAMCore
 
-/// The deviation map's sloped 2.5D targets (#256): a V-carve's surface (inlay pockets and plugs too) and a prism's,
-/// worked out from the drawn outline and the V-bit, judged for gouges only. Fixtures in `Fixtures/deviation/` (see its
+/// The deviation map's sloped 2.5D targets (#256): a V-carve's surface (inlay pockets and plugs too), a prism's, a
+/// chamfer's and an edge profile's, worked out from the drawn outline and the bit, judged for gouges only. Fixtures in `Fixtures/deviation/` (see its
 /// README).
 struct DeviationSlopeTests {
     static func load(_ name: String) throws -> Project {
@@ -167,6 +167,104 @@ struct DeviationSlopeTests {
         #expect(g.toolpath == "Star" && g.move == move)
     }
 
+    /// The prism fixture you could cut (#266): posts with no warning, and compares clean.
+    @Test func theCuttablePrismsCompareClean() throws {
+        let p = try Self.load("prism-cut-2d.nativecam")
+        let job = CAMEngine.generate(p)
+        #expect(job.issues.allSatisfy { $0.severity != .warning && $0.severity != .error }, "\(job.issues)")
+        let c = try DeviationTests.compare(p)
+        #expect(c.target.designCells > 10_000)
+        #expect(c.summary.gouges.isEmpty)
+    }
+
+    // MARK: Chamfers and edge profiles
+
+    /// A V-bit's cone swept along a line, its tip 3 mm down: the depth falls off at the half angle from the tip's flat,
+    /// and past the cone's reach there's nothing.
+    @Test func aSweptConeFallsOffAtItsHalfAngle() {
+        let t = tan(30.0 * .pi / 180), rt = 0.5
+        let line = Polyline([Vec2(0, 0), Vec2(100, 0), Vec2(100, 1), Vec2(0, 1)], closed: true)
+        var sweep = DeviationTarget.Sweep(axis: [line], tipDepth: 3, play: 0) { h in min(6, rt + h * t) }
+        #expect(sweep.depth(Vec2(50, -0.3))!.depth == 3)
+        let (d, cos) = sweep.depth(Vec2(50, -(rt + 1)))!
+        #expect(abs(d - (3 - 1 / t)) < DeviationTarget.Sweep.step + 1e-9 && d >= 3 - 1 / t - 1e-9)
+        #expect(abs(cos - t / (1 + t * t).squareRoot()) < 1e-3)
+        #expect(sweep.depth(Vec2(50, -(rt + 3 * t + 0.01)))!.depth == 0)
+        #expect(sweep.depth(Vec2(50, -20)) == nil)
+    }
+
+    /// Chamfers: the catalog's overcut hexagon and cove (round-nose) chamfer, and four squares bevelled on their top and
+    /// bottom edges, outside, inside and both sides, with sharp corners and without. All clean; past a sharp top-edge
+    /// corner the mitred hip is the target, past a rounded one the cone round the corner.
+    @Test func chamfersCompareCleanCornersIncluded() throws {
+        let p = try Self.load("chamfer-2d.nativecam")
+        let c = try DeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        for name in ["Square top sharp", "Square top round"] {
+            let op = p.operations[try DeviationDesignTests.op(p, name)]
+            let corner = try #require(p.shapes(for: op).first).polylines(tolerance: 0.01)[0].bounds.max
+            // 1 mm past the corner in X and 0.6 mm in Y: a mitre measures 1 mm from the bevel's edge, a round 1.17 mm.
+            let q = Vec2(corner.x + 1, corner.y + 0.6)
+            let t = op.tool.halfAngleTangent
+            let want = name.hasSuffix("sharp") ? 1.0 / t : (1.0 + 0.36).squareRoot() / t
+            let i = Self.index(of: c, at: q)
+            #expect(c.target.kind[i] == .part)
+            // The cell's centre is within half a cell of q.
+            #expect(abs(Double(-c.target.z[i]) - want) < c.grid.cellSize / t, "\(name)")
+        }
+    }
+
+    /// A plunge 0.5 mm below a square's top-edge bevel: caught, named for its chamfer.
+    @Test func aChamferCutTooDeepIsCaught() throws {
+        let p = try Self.load("chamfer-2d.nativecam")
+        let clean = try DeviationTests.compare(p)
+        let k = try DeviationDesignTests.op(p, "Square top sharp")
+        let index = try #require(clean.toolpaths.firstIndex { $0.id == p.operations[k].id })
+        let square = try #require(p.shapes(for: p.operations[k]).first).polylines(tolerance: 0.01)[0].bounds
+        let at = Vec2(square.center.x, square.max.y + 1) // 1 mm out on the bevel, half its width
+        let z = Double(clean.target.z[Self.index(of: clean, at: at)]) - 0.5
+        let (toolpaths, move) = DeviationTests.planted(clean.toolpaths, index: index, at: at, z: z)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        #expect(c.summary.gouges.count == 1)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.toolpath == "Square top sharp" && g.move == move)
+        #expect(g.deviation < -0.2)
+    }
+
+    /// Edge profiles: an ogee round the outside and a cove round the opening (the catalog's roundover project with an
+    /// ogee bit), the catalog's roundover itself, and a roundover round an inside corner sharper than its pilot can
+    /// follow: all clean. The waste beside them, where the passes' leads and the cut-out cross, isn't theirs to judge.
+    @Test func edgeProfilesCompareClean() throws {
+        let fixtures = GoldenPostTests.fixtures
+        for (name, p) in [("edge-profile-2d", try Self.load("edge-profile-2d.nativecam")),
+                          ("edge-profile-v18", try Project.decode(Data(contentsOf: fixtures.appendingPathComponent("projects/edge-profile-v18.nativecam")))),
+                          ("inside-corner-sharper", try Project.decode(Data(contentsOf: fixtures.appendingPathComponent("edge-profile/inside-corner-sharper.nativecam"))))] {
+            let c = try DeviationTests.compare(p)
+            #expect(c.target.designCells > 10_000, "\(name)")
+            #expect(c.summary.gouges.isEmpty, "\(name): \(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        }
+    }
+
+    /// A plunge 0.5 mm below the ogee, on the part: caught, named for the edge profile.
+    @Test func anEdgeProfileCutTooDeepIsCaught() throws {
+        let p = try Self.load("edge-profile-2d.nativecam")
+        let clean = try DeviationTests.compare(p)
+        let k = try DeviationDesignTests.op(p, "Ogee, stepped")
+        let index = try #require(clean.toolpaths.firstIndex { $0.id == p.operations[k].id })
+        let board = try #require(p.shapes(for: p.operations[k]).first).polylines(tolerance: 0.01)[0].bounds
+        // On the part, 2 mm in from the bottom edge: on the ogee's curve.
+        var at = Vec2(board.center.x, board.min.y + 2)
+        if !(clean.target.z[Self.index(of: clean, at: at)] < -0.6) { at = Vec2(board.center.x, board.min.y + 1) }
+        let z = Double(clean.target.z[Self.index(of: clean, at: at)]) - 0.5
+        let (toolpaths, move) = DeviationTests.planted(clean.toolpaths, index: index, at: at, z: z)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.toolpath == "Ogee, stepped" && g.move == move)
+        // The bit is 20 mm across: its plunge gouges a patch as wide, and the worst cell can be anywhere under it.
+        #expect(Vec2(g.x, g.y).distance(to: at) < p.operations[k].tool.radius + 2 * c.grid.cellSize)
+        #expect(g.deviation < -0.2)
+    }
+
     // MARK: The command line
 
     /// The posted sign with a dip 0.02" below the title's floor written into the file: `--fail-on-gouge` exits 1 and
@@ -194,5 +292,14 @@ struct DeviationSlopeTests {
         #expect(t.text.contains("[error] 1 gouge(s) beyond the tolerance"), "\(t.text)")
         let prism = try CLIImportTests.run(["sim", "deviation/prism-2d.nativecam", "--fail-on-gouge"], out: out)
         #expect(prism.status == 0, "\(prism.text)")
+        // The prisms you could cut (#266) post with no warning; the posted file compares clean.
+        let cut = try CLIImportTests.run(["post", "deviation/prism-cut-2d.nativecam", "-o", "<out>/prism.tap"], out: out)
+        #expect(cut.status == 0 && !cut.text.contains("[warning]") && !cut.text.contains("[error]"), "\(cut.text)")
+        let posted = try CLIImportTests.run(["sim", "<out>/prism.tap", "--project", "deviation/prism-cut-2d.nativecam", "--fail-on-gouge"], out: out)
+        #expect(posted.status == 0, "\(posted.text)")
+        for f in ["chamfer-2d", "edge-profile-2d"] {
+            let r = try CLIImportTests.run(["sim", "deviation/\(f).nativecam", "--fail-on-gouge"], out: out)
+            #expect(r.status == 0, "\(r.text)")
+        }
     }
 }
