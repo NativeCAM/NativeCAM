@@ -575,10 +575,30 @@ enum DebugSnapshot {
         let ladderTool = CalibrationSheet.ladderTools(tools).first { $0.shape == .flatEndMill } ?? CalibrationSheet.ladderTools(tools)[0]
         let folder = out.appendingPathComponent("calibration", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let saved = CalibrationSheet.save(machine: machine, timing: options, rotary: Calibration.rotaryRefusal(machine) == nil,
-                                          ladder: .init(tool: ladderTool, material: project.stock.material), to: folder)
+        let export = CalibrationExport(machine: machine, timing: options, rotary: Calibration.rotaryRefusal(machine) == nil,
+                                       ladder: .init(tool: ladderTool, material: project.stock.material))
+        // Saved as the sheet saves them (#234): reviewed first, warnings acknowledged (as the snapshot's click), never
+        // past an error.
+        let review = export.review
+        log("calibration review: \(review.decision), \(review.errorCount) errors, \(review.warningCount) warnings, "
+            + "sections \(review.sections.map(\.title).joined(separator: ", "))")
+        for section in review.sections { for item in section.items { log("calibration \(item.severity.rawValue): \(item.file ?? section.title): \(item.text)") } }
+        let unacknowledged = export.write(to: folder, acknowledged: false)
+        log("check \(review.decision == .clear || unacknowledged.written.isEmpty ? "PASS" : "FAIL"): nothing is saved past a "
+            + "warning that isn't acknowledged")
+        let saved = export.write(to: folder, acknowledged: true)
         log("calibration saved: \(saved.written.joined(separator: ", "))")
         for problem in saved.problems { log("calibration problem: \(problem)") }
+        if review.decision != .clear {
+            render(ExportChecksView(review: review, what: export.what) { _ in }, size: ExportChecksView.size, out: out,
+                   name: "calibration-checks.png", spin: spin)
+        }
+        // Without the programs that couldn't be made (unticked in the sheet), to draw the warnings left to acknowledge.
+        let made = CalibrationExport(programs: export.programs)
+        if !export.refusals.isEmpty, made.review.decision == .needsAcknowledgement {
+            render(ExportChecksView(review: made.review, what: made.what) { _ in }, size: ExportChecksView.size, out: out,
+                   name: "calibration-checks-warnings.png", spin: spin)
+        }
         if let refused = Calibration.rotaryRefusal(machine) { log("calibration rotary refused: \(refused.reason)") }
         for build in [{ try Calibration.timing(machine: machine, options: options) }, { try Calibration.rotary(machine: machine) },
                       { try Calibration.ladder(machine: machine, options: .init(tool: ladderTool, material: project.stock.material)) }] {

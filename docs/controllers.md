@@ -115,6 +115,8 @@ Before the save panel, Export shows every check that remains, the job's and the 
 - **Warnings have to be acknowledged** with **Acknowledge and Export…**, on every export. Nothing is remembered and no check is changed. Return doesn't acknowledge: click the button. Esc cancels. The command line prints warnings and writes the file.
 - **Information** is listed, folded, and needs nothing. With only information, Export goes straight to the save panel.
 
+**File ▸ Calibration Programs…** reviews its programs the same way before it asks for a folder: an error blocks the save, and warnings have to be acknowledged.
+
 **File ▸ Export Restart…** (**⌥⇧⌘E**) saves the rest of a job from a toolpath, a pass or a line of the full file, for after a broken bit, a power cut or an E-stop. It goes through the same post and checks, with the full file's rotary state, and a stop over the restart point before it feeds down. See [Restarting a job partway through](using-nativecam.md#restarting-a-job-partway-through).
 
 **File ▸ Export Air Cut…** (**⌥⌘E**) saves the same program with every Z, the safe height and the park height raised by an amount you choose, X and Y unchanged, marked by a comment at the top. **File ▸ Export Setup Sheet…** saves a printable HTML page with the machine, material and zero, tools in loading order, the run order with tool changes and times, each [V-carve inlay](using-nativecam.md#v-carve-inlays) toolpath's side and depths, clamps, and any open checks.

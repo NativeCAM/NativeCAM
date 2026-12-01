@@ -226,8 +226,22 @@ struct CalibrationSheet: View {
         }
     }
 
-    /// Asks for a folder, then saves each chosen program there with its recording sheet and times file.
+    /// Builds the chosen programs and reviews their checks as every program export is (#234): an error blocks the save,
+    /// and warnings have to be acknowledged (`ExportChecks`). Then asks for a folder and saves each program there with its
+    /// recording sheet and times file.
     private func savePrograms() {
+        UserDefaults.standard.set([window.x, window.y], forKey: Self.windowKey)
+        UserDefaults.standard.set(airHeight, forKey: Self.airKey)
+        let export = CalibrationExport(machine: machine, timing: makeTiming ? options : nil,
+                                       rotary: makeRotary && Calibration.rotaryRefusal(machine) == nil, ladder: makeLadder ? ladderOptions : nil)
+        let review = export.review
+        guard ExportChecks.confirm(review, what: export.what) else {
+            saved = nil
+            saveError = review.decision == .blocked
+                ? "Not saved: \(review.errorCount) error\(review.errorCount == 1 ? "" : "s") in the checks. Fix \(review.errorCount == 1 ? "it" : "them"), or leave that program out."
+                : nil
+            return
+        }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -235,48 +249,14 @@ struct CalibrationSheet: View {
         panel.prompt = "Save Here"
         panel.message = "Choose a folder for the calibration programs and their recording sheets"
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        UserDefaults.standard.set([window.x, window.y], forKey: Self.windowKey)
-        UserDefaults.standard.set(airHeight, forKey: Self.airKey)
-        let result = Self.save(machine: machine, timing: makeTiming ? options : nil, rotary: makeRotary && Calibration.rotaryRefusal(machine) == nil,
-                               ladder: makeLadder ? ladderOptions : nil, to: folder)
+        // `confirm` returned true: no error, and any warnings were acknowledged.
+        let result = export.write(to: folder, acknowledged: true)
         saved = result.written.isEmpty ? nil : "In \(folder.path):\n" + result.written.joined(separator: "\n")
         saveError = result.problems.isEmpty ? nil : result.problems.joined(separator: "\n")
         // The times to enter are for the programs just saved.
         let blank = Calibration.blankTimes(machine: machine, options: options)
         times = blank
         sections = Dictionary(uniqueKeysWithValues: blank.map { ($0.kind, Calibration.sections($0, machine: machine)) })
-    }
-
-    /// Writes the programs to `folder`: each file, its recording sheet and (timing and rotary) its times file.
-    static func save(machine: MachineProfile, timing: Calibration.TimingOptions?, rotary: Bool, ladder: Calibration.LadderOptions?,
-                     to folder: URL) -> (written: [String], problems: [String]) {
-        var written: [String] = [], problems: [String] = []
-        var programs: [Calibration.Program] = []
-        do {
-            if let timing { programs.append(try Calibration.timing(machine: machine, options: timing)) }
-            if rotary { programs.append(try Calibration.rotary(machine: machine)) }
-            if let ladder { programs.append(try Calibration.ladder(machine: machine, options: ladder)) }
-        } catch {
-            problems.append(error.localizedDescription)
-        }
-        for program in programs {
-            guard program.passedChecks else {
-                problems.append("\(program.kind.label) not saved: it failed its checks (\(program.issues.map(\.text).joined(separator: "; "))).")
-                continue
-            }
-            let stem = program.kind.fileStem
-            var files: [(String, String)] = [(program.fileName, program.gcode), (stem + ".html", RecordingSheet.html(program))]
-            if program.kind != .ladder { files.append((stem + "-times.csv", Calibration.timesCSV(program))) }
-            for (name, text) in files {
-                do {
-                    try text.write(to: folder.appendingPathComponent(name), atomically: true, encoding: name == program.fileName ? .ascii : .utf8)
-                    written.append(name)
-                } catch {
-                    problems.append("Can't write \(name): \(error.localizedDescription)")
-                }
-            }
-        }
-        return (written, problems)
     }
 
     // MARK: Times
