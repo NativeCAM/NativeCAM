@@ -16,8 +16,8 @@ public struct DeviationMap: Sendable {
     public let rows: Int
     public let cellSize: Double
     public let origin: Vec2
-    /// Slope-corrected deviation per cell, mm (+ left, − gouge); NaN where nothing is compared. A surround cell is never
-    /// positive: only gouges count there.
+    /// Slope-corrected deviation per cell, mm (+ left, − gouge); NaN where nothing is compared. A surround or part cell
+    /// is never positive: only gouges count there.
     public let values: [Float]
     /// Cells steeper than `steepAngle`.
     public let steep: [Bool]
@@ -64,7 +64,7 @@ public struct DeviationMap: Sendable {
             guard k != .none else { continue }
             let h = max(grid.heights[i], floor)
             var d = (h - target.z[i]) * target.cosine[i]
-            if k == .surround { d = min(d, 0) }
+            if k.gougeOnly { d = min(d, 0) }
             v[i] = d
             st[i] = target.cosine[i] < steepCos
         }

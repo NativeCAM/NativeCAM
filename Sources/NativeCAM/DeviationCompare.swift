@@ -4,13 +4,17 @@ import SwiftUI
 import simd
 
 /// The deviation map in the app (#172): **Compare** in the simulation bar colours the simulated stock by how far each
-/// cell is from the model, live at the play head (the shader does that from the target, `DeviationOverlay`), with a
+/// cell is from the model, or from the 2.5D design where no 3D toolpath reaches (gouges only), live at the play head (the shader does that from the target, `DeviationOverlay`), with a
 /// legend over the viewport and a summary of the finished job. The summary runs on a copy of the simulation taken to
 /// the end, in the background, so it doesn't follow the play head. Nothing here changes what's cut.
 struct DeviationState {
     var overlay: DeviationOverlay
     /// What the stock is compared with, as the legend says it.
     var against: DeviationTarget.Against
+    /// The job has a 3D model to compare with; false when only its 2.5D design is compared.
+    var hasModel: Bool
+    /// Some cells are compared with the 2.5D design.
+    var hasDesign: Bool
     var cellSize: Double
     /// The finest tolerance the cells can show for these bits, mm.
     var floor: Double
@@ -160,7 +164,8 @@ extension Workspace {
                 let overlay = DeviationOverlay(columns: cache.target.columns, rows: cache.target.rows, target: cache.target.packed(),
                                                version: self.deviationVersion, tolerance: Float(tolerance),
                                                steepCosine: Float(cos(DeviationMap.steepAngle * .pi / 180)))
-                self.deviation = DeviationState(overlay: overlay, against: against, cellSize: cache.end.cellSize, floor: floor,
+                self.deviation = DeviationState(overlay: overlay, against: against, hasModel: cache.target.hasModel,
+                                                hasDesign: cache.target.designCells > 0, cellSize: cache.end.cellSize, floor: floor,
                                                 tolerance: tolerance, report: nil)
                 await self.summarizeDeviation()
             }
@@ -210,7 +215,7 @@ extension Workspace {
         switch refusal {
         case .rotary: "Not available on rotary jobs yet"
         case .sheets: "Not available on jobs nested onto several sheets yet"
-        case .noModel: "Nothing to compare: the job has no 3D roughing or finishing toolpath with a model"
+        case .nothing: "Nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket or drilling"
         }
     }
 }
@@ -265,7 +270,10 @@ struct DeviationLegend: View {
                 .fixedSize()
                 .help("Compare a roughing pass with what it should leave: the model plus the roughing allowance")
             } else {
-                Text("Compared against: Model").bold()
+                Text(verbatim: "Compared against: \(!state.hasModel ? "2.5D design (gouges only)" : state.hasDesign ? "Model and 2.5D design" : "Model")")
+                    .bold()
+                    .help("Where no 3D toolpath reaches, the job's profiles, pockets and holes: their parts and the material beside "
+                          + "them stay at the top, and nothing goes deeper than its cut depth. Only gouges count there.")
             }
             Spacer(minLength: 0)
         }
@@ -384,7 +392,8 @@ struct DeviationProbeView: View {
                 if r.steep {
                     Text(verbatim: "Steep: estimated across the surface; \(len(r.vertical)) straight down").foregroundStyle(.secondary)
                 }
-                Text(verbatim: "Model \(len(r.target)), stock \(len(r.height))\(r.kind == .surround ? " (outside the model: gouges only)" : "")")
+                Text(verbatim: "\(r.kind == .part ? "Design" : "Model") \(len(r.target)), stock \(len(r.height))"
+                     + (r.kind == .surround ? " (outside the model: gouges only)" : r.kind == .part ? " (2.5D design: gouges only)" : ""))
                     .monospacedDigit().foregroundStyle(.secondary)
                 if let hit = probe.hit, let name = workspace.toolpathName(hit) {
                     Text(verbatim: "Cut deepest in the job by \"\(name)\" move \(hit.move)").foregroundStyle(.secondary).lineLimit(2)

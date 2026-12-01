@@ -7,14 +7,15 @@ import Testing
 struct DeviationViewTests {
     @Test func theCompareToggleSaysWhyAJobCantBeCompared() throws {
         #expect(DeviationTarget.refusal(for: try DeviationTests.relief()) == nil)
-        #expect(DeviationTarget.refusal(for: Project.demoSign()) == .noModel)
+        // The demo sign has no model, but its profile, pocket and holes are a 2.5D design to judge.
+        #expect(DeviationTarget.refusal(for: Project.demoSign()) == nil)
         var rotary = try DeviationTests.relief()
         rotary.stock.rotary = RotaryStock()
         #expect(DeviationTarget.refusal(for: rotary) == .rotary)
         // A 3D toolpath that's turned off doesn't count.
         var off = try DeviationTests.relief()
         for k in off.operations.indices { off.operations[k].enabled = false }
-        #expect(DeviationTarget.refusal(for: off) == .noModel)
+        #expect(DeviationTarget.refusal(for: off) == .nothing)
         // The saved rotary project from the catalog agrees with what `build` refuses.
         let saved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-finish-v7.nativecam")))
         #expect(DeviationTarget.refusal(for: saved) == .rotary)
@@ -39,7 +40,7 @@ struct DeviationViewTests {
             }
             compared += 1
             if t.y < 0 { surround += 1 }
-            if (t.y < 0) != (c.target.kind[i] == .surround) { mismatched += 1 }
+            if (t.y < 0) != c.target.kind[i].gougeOnly { mismatched += 1 }
             var d = (max(c.grid.heights[i], c.grid.floorZ) - t.x) * abs(t.y)
             if t.y < 0 { d = min(d, 0) }
             if d != expected { mismatched += 1 }
