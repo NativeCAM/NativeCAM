@@ -137,6 +137,9 @@ public enum Restart {
 
     /// The message of the stop above the restart point.
     public static let pauseMessage = "Restart: check the tool is over the restart point, then go on"
+    /// The pause on a restart of side B of a two-sided job (#262): the board is already turned over, so it says so first.
+    /// Short enough for Grbl's 80-character lines.
+    public static let sideBPauseMessage = "Side B up, don't turn it over: check the tool is over the restart point"
 
     /// The first motion of each pass of a toolpath: after a rapid that ends at or above the plunge height (and at 0 for
     /// the first), with a cutting move before the next such rapid. Rapids that stay below the plunge height (a
@@ -252,10 +255,17 @@ public enum Restart {
             cut.motions = approach + tp.motions[k...]
             cut.spindleOffStop = nil
         }
+        // A restart on side B of a two-sided job never repeats the turn-over stop, even from the start of side B's first
+        // toolpath (#262): the board is already turned over and on its dowels, and turned again it would still seat (the
+        // holes mirror across the turn), so side B would be cut into side A's face.
+        if full.side == .b || cut.stopBeforeToolChange == true {
+            cut.spindleOffStop = nil
+            cut.stopBeforeToolChange = nil
+        }
         let restart = [cut] + paths[(i + 1)...]
 
         // The full program's rotary state before the restart toolpath.
-        var seed = RestartSeed(pause: request.pauseAbove ? pauseMessage : nil)
+        var seed = RestartSeed(pause: request.pauseAbove ? (full.side == .b ? sideBPauseMessage : pauseMessage) : nil)
         var expectedA: Double?
         if let rotary = RotaryOutput(full.project) {
             let frame = RotaryFrame(full.project)
@@ -387,7 +397,12 @@ public enum Restart {
     static func headerLines(project: Project, full: JobExport.File, request: Request, point: Point, paths: [Toolpath],
                             expectedA: Double?, rotary: RotaryOutput?, date: Date, airCut: Double?) -> [String] {
         let tp = paths[point.toolpath]
-        let name = request.runningFileName ?? ((project.name.isEmpty ? "Untitled" : project.name) + (full.suffix ?? ""))
+        // A side's project is already named for its side (" - side B of 2"), as its file's suffix starts: name it once.
+        var suffix = full.suffix ?? ""
+        if let side = full.side, project.name.hasSuffix(Project.sideSuffix(side)), suffix.hasPrefix(Project.sideSuffix(side)) {
+            suffix = String(suffix.dropFirst(Project.sideSuffix(side).count))
+        }
+        let name = request.runningFileName ?? ((project.name.isEmpty ? "Untitled" : project.name) + suffix)
         var out = ["RESTART of \(name)"]
         if let running = request.runningFile,
            let created = running.split(whereSeparator: { $0.isNewline }).first(where: { $0.contains("Created:") }) {
@@ -403,7 +418,10 @@ public enum Restart {
             out.append("Line \(line) of the full file" + (point.lineText.map { ": \($0.trimmingCharacters(in: .whitespaces))" } ?? ""))
         }
         if point.exact { out.append("Exact: feeds straight down to that move") }
-        if full.side == .b { out.append("Side B: the board must already be turned over and on its dowels") }
+        if full.side == .b {
+            out.append("Side B up: the board must already be turned over and on its dowels")
+            out.append("Don't turn it over again: this restart has no turn-over stop")
+        }
         out.append("Load T\(tp.tool.number) \(tp.tool.name), the same bit")
         out.append("After a power cut or E-stop: re-home, check XY zero on setup sheet")
         out.append("Re-zero Z with the touch plate at the tool change, same bit or not")

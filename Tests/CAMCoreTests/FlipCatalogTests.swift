@@ -498,7 +498,7 @@ struct FlipCatalogTests {
         let fileB = try #require(export.files.firstIndex { $0.side == .b })
         // From the cut-out, side B's second toolpath.
         let restart = try Restart.make(p, job: job, request: Restart.Request(file: fileB, toolpath: 1, start: .toolpath), date: GoldenPostTests.date)
-        #expect(restart.header.contains("Side B: the board must already be turned over and on its dowels"))
+        #expect(restart.header.contains("Side B up: the board must already be turned over and on its dowels"))
         #expect(!restart.file.gcode.contains("Side B of 2, spindle off"))
     }
 
