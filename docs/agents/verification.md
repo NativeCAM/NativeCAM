@@ -58,6 +58,7 @@ What each severity means, and what to do:
 - `Cuts down to the material's bottom, and 3D toolpaths leave no tabs, …` A 3D toolpath frees whatever it cuts round while it's still cutting. Add a tabbed cut-out (which holds the 3D floor above its tabs), lift the model, or use the `model` boundary.
 - `Depth … exceeds the cutting length of …, so the shank rubs below the flutes.` The bit can't cut that deep without its shank rubbing.
 - `No vectors on layer …` / `No shapes selected.` A toolpath that cuts nothing.
+- On a two-sided job, `meets through the board at …` (the two sides' cuts make a hole nobody drew, or cut through the tabs), `comes within … of side A's …` (a hole if the board is thinner than its nominal thickness) and `nothing flat to sit on` / `bounded to the whole material` (side B would rock on the dowels).
 - On a rotary job, the direction note (`jog the rotary axis positive…`). Wrapped work comes out mirrored if the direction is wrong.
 
 Grep for them: `post … | grep -E '^\[(error|warning)\]'`. An empty result, a 0 exit status and the expected toolpath count in the `Generated n toolpaths` line are the minimum before a hand-over.
@@ -72,6 +73,7 @@ For what each check covers, see [Export checks](../controllers.md#export-checks-
 - **Holder collisions.** `[error] n holder collision check(s) failed …` counts the collision checks `post` lists in full (the nut, the spindle or the shank into something).
 - **Removed volume.** `Removed 82.8 cm³ of material`. Compare it with what the design should remove (a pocket's area × depth, say). A figure near zero means the toolpaths cut nothing. On a rotary job, each face's removal is reported on its own.
 - **Gouges and material left.** `sim --deviation --fail-on-gouge` compares the stock with the model, and with the profiles', pockets', holes', V-carves' and prisms' design (gouges only): it exits 1 on a gouge beyond the tolerance and names the toolpath and move. Run it on every flat job with a 3D model, profile, pocket, drilling, V-carve or prism, and report the cell size it printed with the result: a gouge narrower than about two cells may not show. For a posted file, `sim file.tap --project job.nativecam --deviation` checks what the controller will run. See [Deviation map](cli.md#deviation-map).
+- **Two-sided jobs.** `sim` simulates each side in its own frame, side B starting with side A's through-cuts empty, and reports each side and both together. `--side A|B|both` picks; with both, `--png` writes Both Sides (side A above, side B's cuts below, lined up with side A) and a PNG per side. Look at Both Sides for cuts that meet through the board. See [Two-sided jobs](cli.md#two-sided-jobs).
 - **The picture.** `--png` writes the heightmap, shaded, and darker where deeper. Look at it: holes where holes should be, nothing cut where nothing should be, letters the right way round.
 - **Before and after.** To measure how much a change alters the part, simulate both G-code files on the same grid and compare the heightmaps:
 

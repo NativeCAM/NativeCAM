@@ -45,6 +45,11 @@ import Foundation
 //                                                      toolpaths it assumes were cut; --full-retract regenerates the job
 //                                                      with full retracts first. Writes "<project> - <group>.tap" unless -o
 //   nativecam-cli sim  <project.nativecam|file.tap> [--png out.png] [--cell mm] [--heights out.bin]
+//          [--side A|B|both]                           a two-sided job: one side, or both (the default). Side B starts
+//                                                      with side A's through-cuts empty. With both, --png writes Both
+//                                                      Sides (side A above, side B's cuts below, lined up with side A)
+//                                                      and "<png> - side A of 2.png" and "- side B of 2.png" beside it;
+//                                                      --heights writes one file per side
 //                                                      (--heights: little-endian header Int32 cols, Int32 rows,
 //                                                       Float64 cell, origin x, origin y, then Float32 heights)
 //                                                      simulate material removal, print stats (a G-code file's
@@ -873,7 +878,7 @@ case "template":
     }
 
 case "sim":
-    guard args.count >= 2 else { fail("usage: nativecam-cli sim <project|tap|nc|sbp> [--png out.png] [--deviation] [--deviation-png out.png] [--deviation-report out.json] [--tolerance x] [--against model|allowance] [--fail-on-gouge] [--project p.nativecam]") }
+    guard args.count >= 2 else { fail("usage: nativecam-cli sim <project|tap|nc|sbp> [--side A|B|both] [--png out.png] [--deviation] [--deviation-png out.png] [--deviation-report out.json] [--tolerance x] [--against model|allowance] [--fail-on-gouge] [--project p.nativecam]") }
     let path = args[1]
     var project: Project
     var toolpaths: [Toolpath]
@@ -890,6 +895,7 @@ case "sim":
     if !gcodeInput && args.contains("--project") { fail("--project is for a G-code file: a project supplies its own model") }
     if gcodeInput {
         if args.contains("--rebind") { fail("--rebind is for a project: a G-code file has no toolpaths to rebind") }
+        if option("--side", in: args) != nil { fail("--side is for a two-sided project: a G-code file is one side already") }
         // --project supplies the stock the file is cut from and, for the deviation map, the model it's compared with.
         let given = option("--project", in: args).map(loadProject)
         if compare && given == nil { fail("The deviation map of a G-code file needs --project <project.nativecam>: it supplies the model and the stock") }
@@ -921,13 +927,13 @@ case "sim":
         job = generated
         toolpaths = generated.toolpaths
         estimate = generated.estimate
-        // A two-sided job (#175): side B is cut in its own frame, so only side A is simulated for now.
-        if let a = generated.sides?.first {
-            print("Two-sided job: simulating side A only (side B's simulation isn't available yet).")
-            toolpaths = a.job.toolpaths
-            estimate = a.job.estimate
-        }
         holderIssues = generated.issues.filter { $0.isCollision }
+        // A two-sided job (#175): each side in its own frame, side B starting with side A's through-cuts.
+        if let sides = generated.sides, let flip = project.flip, sides.count == 2 {
+            simTwoSided(project: project, flip: flip, sides: sides, holderIssues: holderIssues, compare: compare, args: args)
+            break
+        }
+        if option("--side", in: args) != nil { fail("--side is for a two-sided job: this one is one-sided") }
     }
     let cell = option("--cell", in: args).flatMap(Double.init)
     var session = SimulationSession(toolpaths: toolpaths, stock: project.stock,
@@ -1345,6 +1351,82 @@ default:
 /// `sim`'s deviation map (issue #172): the simulated stock against the project's 3D model. Prints the summary, writes the
 /// PNG and the JSON report when asked, and with --fail-on-gouge exits 1 on a gouge beyond the tolerance. A job with nothing
 /// to compare (no 3D model, a rotary blank) exits 1 too, so a script never takes silence for a pass.
+/// `sim` on a two-sided job (#175): side A from the full blank, then side B in its own frame, starting with side A's
+/// through-cuts empty (`FlipSimulation.sideBStart`). `--side` picks one side, or both (the default).
+func simTwoSided(project: Project, flip: FlipSetup, sides: [SideJob], holderIssues: [JobIssue], compare: Bool, args: [String]) {
+    let which = option("--side", in: args)?.lowercased() ?? "both"
+    guard ["a", "b", "both"].contains(which) else { fail("--side takes A, B or both") }
+    if compare && which == "both" { fail("The deviation map of a two-sided job is one side at a time: pass --side A or --side B") }
+    let stock = project.stock
+    let cell = option("--cell", in: args).flatMap(Double.init)
+    let rapid = project.machine.rapidRateForEstimates
+    func run(_ side: SideJob, start: HeightGrid?) -> SimulationSession {
+        var session = SimulationSession(toolpaths: side.job.toolpaths, stock: stock, rapidRate: rapid, cellSize: cell,
+                                        estimate: side.job.estimate, start: start)
+        let t0 = Date()
+        session.runToEnd()
+        let grid = session.grid
+        print(String(format: "Side %@: simulated %d steps on a %dx%d grid (%.2f mm cells) in %.2fs; removed %.1f cm³; time %@",
+                     side.side.label, session.timeline.steps.count, grid.columns, grid.rows, grid.cellSize, Date().timeIntervalSince(t0),
+                     grid.removedVolume / 1000, formatTime(session.timeline.duration)))
+        if !session.rapidCollisions.isEmpty {
+            print("[error] Side \(side.side.label): \(session.rapidCollisions.count) rapid move(s) cut through material")
+        }
+        return session
+    }
+    print("Two-sided job: side A, then the board turned over \(flip.axis.turn), then side B, which starts with side A's "
+        + "through-cuts already empty.")
+    // Side B starts from side A's through-cuts, so side A is simulated whichever side is asked for.
+    let a = run(sides[0], start: nil)
+    var b: SimulationSession?
+    if which != "a" { b = run(sides[1], start: FlipSimulation.sideBStart(sideA: a.grid, flip: flip, stock: stock)) }
+    if which == "both", let b {
+        let both = FlipSimulation(flip: flip, stock: stock, a: a.grid, b: b.grid)
+        print(String(format: "Both sides: removed %.1f cm³ in all; job time %@", both.removedVolume / 1000,
+                     formatTime(a.timeline.duration + b.timeline.duration)))
+    }
+    if !holderIssues.isEmpty {
+        let errors = holderIssues.filter { $0.severity == .error }.count
+        print("[\(errors > 0 ? "error" : "warning")] \(holderIssues.count) holder collision check(s) failed (\(errors) error(s)): "
+            + "nativecam-cli post lists them")
+    }
+    let picked: [(side: SideJob, grid: HeightGrid)] = which == "a" ? [(sides[0], a.grid)]
+        : which == "b" ? [(sides[1], b!.grid)] : [(sides[0], a.grid), (sides[1], b!.grid)]
+    /// "<path> - side B of 2.png" when both sides are written, else `path`.
+    func named(_ path: String, _ side: FlipSide) -> String {
+        guard which == "both" else { return path }
+        let ext = (path as NSString).pathExtension
+        return (path as NSString).deletingPathExtension + Project.sideSuffix(side) + (ext.isEmpty ? "" : "." + ext)
+    }
+    if let path = option("--heights", in: args) {
+        for (side, grid) in picked {
+            var data = Data()
+            func put<T>(_ v: T) { withUnsafeBytes(of: v) { data.append(contentsOf: $0) } }
+            put(Int32(grid.columns)); put(Int32(grid.rows)); put(grid.cellSize); put(grid.origin.x); put(grid.origin.y)
+            grid.heights.withUnsafeBufferPointer { data.append(Data(buffer: $0)) }
+            let out = named(path, side.side)
+            do { try data.write(to: URL(fileURLWithPath: out)); print("Wrote \(out)") } catch { fail("heights: \(error)") }
+        }
+    }
+    if let png = option("--png", in: args) {
+        do {
+            if which == "both", let b {
+                let both = FlipSimulation(flip: flip, stock: stock, a: a.grid, b: b.grid)
+                try HeightmapImage.writePNG(both.bothSidesImageGrid, to: URL(fileURLWithPath: png))
+                print("Wrote \(png) (both sides: side A above, side B's cuts below, lined up with side A)")
+            }
+            for (side, grid) in picked {
+                let out = named(png, side.side)
+                try HeightmapImage.writePNG(grid, to: URL(fileURLWithPath: out))
+                print("Wrote \(out) (side \(side.side.label), in its own frame)")
+            }
+        } catch { fail("PNG: \(error)") }
+    }
+    if compare, let (side, grid) = picked.first {
+        simDeviation(project: side.project, job: side.job, grid: grid, toolpaths: side.job.toolpaths, lines: nil, args: args)
+    }
+}
+
 func simDeviation(project: Project, job: JobResult, grid: HeightGrid, toolpaths: [Toolpath], lines: [[Int]]?, args: [String]) {
     let u = project.displayUnits
     let against: DeviationTarget.Against

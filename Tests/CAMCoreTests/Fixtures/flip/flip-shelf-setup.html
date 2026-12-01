@@ -75,6 +75,11 @@ svg.preview { width: 100%; max-height: 520px; border: 1px solid #ddd; background
 </table>
 <p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
 <p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Checks</h2>
+<ul>
+<li class="warning">Cut out side: Side B: meets through the board at X 9.1132, Y 10.1163 (X 9.1132, Y 1.8837 on side A); X 22.1126, Y 8.8944 (X 22.1126, Y 3.1056 on side A); X 1.8837, Y 3.0905 (X 1.8837, Y 8.9095 on side A) and 1 more, over about 0.05 in²: with side A's “Chamfer top edge” from the other face it cuts the whole 0.7500 in, though neither goes through on its own, so there's a hole there: it's where the tabs hold the part, so the tabs are cut through and the part comes free. Make the tabs thicker or side A's cut shallower there, or move the tabs.</li>
+<li class="warning">Cut out side: Side B: comes within 0.0016 in of side A's “Chamfer top edge” at X 9.0793, Y 10.1502 (X 9.0793, Y 1.8498 on side A); X 14.8832, Y 1.9025 (X 14.8832, Y 10.0975 on side A); X 22.1466, Y 8.8944 (X 22.1466, Y 3.1056 on side A) and 1 more, over about 0.05 in²: a hole through if the board is that much thinner than 0.7500 in (the meeting tolerance is 0.0200 in), and it's where the tabs hold the part. Measure the board, or make one of them shallower.</li>
+</ul>
 <section class="tile">
 <h1>Flip shelf - side A of 2</h1>
 <div class="sub">Setup sheet · 2027-01-15 08:00 · Flip shelf - side A of 2.tap</div>

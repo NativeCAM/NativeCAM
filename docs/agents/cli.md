@@ -257,7 +257,7 @@ The file opens with its own tool change (`T5M6`), as every NativeCAM file does. 
 ## sim
 
 ```text
-nativecam-cli sim <project.nativecam | file.tap|.nc|.gcode|.ngc|.cnc|.txt|.sbp> [--png out.png] [--cell mm] [--heights out.bin] [--no-arcs] [--rebind]
+nativecam-cli sim <project.nativecam | file.tap|.nc|.gcode|.ngc|.cnc|.txt|.sbp> [--side A|B|both] [--png out.png] [--cell mm] [--heights out.bin] [--no-arcs] [--rebind]
                   [--project p.nativecam] [--deviation] [--deviation-png out.png] [--deviation-report out.json]
                   [--tolerance x] [--against model|allowance] [--fail-on-gouge]
 ```
@@ -267,7 +267,8 @@ Simulates material removal on a heightmap and prints what it found.
 | Argument | Default | Meaning |
 |---|---|---|
 | `<input>` | required | A project, or a G-code or ShopBot file from any program. The extension decides which: anything other than those listed is read as a project |
-| `--png out.png` | none | Writes the heightmap as a PNG. On a wrapped rotary job it's the blank unrolled |
+| `--side A\|B\|both` | `both` | Two-sided projects only: which side to simulate ([Two-sided jobs](#two-sided-jobs)). On a one-sided project or a G-code file it's refused |
+| `--png out.png` | none | Writes the heightmap as a PNG. On a wrapped rotary job it's the blank unrolled. On a two-sided job with both sides, it's Both Sides, with a PNG per side beside it |
 | `--cell mm` | automatic | The grid's cell size in millimetres. Smaller is finer and slower |
 | `--heights out.bin` | none | Writes the heightmap as little-endian binary: Int32 columns, Int32 rows, Float64 cell size, Float64 origin x, Float64 origin y, then columns × rows Float32 heights (mm, Z = 0 at the material top) |
 | `--no-arcs` | off | Projects only: posts without arc fitting (`outputArcs` off) before simulating |
@@ -309,6 +310,23 @@ Rotary blank, job time 0:00:25:
 ```
 
 When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through material`, and for a project whose holder collision checks fail `[error] <n> holder collision check(s) failed (<e> error(s)): nativecam-cli post lists them` (`[warning]` when none is an error), but **the exit status stays 0**. Search stdout for `[error]`. A file it can't read exits 1 (`Can't read <path>`, or `G-code error: …`). The 3D rotary demos take tens of seconds.
+
+### Two-sided jobs
+
+On a two-sided project ([`flip`](#flip)) each side is simulated in its own frame, as its file is cut: side A from the full blank, then side B on the board turned over. Side B's starting grid has side A's through-cuts already empty, mapped through the board; side A's partial cuts are on the face that's now down, so they don't show on it. `--side A` simulates side A only, `--side B` side A first (for side B's start) and reports side B only, and `--side both`, the default, reports both and what they remove together:
+
+```text
+$ nativecam-cli sim job.nativecam --png job.png
+Two-sided job: side A, then the board turned over top to bottom, about X, then side B, which starts with side A's through-cuts already empty.
+Side A: simulated 429 steps on a 1937x1291 grid (0.24 mm cells) in 0.44s; removed 41.7 cm³; time 0:01:41
+Side B: simulated 353 steps on a 1937x1291 grid (0.24 mm cells) in 0.45s; removed 41.8 cm³; time 0:01:14
+Both sides: removed 76.2 cm³ in all; job time 0:02:55
+Wrote job.png (both sides: side A above, side B's cuts below, lined up with side A)
+Wrote job - side A of 2.png (side A, in its own frame)
+Wrote job - side B of 2.png (side B, in its own frame)
+```
+
+"In all" counts a cell both sides cut once, so it's less than the two sides added up where their cuts overlap through the board. With both sides, `--png` writes **Both Sides**: side A from above on top, a dark band, and side B's cuts below, mapped into side A's frame so each lines up with side A above it (side B as if seen through the board from side A). Where the two sides' cuts meet through the board, both halves show a hole. `"<png> - side A of 2.png"` and `"- side B of 2.png"` are each side in its own frame; side B's shows side A's through-cuts. `--heights` writes one file per side, named the same way. With `--side A` or `--side B`, `--png` and `--heights` write that side's grid to the path as given. Rapids through material are reported per side (`[error] Side B: <n> rapid move(s) cut through material`). The deviation map compares one side at a time: with `--side both` any deviation flag exits 1 with `pass --side A or --side B`.
 
 ### Deviation map
 
@@ -772,7 +790,16 @@ Generated 6 toolpaths in 0.36s, 1277 lines -> job - side A of 2.tap, job - side 
 
 Side B's file starts with `M05`, a stop whose message names the turn (`Side B of 2, spindle off: turn the board over top to bottom, about X, the side A face down. Fit dowels in the 4 holes. Don't zero X or Y. Re-zero Z on the new top. Then resume.`), `M00`, then its first `T#M6`.
 
-`sim` on a two-sided job simulates side A only for now, and says so.
+`sim` on a two-sided job simulates each side, side B starting with side A's through-cuts: see [Two-sided jobs](#two-sided-jobs).
+
+`post` also looks through the board, on both sides simulated on a coarse grid (about 250,000 cells):
+
+- `Side B: meets through the board at X …, Y … (X …, Y … on side A), over about …: with side A's “…” from the other face it cuts the whole …` (a warning, on side B's toolpath). Side A's cut from the top and side B's from the bottom add up to the board's thickness where neither goes through on its own: a hole nobody drew. Where it's at a through-cut's tabs, it says the tabs are cut through and the part comes free.
+- `Side B: comes within … of side A's “…” at …` (a warning). The two leave less than the meeting tolerance, `flip.thicknessTolerance` (default 0.02 in, or 0.5 mm in a millimetre job): a board that much thinner than its nominal thickness would have a hole. Ask the human to measure the board; don't change the thickness to make it go away.
+- `Side B: cuts through where side A's “…” cut through, at …` (info). A hole cut from both faces, usually on purpose.
+- `Side A: is bounded to the whole material, so side A leaves no flat face for the board to sit on …` (a warning, on a side A 3D toolpath), or `Side A leaves less than a frame … wide (one bit diameter) at full thickness round the outline …` (a warning). Side B lies on side A's face: without a flat frame round the outline it rocks on the dowels.
+
+Locations are in side B's coordinates first, then side A's. Up to three places are listed per pair of toolpaths, biggest first.
 
 ## What the CLI can't do
 
