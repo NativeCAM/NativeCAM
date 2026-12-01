@@ -650,6 +650,8 @@ case "calibrate":
         fail("Not written: \(error.localizedDescription)")
     }
     for issue in program.issues { print("[\(issue.severity.rawValue)] \(issue.text)") }
+    // How it was fitted to the machine, such as the stickout to set on a short Z axis (#259).
+    for note in program.fit { print("[info] \(note)") }
     if !program.passedChecks { fail("Not written: the \(kind.label.lowercased()) failed its checks.") }
     let stem = option("-o", in: args).map { ($0 as NSString).deletingPathExtension } ?? kind.fileStem
     let gcodePath = stem + "." + program.fileExtension, sheetPath = stem + ".html", timesPath = stem + "-times.csv"

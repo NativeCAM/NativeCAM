@@ -93,6 +93,10 @@ public enum Calibration {
         public var setup: [String]
         /// Errors and warnings from `GCodeCheck` and `verify`; empty when the file passed.
         public var issues: [GCodeCheck.Issue]
+        /// How the program was fitted to the machine (#259): what the operator has to set before running it, such as
+        /// the ladder's shorter stickout on a short Z axis. An info line each, wherever the program is written; empty
+        /// when it wasn't fitted.
+        public var fit: [String] = []
         /// The area the program stays in, mm, from the XY zero at its front-left corner (nil on the rotary check).
         public var window: Vec2?
         /// Estimated run time of all the moves, seconds, leaving out the stops.
@@ -848,6 +852,7 @@ public enum Calibration {
         let height = tidy(slot + margin)
         let under = u == .inch ? 0.25.inch : 6
         var thickness = max(depth + under, u == .inch ? 0.75.inch : 18)
+        let fullThickness = thickness
         var park = 1.inch
         // On a Z axis too short to park an inch up with the bit's stickout (#253), it clears and parks 5 mm up and
         // expects a shorter stickout and, if need be, thinner scrap. The Z-travel check stays as it is.
@@ -904,6 +909,13 @@ public enum Calibration {
                               fileExtension: post.fileExtension, plan: nil, axisLetter: nil, rungs: rungs, setup: setup, issues: [],
                               window: window, estimatedSeconds: estimate)
         program.issues = check(program)
+        // The checks passed on the shorter stickout: with the bit out further, the park can be past the top of the Z
+        // travel, so the operator is told, not only in the file's header (#259).
+        if let shortZ {
+            program.fit = ["Fitted to the machine's Z travel: set the bit to stick out \(length(tool.stickout, u)) from the collet. "
+                + "The program parks and clears \(length(shortZ.clearance, u)) above the scrap"
+                + (thickness < fullThickness - 1e-9 ? ", and the scrap must be no more than \(length(thickness, u)) thick." : ".")]
+        }
         return program
     }
 

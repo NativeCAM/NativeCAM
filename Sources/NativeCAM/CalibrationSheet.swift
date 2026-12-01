@@ -251,7 +251,10 @@ struct CalibrationSheet: View {
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         // `confirm` returned true: no error, and any warnings were acknowledged.
         let result = export.write(to: folder, acknowledged: true)
-        saved = result.written.isEmpty ? nil : "In \(folder.path):\n" + result.written.joined(separator: "\n")
+        // How a program was fitted, such as the stickout to set on a short Z axis (#259): the review sheet isn't shown
+        // when there's nothing to acknowledge, so it's said here too.
+        let fit = export.programs.flatMap { p in p.fit.map { "\(p.kind.label): \($0)" } }
+        saved = result.written.isEmpty ? nil : "In \(folder.path):\n" + (result.written + fit).joined(separator: "\n")
         saveError = result.problems.isEmpty ? nil : result.problems.joined(separator: "\n")
         // The times to enter are for the programs just saved.
         let blank = Calibration.blankTimes(machine: machine, options: options)
