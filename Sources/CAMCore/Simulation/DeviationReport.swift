@@ -30,7 +30,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     public var gouged: Int
     public var steep: Int
     public var excludedCut: Int
-    /// Compared cells judged against the 2.5D design (profiles, pockets, holes, V-carves, prisms), gouges only; nil (left out of the JSON)
+    /// Compared cells judged against the 2.5D design (profiles, pockets, holes, V-carves, prisms, chamfers, edge profiles), gouges only; nil (left out of the JSON)
     /// when there are none.
     public var design: Int?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
@@ -120,7 +120,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         }
         if steep > 0 { out.append("  Steep (over \(Int(DeviationMap.steepAngle))°, estimated): \(pct(steep)) of compared cells") }
         if designCells > 0, against != "2.5D design" {
-            out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's profiles, pockets, holes, V-carves and prisms")
+            out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's profiles, pockets, holes, V-carves, prisms, chamfers and edge profiles")
         }
         if excludedCut > 0 { out.append("  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design") }
         return out

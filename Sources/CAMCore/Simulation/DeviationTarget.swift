@@ -14,7 +14,8 @@ import simd
 ///   2.5D toolpath of the job cuts by design (a cut-out round the relief, a pocket) isn't compared.
 /// - **Part** cells: the 2.5D design (`DeviationTarget2D.swift`), wherever no 3D toolpath reaches: a profile's part and
 ///   the material beside a pocket, a hole or a groove stay at the material top, and nothing goes deeper than the cut
-///   depth it's designed to; a V-carve's or a prism's sloped surface is followed cell by cell. Only gouges count.
+///   depth it's designed to; a V-carve's, prism's, chamfer's or edge profile's sloped surface is followed cell by cell.
+///   Only gouges count.
 ///
 /// The target only reads the project and its toolpaths: it never changes what's cut.
 public struct DeviationTarget: Sendable {
@@ -73,7 +74,7 @@ public struct DeviationTarget: Sendable {
             switch self {
             case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
-            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket, drilling, V-carve or prism"
+            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket, drilling, V-carve, prism, chamfer or edge profile"
             }
         }
     }
@@ -89,6 +90,8 @@ public struct DeviationTarget: Sendable {
             case .rough3D, .finish3D: return project.shapes(for: op).contains { $0.modelSpec != nil }
             case .profile, .pocket, .drill: return project.shapes(for: op).contains { !$0.isKeepOut }
             case .vcarve, .prism: return op.tool.shape.isTapered && project.shapes(for: op).contains { !$0.isKeepOut }
+            case .chamfer: return (op.tool.shape.isTapered || op.tool.shape == .form) && project.shapes(for: op).contains { !$0.isKeepOut }
+            case .edgeProfile: return !op.tool.cuttingEdge.isEmpty && project.shapes(for: op).contains { !$0.isKeepOut }
             default: return false
             }
         }
