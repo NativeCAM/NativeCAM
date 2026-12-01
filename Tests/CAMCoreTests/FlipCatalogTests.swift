@@ -187,6 +187,11 @@ struct FlipCatalogTests {
 
     // MARK: Saved projects
 
+    // `projects/flip-shelf-v33b` is the shelf example to copy. `projects/flip-shelf-v33` is the shelf as format 33 first
+    // saved it, kept on purpose as that file and as the tabs-cut-through case (#272): its side A chamfer cuts through
+    // side B's 0.125" tabs, so the part comes free. Don't copy it, or the shelf-based edge cases in `Fixtures/flip`
+    // built from it (they test other checks).
+
     @Test func savedProjectsRoundTripAtFormat33() throws {
         for (name, make) in [("flip-shelf-v33", Self.shelf), ("flip-shelf-v33b", Self.shelf), ("flip-sign-back-v33", Self.signBack)] {
             let url = GoldenPostTests.projects.appendingPathComponent(name + ".nativecam")
