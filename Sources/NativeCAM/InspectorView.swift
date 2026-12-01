@@ -169,6 +169,7 @@ struct SetupInspector: View {
                 }
             }
             TilingSection(project: $project)
+            TwoSidesSection(project: $project)
             SavedMachineSection(machine: $project.machine)
             MachineSection(machine: $project.machine, units: units)
         }

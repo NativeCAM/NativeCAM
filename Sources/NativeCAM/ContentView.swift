@@ -21,9 +21,11 @@ struct ContentView: View {
 
     private var project: Project { document.project }
 
-    init(document: Binding<NativeCAMDocument>) {
+    /// `side`: the side of a two-sided job the canvas starts on (snapshot mode draws side B).
+    init(document: Binding<NativeCAMDocument>, side: FlipSide = .a) {
         _document = document
         let ws = Workspace()
+        ws.show(side: side, project: document.wrappedValue.project)
         _workspace = State(initialValue: ws)
         let canvas = CanvasController(project: document.project, workspace: ws)
         canvas.setView = { ws.viewPreset = $0 }
@@ -79,9 +81,17 @@ struct ContentView: View {
             workspace.regenerate(new)
         }
         .onChange(of: workspace.selection) { _, _ in
-            // A shape picked in the sidebar on another sheet shows that sheet.
+            // A shape picked in the sidebar on another sheet shows that sheet; on the other side of a two-sided job, that
+            // side, and so does a toolpath or group on it.
             if let id = workspace.selectedShapeIDs.first, let shape = project.shape(id: id), !workspace.isShown(shape, in: project) {
-                workspace.show(sheet: project.sheetIndex(of: shape), project: project)
+                if project.isTwoSided {
+                    workspace.show(side: shape.flipSide, project: project)
+                } else {
+                    workspace.show(sheet: project.sheetIndex(of: shape), project: project)
+                }
+            } else if project.isTwoSided, let id = workspace.selectedOperationIDs(in: project).first,
+                      let op = project.operations.first(where: { $0.id == id }), op.flipSide != workspace.side {
+                workspace.show(side: op.flipSide, project: project)
             }
             workspace.rebuildLines(project)
         }
@@ -126,7 +136,10 @@ struct ContentView: View {
         .sheet(item: $workspace.inlayRequest) { request in
             InlaySheet(project: project, selection: request.selection, tools: library.tools) { settings in
                 // One document change, so a single ⌘Z takes both sides away.
-                if let pair = document.project.addInlay(settings, shapes: request.selection) {
+                var p = document.project
+                if let pair = p.addInlay(settings, shapes: request.selection) {
+                    p.putOperations([pair.pocket.id, pair.plug.id], on: workspace.side)
+                    document.project = p
                     workspace.selection = [.operation(pair.pocket.id)]
                 }
             }
@@ -138,7 +151,7 @@ struct ContentView: View {
 
     private var subtitle: String {
         let m = project.machine
-        return "\(m.model.shortName) · \(project.displayUnits.format(project.stock.thickness, decimals: 3)) \(project.displayUnits.symbol) \(project.stock.materialName)"
+        return (workspace.sideTitle(project).map { $0 + " · " } ?? "") + "\(m.model.shortName) · \(project.displayUnits.format(project.stock.thickness, decimals: 3)) \(project.displayUnits.symbol) \(project.stock.materialName)"
     }
 
     /// Customizable (right-click the toolbar ▸ Customize Toolbar…), like other document apps.
@@ -231,6 +244,13 @@ struct ContentView: View {
             fit: { workspace.fitRequest += 1 },
             duplicate: { canvas.viewportPerform(.duplicate) },
             canDuplicate: !workspace.selectedShapeIDs.isEmpty,
+            copyToOtherSide: { canvas.copyToOtherSide(text: $0) },
+            otherSide: project.isTwoSided && !workspace.selectedShapeIDs.isEmpty ? workspace.side.other : nil,
+            textSelected: project.shapes.contains { s in
+                workspace.selectedShapeIDs.contains(s.id) && { if case .text = s.kind { true } else { false } }()
+            },
+            showSide: { workspace.show(side: $0, project: project) },
+            sideShown: project.isTwoSided ? workspace.side : nil,
             toggleInspector: { showInspector.toggle() },
             inspectorShown: showInspector,
             exportNestReport: exportNestReport,
@@ -403,6 +423,9 @@ struct ContentView: View {
                 if file.shapeIDs.isEmpty {
                     warnings.append("\(url.lastPathComponent): no usable vectors found.")
                 } else {
+                    // On a two-sided job, onto the side shown.
+                    let ids = Set(file.shapeIDs)
+                    for i in p.shapes.indices where ids.contains(p.shapes[i].id) { p.shapes[i] = p.placedOnSide(p.shapes[i], workspace.side) }
                     document.project = p
                     added.append(contentsOf: file.shapeIDs)
                 }
@@ -481,7 +504,10 @@ struct ContentView: View {
             let known = Set(library.tools.map(\.id))
             library.tools.append(contentsOf: result.newTools.filter { !known.contains($0.id) })
         }
-        document.project = result.project
+        var applied = result.project
+        // On a two-sided job the template's toolpaths go on the side shown.
+        applied.putOperations(result.addedOperationIDs, on: workspace.side)
+        document.project = applied
         if let first = result.addedOperationIDs.first { workspace.selection = [.operation(first)] }
     }
 
@@ -558,7 +584,7 @@ struct ContentView: View {
         let review = ExportReview(jobIssues: job.issues, fileIssues: fileIssues, operations: project.operations)
         let files = output.files.count
         let what = (height == nil ? "" : "the air cut, ") + (files > 1 ? "these \(files) files" : "this file")
-            + (job.tiling != nil || job.sheets != nil ? " and their setup sheet" : "")
+            + (job.tiling != nil || job.sheets != nil || job.sides != nil ? " and their setup sheet" : "")
         guard ExportChecks.confirm(review, what: what) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension, conformingTo: .plainText) ?? .plainText]
@@ -570,6 +596,11 @@ struct ContentView: View {
         } else if let sheets = job.sheets {
             panel.message = "Saves \(output.files.count) files, one \(output.files.count > sheets.count ? "per tool on each sheet" : "per sheet"), "
                 + "named after this one, and a setup sheet with a page for each sheet."
+        } else if let sides = job.sides, let flip = project.flip {
+            let cutting = sides.filter(\.cutsAnything).count
+            panel.message = "Saves \(output.files.count) file\(output.files.count == 1 ? "" : "s")"
+                + (output.files.count > cutting ? ", one per tool on each side," : cutting > 1 ? ", side A then side B," : "")
+                + " named after this one, and a setup sheet with the turn (\(flip.axis.turn)) and a page for each side."
         } else if output.files.count > 1 {
             panel.message = "\(post.name) can't stop for a tool change, so each tool gets its own file "
                 + "(\(output.files.count) files, named after this one). Re-zero Z before running each."
@@ -601,10 +632,10 @@ struct ContentView: View {
             for (file, path) in zip(output.files, paths) {
                 try file.gcode.data(using: .ascii, allowLossyConversion: true)?.write(to: URL(fileURLWithPath: path))
             }
-            if output.files.count > 1 {
+            if output.files.count > 1 || job.sides != nil {
                 // A tiled job's setup sheet says where to move the material and the dowels before each file; a nested
-                // job's, which sheet each file cuts.
-                if job.tiling != nil || job.sheets != nil {
+                // job's, which sheet each file cuts; a two-sided job's, how to turn the board over and where the dowels go.
+                if job.tiling != nil || job.sheets != nil || job.sides != nil {
                     let sheet = SetupSheet.html(project: project, job: job, gcodeFile: stem + "." + post.fileExtension, checks: allChecks)
                     try Data(sheet.utf8).write(to: folder.appendingPathComponent(stem + " setup sheet.html"))
                 }
@@ -931,6 +962,9 @@ struct ViewportOverlay: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help("Choose what the canvas shows")
+            if project.isTwoSided {
+                SideSwitch(workspace: workspace, project: project)
+            }
             if workspace.isGenerating {
                 ProgressView().controlSize(.small).padding(.leading, 4)
             }
@@ -938,6 +972,31 @@ struct ViewportOverlay: View {
         .controlSize(.small)
         .padding(6)
         .nativeGlass(cornerRadius: 10)
+    }
+}
+
+/// On a two-sided job (#175): which side the canvas shows (keys 1 and 2), with side B tinted and titled "Side B (turned
+/// over)".
+struct SideSwitch: View {
+    @Bindable var workspace: Workspace
+    let project: Project
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Picker("Side", selection: Binding(get: { workspace.side }, set: { workspace.show(side: $0, project: project) })) {
+                Text("Side A").tag(FlipSide.a)
+                Text("Side B").tag(FlipSide.b)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 120)
+            .help("Show side A or side B (keys 1 and 2). Side B is the board turned over \(project.flip?.axis.turn ?? ""); the other side's outlines show through it.")
+            Text(workspace.sideTitle(project) ?? "")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(workspace.side == .b ? Color(simd: Workspace.sideBTint) : .secondary)
+                .fixedSize()
+        }
+        .padding(.leading, 4)
     }
 }
 

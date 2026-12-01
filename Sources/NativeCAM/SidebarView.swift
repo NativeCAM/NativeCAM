@@ -40,6 +40,11 @@ struct SidebarView: View {
                             Spacer(minLength: 4)
                             Text("Sheet \(project.sheetIndex(of: shape) + 1)").font(.caption).foregroundStyle(.secondary)
                         }
+                        // On a two-sided job, side B's shapes say so.
+                        if project.isTwoSided && shape.flipSide == .b {
+                            Spacer(minLength: 4)
+                            Text("Side B").font(.caption).foregroundStyle(Color(simd: Workspace.sideBTint))
+                        }
                     }
                         .tag(SidebarItem.shape(shape.id))
                         .cardRow(index, of: project.shapes.count)
@@ -64,46 +69,11 @@ struct SidebarView: View {
                 .padding(.trailing, 6)
             }
 
-            Section {
-                let rows = project.runOrderRows()
-                ForEach(Array(rows.enumerated()), id: \.element) { index, row in
-                    switch row {
-                    case let .group(g):
-                        groupRow(g, checks: checks)
-                            .tag(SidebarItem.toolpathGroup(g))
-                            .cardRow(index, of: rows.count)
-                    case let .operation(id):
-                        if let k = project.operations.firstIndex(where: { $0.id == id }) {
-                            operationRow(k, checks: checks)
-                                .tag(SidebarItem.operation(id))
-                                .cardRow(index, of: rows.count)
-                        }
-                    }
-                }
-                // A toolpath dropped among a group's rows joins it; a group's header moves the whole group.
-                .onMove { project.moveRows(fromOffsets: $0, toOffset: $1) }
-                if project.operations.isEmpty {
-                    Placeholder("Select shapes, then add a toolpath.")
-                }
-            } header: {
-                HStack {
-                    SectionTitle("Toolpaths (run order)")
-                    Spacer()
-                    if let r = workspace.job?.reorder {
-                        Button {
-                            project.applyRunOrder(OperationScheduler.optimize(project).order)
-                        } label: { Image(systemName: "arrow.up.arrow.down") }
-                            .buttonStyle(.borderless)
-                            .help(r.outOfOrder.isEmpty
-                                ? "Optimize run order: \(r.toolChangesBefore) → \(r.toolChangesAfter) tool changes (⌘Z to undo)"
-                                : "Fix run order: finish the work inside each part before cutting it free (⌘Z to undo)")
-                    }
-                    Menu {
-                        AddOperationMenu(project: $project, workspace: workspace, library: library)
-                    } label: { Image(systemName: "plus") }
-                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                }
-                .padding(.trailing, 6)
+            if project.isTwoSided {
+                toolpathSection(.a, checks: checks)
+                toolpathSection(.b, checks: checks)
+            } else {
+                toolpathSection(nil, checks: checks)
             }
 
         }
@@ -112,6 +82,93 @@ struct SidebarView: View {
     }
 
     private func fmt(_ mm: Double) -> String { project.displayUnits.format(mm, decimals: project.displayUnits == .inch ? 3 : 1) }
+
+    // MARK: Toolpaths, by side
+
+    /// The run order's rows on `side` (all of them on a job of one side): a group by its members' side (a group's
+    /// members share one), with each row's index in the whole run order.
+    private func rows(on side: FlipSide?) -> [(index: Int, row: RunOrderRow)] {
+        let all = project.runOrderRows()
+        guard let side else { return all.enumerated().map { ($0, $1) } }
+        return all.enumerated().compactMap { k, row in
+            let rowSide: FlipSide? = switch row {
+            case let .group(g): project.members(ofGroup: g).first?.flipSide
+            case let .operation(id): project.operations.first { $0.id == id }?.flipSide
+            }
+            return rowSide == side ? (k, row) : nil
+        }
+    }
+
+    /// The toolpaths in run order: on a two-sided job, a section for each side, "Side A (top)" (with the registration
+    /// holes, bored first) and "Side B (turned over)".
+    @ViewBuilder
+    private func toolpathSection(_ side: FlipSide?, checks: CheckIndex) -> some View {
+        let shown = rows(on: side)
+        Section {
+            if side == .a, let flip = project.flip, flip.dowels.enabled { registrationRow(flip) }
+            ForEach(Array(shown.enumerated()), id: \.element.row) { index, item in
+                switch item.row {
+                case let .group(g):
+                    groupRow(g, checks: checks)
+                        .tag(SidebarItem.toolpathGroup(g))
+                        .cardRow(index, of: shown.count)
+                case let .operation(id):
+                    if let k = project.operations.firstIndex(where: { $0.id == id }) {
+                        operationRow(k, checks: checks)
+                            .tag(SidebarItem.operation(id))
+                            .cardRow(index, of: shown.count)
+                    }
+                }
+            }
+            // A toolpath dropped among a group's rows joins it; a group's header moves the whole group. On a two-sided
+            // job, within its side's section.
+            .onMove { from, to in
+                let whole = shown.map(\.index)
+                guard !whole.isEmpty else { return }
+                let target = to < whole.count ? whole[to] : whole[whole.count - 1] + 1
+                project.moveRows(fromOffsets: IndexSet(from.map { whole[$0] }), toOffset: target)
+            }
+            if shown.isEmpty {
+                Placeholder(side == .b ? "Show side B (key 2), select shapes, then add a toolpath." : "Select shapes, then add a toolpath.")
+            }
+        } header: {
+            HStack {
+                SectionTitle(side == nil ? "Toolpaths (run order)" : side == .a ? "Side A (top)" : "Side B (turned over)")
+                Spacer()
+                if side == nil, let r = workspace.job?.reorder {
+                    Button {
+                        project.applyRunOrder(OperationScheduler.optimize(project).order)
+                    } label: { Image(systemName: "arrow.up.arrow.down") }
+                        .buttonStyle(.borderless)
+                        .help(r.outOfOrder.isEmpty
+                            ? "Optimize run order: \(r.toolChangesBefore) → \(r.toolChangesAfter) tool changes (⌘Z to undo)"
+                            : "Fix run order: finish the work inside each part before cutting it free (⌘Z to undo)")
+                }
+                Menu {
+                    AddOperationMenu(project: $project, workspace: workspace, library: library, side: side)
+                } label: { Image(systemName: "plus") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(side.map { "Add a toolpath on side \($0.label) from the selected shapes" } ?? "Add a toolpath from the selected shapes")
+            }
+            .padding(.trailing, 6)
+        }
+    }
+
+    /// Side A's first toolpath on a two-sided job: the registration holes, bored before anything else. Not a toolpath
+    /// of the project's, so it isn't selected or moved; its settings are in Job Setup ▸ Two sides.
+    private func registrationRow(_ flip: FlipSetup) -> some View {
+        let u = project.displayUnits
+        let bit = flip.dowels.resolvedTool(in: project).map { "T\($0.number)" } ?? "no bit fits"
+        return Label {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Registration holes")
+                Text("4 × \(u.format(flip.dowels.diameter)) \(u.symbol) dowels, \(bit), first\(flip.holes == nil ? "" : ", placed by hand")")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        } icon: { Image(systemName: "pin") }
+            .selectionDisabled()
+            .help("Bored through the board into the spoilboard before side A's other cuts. Drag the holes on the canvas; set their size in Job Setup ▸ Two sides.")
+    }
 
     // MARK: Run order rows
 
@@ -445,6 +502,8 @@ struct AddOperationMenu: View {
     @Binding var project: Project
     let workspace: Workspace
     let library: ToolLibraryStore
+    /// The side the toolpath goes on, on a two-sided job (nil: the side shown).
+    var side: FlipSide? = nil
 
     var body: some View {
         let selected = workspace.selectedShapeIDs
@@ -494,7 +553,11 @@ struct AddOperationMenu: View {
         let shapes = kind == .rounding ? [] : workspace.selectedShapeIDs
         guard !shapes.isEmpty || kind == .rounding else { return }
         let op = ShapeFactory.operation(kind, shapes: shapes, project: project, library: library.tools)
-        project.addOperation(op)
+        var p = project
+        p.addOperation(op)
+        // On a two-sided job, on the side shown.
+        p.putOperations([op.id], on: side ?? workspace.side)
+        project = p
         workspace.selection = [.operation(op.id)]
     }
 }

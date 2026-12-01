@@ -96,6 +96,9 @@ public struct JobResult: Sendable {
     /// On a two-sided job (`Project.flip`), each side's own job, side A first; `toolpaths` is then side A's, then side
     /// B's, each in its side's own frame.
     public var sides: [SideJob]?
+    /// On a two-sided job: the four registration holes, in side A's coordinates, each pair's two holes together. They're
+    /// the same four points in side B's (each pair is its own mirror image). Empty when they couldn't be placed.
+    public var registrationHoles: [Vec2] = []
 
     public var hasErrors: Bool { issues.contains { $0.severity == .error } }
 
@@ -229,6 +232,7 @@ public enum CAMEngine {
             + "and a setup sheet with a cover page and a page for each side."))
         var job = JobResult(toolpaths: jobA.toolpaths + jobB.toolpaths, issues: combined, estimate: combinedEstimate(sides.map(\.job)))
         job.sides = sides
+        job.registrationHoles = holes
         for s in sides {
             for t in s.job.stickouts {
                 if let i = job.stickouts.firstIndex(where: { $0.toolID == t.toolID && $0.number == t.number }) {

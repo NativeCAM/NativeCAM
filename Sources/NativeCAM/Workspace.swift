@@ -40,6 +40,8 @@ final class Workspace {
     var showAllChecks: Set<CheckDisclosure.Key> = []
     /// On a job nested onto several sheets, the sheet the canvas and the simulation show (from 0).
     private(set) var sheet = 0
+    /// On a two-sided job (#175): the side the canvas, the simulation and new shapes and toolpaths are on.
+    private(set) var side: FlipSide = .a
     /// Add Toolpath ▸ Inlay…, waiting in its sheet (any of the add-toolpath menus can ask for it).
     var inlayRequest: InlayRequest?
     /// File ▸ Export Restart… or Restart Here…: the restart sheet, preset to a point.
@@ -129,6 +131,13 @@ final class Workspace {
     /// The project as the canvas shows it: on a job of several sheets, the sheet shown, its material and its shapes
     /// (and the clamps, which are on every sheet). The operations stay the whole job's.
     func shown(_ project: Project) -> Project {
+        if project.isTwoSided {
+            // A two-sided job's side shown: that side's shapes (its clamps too: they're per side) and toolpaths, the
+            // material the same.
+            var p = project
+            p.shapes = project.shapes.filter { $0.flipSide == side }
+            return p
+        }
         guard project.sheetCount > 1 else { return project }
         var p = project
         let k = min(sheet, project.sheetCount - 1)
@@ -139,18 +148,38 @@ final class Workspace {
 
     /// Whether a shape is on the sheet shown.
     func isShown(_ shape: DesignShape, in project: Project) -> Bool {
-        shape.isKeepOut || project.sheetIndex(of: shape) == min(sheet, project.sheetCount - 1)
+        if project.isTwoSided { return shape.flipSide == side }
+        return shape.isKeepOut || project.sheetIndex(of: shape) == min(sheet, project.sheetCount - 1)
     }
 
     /// The job as the canvas and the simulation show it: the sheet shown's, on a job of several sheets.
     var shownJob: JobResult? {
+        if let sides = job?.sides, let shown = sides.first(where: { $0.side == side }) { return shown.job }
         guard let job, let sheets = job.sheets, !sheets.isEmpty else { return job }
         return sheets[min(sheet, sheets.count - 1)].job
     }
 
     /// A new shape goes on the sheet shown.
     func placedOnSheet(_ shape: DesignShape, of project: Project) -> DesignShape {
-        project.placedOnSheet(shape, sheet: sheet)
+        project.placedOnSide(project.placedOnSheet(shape, sheet: sheet), side)
+    }
+
+    /// Shows the other side of a two-sided job (keys 1 and 2); a running simulation starts again on it.
+    func show(side s: FlipSide, project: Project) {
+        let s = project.isTwoSided ? s : .a
+        guard s != side else { return }
+        side = s
+        if session != nil && externalProgramName == nil {
+            startSimulation(project)
+        } else {
+            rebuildLines(project)
+        }
+    }
+
+    /// The canvas's title on a two-sided job: which side, and that side B is the board turned over.
+    func sideTitle(_ project: Project) -> String? {
+        guard let flip = project.flip else { return nil }
+        return side == .a ? "Side A (top)" : "Side B (turned over)"
     }
 
     /// Shows another sheet; a running simulation starts again on it.
@@ -255,6 +284,7 @@ final class Workspace {
             self.jobSource = project.cuttingState
             self.checksChanged(from: before, to: result, project: project)
             if self.sheet >= project.sheetCount { self.sheet = project.sheetCount - 1 }
+            if !project.isTwoSided { self.side = .a }
             self.publishPreview(preview, project: project)
             self.publishRotaryPreview(radial, project: project)
             self.isGenerating = false
@@ -784,6 +814,7 @@ final class Workspace {
 
     func rebuildVectorLines(_ project: Project) {
         let labels = partLabelLines(project)
+        let twoSides = flipLines(project)
         let project = shown(project)
         var v: [LineVertex] = []
         let selected = Set(selectedShapeIDs)
@@ -816,6 +847,7 @@ final class Workspace {
         v += restAreaLines(project)
         v += wrapGuideLines(project)
         v += tileLines(project)
+        v += twoSides
         v += labels
         vectorLines = v
         publishLines()
@@ -905,6 +937,110 @@ final class Workspace {
                 }
             }
         }
+        return v
+    }
+
+    // MARK: Two sides (#175)
+
+    /// The tint of side B: its rulers, and the switch.
+    static let sideBTint = SIMD4<Float>(0.78, 0.45, 1, 1)
+
+    /// The four registration holes of a two-sided job, in side A's coordinates (the same points on side B): where the
+    /// generated job bored them, or where they're placed by hand when the job isn't generated yet. Empty otherwise.
+    func registrationHoles(_ project: Project) -> [Vec2] {
+        guard let flip = project.flip, flip.dowels.enabled else { return [] }
+        if let job, job.sides != nil, jobSource == project.cuttingState { return job.registrationHoles }
+        if let hand = flip.holes, hand.count == 2 { return hand.flatMap { [$0, flip.map($0, stock: project.stock)] } }
+        return job?.sides != nil ? job?.registrationHoles ?? [] : []
+    }
+
+    /// While a registration hole is dragged: which, and where it would go (drawn there until the drag ends).
+    var holeDragPreview: (index: Int, point: Vec2)?
+
+    /// The registration hole under `p`, by its index in `registrationHoles`.
+    func holeHit(_ p: Vec2, tolerance: Double, project: Project) -> Int? {
+        guard !isSimulating, let flip = project.flip else { return nil }
+        let reach = flip.dowels.radius + tolerance
+        return registrationHoles(project).enumerated()
+            .filter { $0.element.distance(to: p) <= reach }
+            .min { $0.element.distance(to: p) < $1.element.distance(to: p) }?.offset
+    }
+
+    /// On a two-sided job: the other side's outlines as a ghost through the board (mapped with `FlipSetup.map`), the
+    /// registration holes (on both sides: the same four points), and rulers along the material's edges, tinted on side B.
+    private func flipLines(_ project: Project) -> [LineVertex] {
+        guard let flip = project.flip, showVectors, rotaryAxis == nil else { return [] }
+        let stock = project.stock
+        var v: [LineVertex] = []
+        func line(_ a: Vec2, _ b: Vec2, _ c: SIMD4<Float>, z: Float) {
+            v.append(LineVertex(SIMD3(Float(a.x), Float(a.y), z), c))
+            v.append(LineVertex(SIMD3(Float(b.x), Float(b.y), z), c))
+        }
+        func circle(_ c: Vec2, _ r: Double, _ color: SIMD4<Float>, z: Float) {
+            let n = 36
+            for k in 0..<n {
+                line(c + Vec2.fromAngle(2 * .pi * Double(k) / Double(n), length: r),
+                     c + Vec2.fromAngle(2 * .pi * Double(k + 1) / Double(n), length: r), color, z: z)
+            }
+        }
+        // The ghost: the other side's shapes, seen through the board.
+        let ghost = SIMD4<Float>(0.6, 0.65, 0.8, isSimulating ? 0.15 : 0.32)
+        for shape in project.shapes where shape.flipSide != side {
+            for poly in outlines(shape) {
+                for i in 0..<poly.segmentCount {
+                    let (a, b) = poly.segment(i)
+                    line(flip.map(a, stock: stock), flip.map(b, stock: stock), ghost, z: 0.03)
+                }
+            }
+        }
+        // The turn line, dashed.
+        let mirror = flip.mirrorLine(stock: stock)
+        let turn = SIMD4<Float>(0.55, 0.85, 1, isSimulating ? 0.2 : 0.45)
+        let along = flip.axis == .aboutX ? stock.width : stock.height
+        let dash = max(2.0, along / 120)
+        var t = 0.0
+        while t < along {
+            let t1 = min(t + dash, along)
+            if flip.axis == .aboutX {
+                line(Vec2(t, mirror.at), Vec2(t1, mirror.at), turn, z: 0.035)
+            } else {
+                line(Vec2(mirror.at, t), Vec2(mirror.at, t1), turn, z: 0.035)
+            }
+            t += 2 * dash
+        }
+        // The registration holes: an open circle with a cross, the one being dragged where it would go.
+        let holeColor = SIMD4<Float>(1, 0.55, 0.2, isSimulating ? 0.4 : 1)
+        var holes = registrationHoles(project)
+        if let drag = holeDragPreview, holes.count == 4 {
+            var p = project
+            p.moveRegistrationHole(drag.index, to: drag.point, holes: holes)
+            if let hand = p.flip?.holes { holes = hand.flatMap { [$0, flip.map($0, stock: stock)] } }
+        }
+        let r = flip.dowels.radius
+        for c in holes {
+            circle(c, r, holeColor, z: 0.06)
+            line(c + Vec2(-r * 0.6, 0), c + Vec2(r * 0.6, 0), holeColor, z: 0.06)
+            line(c + Vec2(0, -r * 0.6), c + Vec2(0, r * 0.6), holeColor, z: 0.06)
+        }
+        // Rulers: ticks along the material's front and left edges, every inch (or 10 mm), longer every 6 in (50 mm).
+        // Tinted on side B, so the side shown is plain at a glance.
+        var ruler = side == .b ? Workspace.sideBTint : SIMD4<Float>(0.85, 0.85, 0.9, 1)
+        ruler.w = isSimulating ? 0.3 : 0.8
+        let inch = project.displayUnits == .inch
+        let step = inch ? 25.4 : 10.0, major = inch ? 6 : 5
+        let size = max(stock.width, stock.height) / 120
+        func ticks(_ length: Double, _ at: (Double) -> (Vec2, Vec2)) {
+            var k = 0
+            while Double(k) * step <= length + 1e-6 {
+                let (p, out) = at(Double(k) * step)
+                line(p, p + out * (k % major == 0 ? 2.2 * size : size), ruler, z: 0.04)
+                k += 1
+            }
+        }
+        line(Vec2(0, -0.6 * size), Vec2(stock.width, -0.6 * size), ruler, z: 0.04)
+        line(Vec2(-0.6 * size, 0), Vec2(-0.6 * size, stock.height), ruler, z: 0.04)
+        ticks(stock.width) { (Vec2($0, -0.6 * size), Vec2(0, -1)) }
+        ticks(stock.height) { (Vec2(-0.6 * size, $0), Vec2(-1, 0)) }
         return v
     }
 

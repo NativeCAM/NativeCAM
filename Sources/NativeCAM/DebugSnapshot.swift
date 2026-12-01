@@ -43,6 +43,11 @@ import simd
 /// each one's plan and checks, and draws the sheet (surfacing-sheet.png, surfacing-sheet-custom.png) and a refusal
 /// (surfacing-sheet-refused.png).
 ///
+/// On a two-sided job (#175), `-NativeCAMSnapshotSide B` draws the window and the simulation on side B (the board turned
+/// over), with side A's outlines as a ghost through the board; A, or no option, draws side A. Either way it draws each
+/// side's canvas from above (side-a-top.png, side-b-top.png) with the registration holes and the rulers, logs where the
+/// holes are, and writes the setup sheet (setup-sheet.html).
+///
 /// With `-NativeCAMSnapshotLaunch YES` it draws the launch window, shown when the app opens with no project, with the
 /// snapshot project as its one recent project (launch-window.png) and with none (launch-window-empty.png).
 enum DebugSnapshot {
@@ -108,8 +113,10 @@ enum DebugSnapshot {
             log("launch window drawn with \(recents.count) recent project and with none")
         }
 
+        let side: FlipSide = project.isTwoSided && UserDefaults.standard.string(forKey: "NativeCAMSnapshotSide")?.uppercased() == "B" ? .b : .a
+
         // 1. The whole window (sidebar, viewport, inspector), as the window server composites it.
-        captureWindow(project, out: out, log: log, spin: spin)
+        captureWindow(project, side: side, out: out, log: log, spin: spin)
 
         // 2. The finished simulation through the real Metal renderer.
         let ws = Workspace()
@@ -117,6 +124,7 @@ enum DebugSnapshot {
         let deadline = Date().addingTimeInterval(30)
         while ws.job == nil && Date() < deadline { spin(0.05) }
         log("job ready: \(ws.job != nil)")
+        if project.isTwoSided { twoSides(project, workspace: ws, side: side, out: out, log: log) }
         ws.startSimulation(project)
         ws.jumpToEnd()
         let scene = ws.viewportScene(project)
@@ -299,8 +307,8 @@ enum DebugSnapshot {
     /// column of points past the screen's right edge, so it's on screen (AppKit doesn't draw a window it thinks is
     /// hidden) without showing, and captured again until the frame passes `frameProblem` (up to a minute).
     @MainActor
-    private static func captureWindow(_ project: Project, out: URL, log: (String) -> Void, spin: (Double) -> Void) {
-        let host = NSHostingView(rootView: ContentView(document: .constant(NativeCAMDocument(project: project)))
+    private static func captureWindow(_ project: Project, side: FlipSide = .a, out: URL, log: (String) -> Void, spin: (Double) -> Void) {
+        let host = NSHostingView(rootView: ContentView(document: .constant(NativeCAMDocument(project: project)), side: side)
             .environment(ToolLibraryStore.shared))
         let window = OffscreenWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900),
                                      styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
@@ -756,6 +764,36 @@ enum DebugSnapshot {
 
     /// Job Setup, each toolpath's inspector, the first shape's and the machine setup assistant's setup step, to inspector-*.png,
     /// and the tool editor for each bit the toolpaths use, to tool-T*.png.
+    /// A two-sided job: each side's canvas from above, with the other side's ghost, the holes and the rulers
+    /// (side-a-top.png, side-b-top.png), the holes and the files logged, and the setup sheet. Leaves `ws` on `side`.
+    @MainActor
+    private static func twoSides(_ project: Project, workspace ws: Workspace, side: FlipSide, out: URL, log: (String) -> Void) {
+        guard let job = ws.job, let flip = project.flip else { return }
+        let u = project.displayUnits
+        let holes = ws.registrationHoles(project)
+        log("two sides: turned over \(flip.axis.turn), \(holes.count) registration holes"
+            + (flip.holes == nil ? " placed automatically" : " placed by hand") + ": "
+            + holes.map { "(\(u.format($0.x)), \(u.format($0.y)))" }.joined(separator: ", "))
+        for s in FlipSide.allCases {
+            ws.show(side: s, project: project)
+            ws.rebuildLines(project)
+            let shown = ws.shown(project)
+            let ghost = project.shapes.filter { $0.flipSide != s }.count
+            log("two sides: \(ws.sideTitle(project) ?? "") shows \(shown.shapes.count) shapes, \(ws.shownJob?.toolpaths.count ?? 0) "
+                + "toolpaths, and \(ghost) shapes of the other side as a ghost")
+            if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .top) {
+                write(img, to: out.appendingPathComponent("side-\(s.rawValue)-top.png"))
+            }
+        }
+        ws.show(side: side, project: project)
+        ws.rebuildLines(project)
+        if let files = JobExport.files(project, job: job)?.files {
+            log("two sides: Export saves \(files.count) files: " + files.map { $0.suffix ?? "" }.joined(separator: ", ") + ", and a setup sheet")
+        }
+        for issue in job.issues where issue.severity != .info { log("two sides check (\(issue.severity.rawValue)): \(issue.message)") }
+        try? Data(SetupSheet.html(project: project, job: job).utf8).write(to: out.appendingPathComponent("setup-sheet.html"))
+    }
+
     @MainActor
     private static func renderInspectors(_ project: Project, workspace ws: Workspace, out: URL, spin: (Double) -> Void) {
         func render(_ view: some View, size: NSSize, name: String) {

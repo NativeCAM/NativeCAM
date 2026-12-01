@@ -47,6 +47,9 @@ final class CanvasController: ViewportInteractionDelegate {
     /// A tab or chosen start of the selected profile being dragged along its loop.
     private var tabDrag: (operation: UUID, tab: TabMark)?
     private var startDrag: (operation: UUID, start: StartMark)?
+    /// A registration hole of a two-sided job being dragged (its index in `Workspace.registrationHoles`), and the four
+    /// holes as they were when it started.
+    private var holeDrag: (index: Int, holes: [Vec2], start: Vec2)?
     /// The click tolerance of the last mouse down (a dragged start snaps to vertices within it).
     private var downTolerance = 0.0
 
@@ -76,6 +79,11 @@ final class CanvasController: ViewportInteractionDelegate {
         // The selected profile's start and tabs: drag the start square or a tab along its loop, click a tab to remove it
         // (on mouse up, so a drag doesn't), click the cut to add one.
         downTolerance = tolerance
+        // A registration hole of a two-sided job: drag it (its pair follows, mirrored across the turn line).
+        if let i = workspace.holeHit(point, tolerance: tolerance, project: p) {
+            holeDrag = (i, workspace.registrationHoles(p), point)
+            return true
+        }
         if let hit = workspace.startHit(point, tolerance: tolerance, project: p) {
             startDrag = (hit.marks.operation, hit.start)
             return true
@@ -106,6 +114,11 @@ final class CanvasController: ViewportInteractionDelegate {
     }
 
     func viewportDragMoved(to point: Vec2) {
+        if let drag = holeDrag {
+            workspace.holeDragPreview = (drag.index, drag.holes[drag.index] + (point - drag.start))
+            workspace.rebuildVectorLines(p)
+            return
+        }
         if tabDrag != nil || startDrag != nil {
             let mark = workspace.cutHit(point, tolerance: 1e6, project: p)?.mark
             if let mark, let shape = p.shape(id: mark.shapeID) {
@@ -121,6 +134,17 @@ final class CanvasController: ViewportInteractionDelegate {
     }
 
     func viewportDragEnded(at point: Vec2, moved: Bool, clickCount: Int, modifiers: NSEvent.ModifierFlags) {
+        if let drag = holeDrag {
+            holeDrag = nil
+            workspace.holeDragPreview = nil
+            if moved {
+                // One document change, so one Undo puts the holes back.
+                project.wrappedValue.moveRegistrationHole(drag.index, to: drag.holes[drag.index] + (point - drag.start), holes: drag.holes)
+            } else {
+                workspace.rebuildVectorLines(p)
+            }
+            return
+        }
         if let drag = tabDrag {
             tabDrag = nil
             workspace.markDragPreview = nil
@@ -201,6 +225,12 @@ final class CanvasController: ViewportInteractionDelegate {
         guard let key = event.specialKey else {
             if event.keyCode == 53 { // Escape
                 workspace.selection = []
+                return true
+            }
+            // 1 and 2 show side A and side B of a two-sided job.
+            let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+            if plain, p.isTwoSided, let c = event.charactersIgnoringModifiers, c == "1" || c == "2" {
+                workspace.show(side: c == "1" ? .a : .b, project: p)
                 return true
             }
             return false
@@ -444,6 +474,13 @@ final class CanvasController: ViewportInteractionDelegate {
     }
 
     func viewportMenu(at point: Vec2, tolerance: Double) -> NSMenu? {
+        if p.flip?.holes != nil, workspace.holeHit(point, tolerance: tolerance, project: p) != nil {
+            let menu = NSMenu()
+            menu.addItem(ClosureMenuItem("Place Registration Holes Automatically") { [weak self] in
+                self?.project.wrappedValue.placeRegistrationHolesAutomatically()
+            })
+            return menu
+        }
         if let mark = workspace.cornerHit(point, tolerance: tolerance, project: p) {
             return cornerMenu(mark.corner, operation: mark.operation)
         }
@@ -476,6 +513,10 @@ final class CanvasController: ViewportInteractionDelegate {
             menu.addItem(ClosureMenuItem("Copy") { [weak self] in self?.viewportPerform(.copy) })
             menu.addItem(ClosureMenuItem("Duplicate") { [weak self] in self?.viewportPerform(.duplicate) })
             menu.addItem(ClosureMenuItem("Delete") { [weak self] in self?.viewportPerform(.delete) })
+            if p.isTwoSided {
+                menu.addItem(.separator())
+                addCopyToOtherSide(to: menu)
+            }
             menu.addItem(.separator())
             menu.addItem(ClosureMenuItem("Center on Material") { [weak self] in self?.centerSelection() })
         } else {
@@ -499,8 +540,52 @@ final class CanvasController: ViewportInteractionDelegate {
         let ids = workspace.selectedShapeIDs
         guard !ids.isEmpty else { return }
         let op = ShapeFactory.operation(kind, shapes: ids, project: p, library: ToolLibraryStore.shared.tools)
-        project.wrappedValue.addOperation(op)
+        var proj = p
+        proj.addOperation(op)
+        proj.putOperations([op.id], on: workspace.side)
+        project.wrappedValue = proj
         workspace.selection = [.operation(op.id)]
+    }
+
+    // MARK: Copy to Other Side (#175)
+
+    /// Copy to Other Side's items: one for shapes, or, with text selected, the two ways text can read from the back.
+    func addCopyToOtherSide(to menu: NSMenu) {
+        let other = workspace.side.other
+        let title = "Copy to Side \(other.label)"
+        let hasText = p.shapes.contains { s in selected.contains(s.id) && { if case .text = s.kind { true } else { false } }() }
+        if hasText {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            sub.addItem(ClosureMenuItem("Text Reads Correctly (from Side \(other.label))") { [weak self] in self?.copyToOtherSide(text: .readable) })
+            sub.addItem(ClosureMenuItem("Text Mirrored (as Seen Through the Board)") { [weak self] in self?.copyToOtherSide(text: .mirrorImage) })
+            item.submenu = sub
+            menu.addItem(item)
+        } else {
+            menu.addItem(ClosureMenuItem(title) { [weak self] in self?.copyToOtherSide(text: .readable) })
+        }
+    }
+
+    /// Copies the selected shapes to the other side, each where it lines up through the board, then shows that side with
+    /// the copies selected. One document change. 3D models and spirals can't be mirrored: it says so.
+    func copyToOtherSide(text: DesignShape.MirroredText) {
+        let ids = p.shapes.filter { selected.contains($0.id) }.map(\.id)
+        guard p.isTwoSided, !ids.isEmpty else { NSSound.beep(); return }
+        var proj = p
+        let made = proj.copyToOtherSide(ids, text: text)
+        let skipped = ids.count - made.count
+        if !made.isEmpty {
+            project.wrappedValue = proj
+            workspace.show(side: workspace.side.other, project: proj)
+            select(Set(made.map(\.to)))
+        }
+        if skipped > 0 {
+            let alert = NSAlert()
+            alert.messageText = made.isEmpty ? "Nothing was copied" : "Some shapes weren't copied"
+            alert.informativeText = "\(skipped) of the shapes selected can't be mirrored to the other side: a 3D model's mirror image "
+                + "is a model of the other hand, and a spiral wraps round a rotary blank. Place a 3D model on the other side directly."
+            alert.runModal()
+        }
     }
 
     private func centerSelection() {
