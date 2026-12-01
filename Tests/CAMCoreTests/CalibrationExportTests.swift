@@ -68,10 +68,11 @@ struct CalibrationExportTests {
         #expect(try Self.files(in: dir).isEmpty)
     }
 
-    /// A program made but failing its checks is an error too: the ladder on a 55 mm Z axis with the 1/4" bit out
-    /// 1-1/2" spans more Z than the machine has (`Fixtures/calibration/short-z-ladder.nativecam`).
+    /// A program made but failing its checks is an error too: the ladder on a 25 mm Z axis spans more Z than the machine
+    /// has, even fitted to it with the bit out 20 mm (`Fixtures/calibration/z-far-too-short.nativecam`).
     @Test func failedChecksBlockTheSave() throws {
-        let machine = try Self.catalogueFixture("short-z-ladder", name: "Short Z axis, 55 mm (FoxAlien 4040-XE)", id: "foxalien-4040-xe")
+        let url = CalibrationTests.fixtures.appendingPathComponent("z-far-too-short.nativecam")
+        let machine = try Project.decode(Data(contentsOf: url)).machine
         let export = CalibrationExport(machine: machine, timing: nil, rotary: false, ladder: Self.ladder)
         #expect(export.refusals.isEmpty)
         let ladder = try #require(export.programs.first)
@@ -82,6 +83,19 @@ struct CalibrationExportTests {
         let dir = try CommandLineTests.folder()
         #expect(export.write(to: dir, acknowledged: true).written.isEmpty)
         #expect(try Self.files(in: dir).isEmpty)
+    }
+
+    /// The ladder on a 55 mm Z axis (`Fixtures/calibration/short-z-ladder.nativecam`), which failed its Z-travel check
+    /// with the 1/4" bit out 1-1/2" (#253), is fitted to it and saved; the stickout it expects is in its setup.
+    @Test func aShortZLadderIsFittedAndSaved() throws {
+        let machine = try Self.catalogueFixture("short-z-ladder", name: "Short Z axis, 55 mm (FoxAlien 4040-XE)", id: "foxalien-4040-xe")
+        let export = CalibrationExport(machine: machine, timing: nil, rotary: false, ladder: Self.ladder)
+        let ladder = try #require(export.programs.first)
+        #expect(ladder.passedChecks)
+        #expect(ladder.setup.contains { $0.contains("stick out 32 mm") }, "\(ladder.setup)")
+        #expect(export.review.decision != .blocked)
+        let dir = try CommandLineTests.folder()
+        #expect(!export.write(to: dir, acknowledged: true).written.isEmpty)
     }
 
     /// A catalogue machine (on its `family` controller, else its default) saved as a project in `Fixtures/calibration`,

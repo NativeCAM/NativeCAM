@@ -797,7 +797,7 @@ public enum Calibration {
         if let refused = ladderRefusal(options, machine: machine) { throw refused }
         let m = postingMachine(machine, air: false)
         let u = m.outputUnits
-        let tool = options.tool
+        var tool = options.tool
         let depth = options.depth ?? (tool.shape == .dovetail ? tool.fluteLength : tool.diameter / 2)
         let reading = ChipLoad.reading(tool, material: options.material, depth: depth)
         let recommendation = ChipLoad.recommendation(for: tool, material: options.material, machine: m, depth: depth)
@@ -846,7 +846,18 @@ public enum Calibration {
         func tidy(_ v: Double) -> Double { (v / round - 1e-6).rounded(.up) * round }
         let width = tidy(x - pitch + tool.diameter / 2 + margin)
         let height = tidy(slot + margin)
-        let thickness = max(depth + (u == .inch ? 0.25.inch : 6), u == .inch ? 0.75.inch : 18)
+        let under = u == .inch ? 0.25.inch : 6
+        var thickness = max(depth + under, u == .inch ? 0.75.inch : 18)
+        var park = 1.inch
+        // On a Z axis too short to park an inch up with the bit's stickout (#253), it clears and parks 5 mm up and
+        // expects a shorter stickout and, if need be, thinner scrap. The Z-travel check stays as it is.
+        let shortZ = ShortZFit.fit(machine: m, park: max(park, Stock().clearanceHeight), depth: depth, stickout: options.tool.stickout,
+                                   thickness: thickness, thinnest: depth + under, shortest: max(ShortZFit.shortestStickout, depth + under))
+        if let shortZ {
+            park = shortZ.clearance
+            thickness = shortZ.thickness
+            tool.stickout = min(tool.stickout, shortZ.stickout)
+        }
         let window = Vec2(width, height)
         if width > m.travel.x + 1e-6 || height > m.travel.y + 1e-6 {
             throw Refused("The ladder needs \(size(window, u)) of scrap, more than the machine's \(size(m.travel.xy, u)) of travel. Use fewer rungs.")
@@ -854,7 +865,8 @@ public enum Calibration {
         var stock = Stock(width: width, height: height, thickness: thickness,
                           materialName: "Scrap \(options.material.label.lowercased())", xyOrigin: .lowerLeft, zZero: .materialTop,
                           materialKind: options.material)
-        stock.homePosition = Vec3(0, 0, max(1.inch, stock.clearanceHeight))
+        if let shortZ { stock.clearanceHeight = shortZ.clearance }
+        stock.homePosition = Vec3(0, 0, max(park, stock.clearanceHeight))
         var project = Project(name: "NativeCAM chip-load ladder", displayUnits: u, stock: stock, machine: m)
         project.notes = "Chip-load ladder for \(tool.name) in \(options.material.label)."
         let plunge = max(1, min(tool.cutting.plungeRate, m.maxFeedRate))
@@ -874,11 +886,15 @@ public enum Calibration {
         let setup = [
             "NATIVECAM CHIP-LOAD LADDER: \(rungs.count) slots with \(tool.name) in \(options.material.label.lowercased()), "
                 + "from below the \(reading.chart.label)'s chip loads to above them. A REAL CUT: use scrap.",
-            "Scrap at least \(size(window, u)) and \(length(thickness, u)) thick, clamped clear of the slots, with a straight front edge.",
+            "Scrap at least \(size(window, u)) and \(shortZ == nil ? "" : "no more than ")\(length(thickness, u)) thick, "
+                + "clamped clear of the slots, with a straight front edge.",
             "Zero X and Y at the scrap's front-left corner, and Z on its top as for any job. Each slot plunges in front of the scrap and cuts "
                 + "\(length(depth, u)) deep into it from the front edge; rung 1 is on the left.",
             "Listen to each rung and keep its chips: the recording sheet lists each rung's feed, speed and chip load.",
-        ] + (dropped > 0 ? ["\(dropped) rung\(dropped == 1 ? " is" : "s are") left out: faster than the machine's highest feed of \(feed(m.maxFeedRate, u))."] : [])
+        ] + (shortZ.map { ["Fitted to the machine's Z travel: the clearance and park are \(length($0.clearance, u)) above the scrap, "
+                + "and the program expects the bit to stick out \(length(tool.stickout, u)) from the collet. Set the bit that way "
+                + "before you run it."] } ?? [])
+            + (dropped > 0 ? ["\(dropped) rung\(dropped == 1 ? " is" : "s are") left out: faster than the machine's highest feed of \(feed(m.maxFeedRate, u))."] : [])
         guard let post = post(project, date: date, timeZone: timeZone) else {
             throw Refused(PostProcessors.unavailableReason(for: m) ?? "No post for \(m.controllerLabel).")
         }
