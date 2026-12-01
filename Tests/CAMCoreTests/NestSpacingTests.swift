@@ -91,7 +91,8 @@ struct NestSpacingTests {
             let generated = CAMEngine.generate(project)
             let messages = generated.issues.map(\.message) + generated.toolpaths.flatMap { $0.warnings + ($0.notes ?? []) }
             #expect(!messages.contains { $0.contains("moved along their loops") || $0.contains("cut away") }, "\(name): \(messages)")
-            try NestedSheetTabsTests.checkEveryTab(name, project, collisions: [shelfClampFinding])
+            // The saved layouts are from before #240, with the nut over a clamp; nested afresh, the parts keep it clear.
+            try NestedSheetTabsTests.checkEveryTab(name, project, collisions: name.hasSuffix(" nested") ? [] : [shelfClampFinding])
         }
     }
 }
