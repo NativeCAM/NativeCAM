@@ -3,7 +3,7 @@ import Testing
 @testable import CAMCore
 
 /// #263: the two-sided setup sheet lists side B's dowels without a made-up height, marks the registration holes on side
-/// A's map, and keeps the cover's "Side A up" label off the turn line. On `Fixtures/projects/flip-shelf-v33.nativecam`
+/// A's map, and keeps the cover's "Side A up" label off the turn line. On `Fixtures/projects/flip-shelf-v33b.nativecam`
 /// (about X) and `flip-sign-back-v33.nativecam` (about Y).
 struct FlipSetupSheetTests {
     static func sheet(_ name: String, make: () -> Project) throws -> (project: Project, html: String) {
@@ -17,7 +17,7 @@ struct FlipSetupSheetTests {
     }
 
     @Test func dowelsAreListedWithoutAHeight() throws {
-        let (_, html) = try Self.sheet("flip-shelf-v33", make: FlipCatalogTests.shelf)
+        let (_, html) = try Self.sheet("flip-shelf-v33b", make: FlipCatalogTests.shelf)
         #expect(!html.contains("0.000 in tall"))
         let sideB = try #require(Self.pages(html).last)
         #expect(sideB.components(separatedBy: "a dowel standing in a registration hole").count - 1 == 4)
@@ -25,7 +25,7 @@ struct FlipSetupSheetTests {
     }
 
     @Test func sideAsMapMarksTheRegistrationHoles() throws {
-        let (_, html) = try Self.sheet("flip-shelf-v33", make: FlipCatalogTests.shelf)
+        let (_, html) = try Self.sheet("flip-shelf-v33b", make: FlipCatalogTests.shelf)
         let pages = Self.pages(html)
         try #require(pages.count == 2)
         #expect(pages[0].components(separatedBy: "<circle ").count - 1 == 4)
@@ -33,7 +33,7 @@ struct FlipSetupSheetTests {
     }
 
     @Test func coverLabelIsClearOfTheTurnLine() throws {
-        for (name, make) in [("flip-shelf-v33", FlipCatalogTests.shelf), ("flip-sign-back-v33", FlipCatalogTests.signBack)] {
+        for (name, make) in [("flip-shelf-v33b", FlipCatalogTests.shelf), ("flip-sign-back-v33", FlipCatalogTests.signBack)] {
             let (p, html) = try Self.sheet(name, make: make)
             let label = try #require(html.range(of: "\">Side A up</text>").map { html[..<$0.lowerBound] }?.components(separatedBy: "<text ").last)
             func attribute(_ key: String) -> Double? {
