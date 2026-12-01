@@ -135,6 +135,10 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
     private var userMovedCamera = false
     private var lastStockSize: SIMD3<Float>?
     private var hasDrawnFrame = false
+    /// While Compare is on (the scene has a deviation overlay): the pointer's point on the carved stock goes to
+    /// `interaction` as it moves, and a click there pins it.
+    private var probing = false
+    private var hoverArea: NSTrackingArea?
 
     private static let orbitRadiansPerPoint: Float = 0.0075
 
@@ -169,6 +173,7 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
     func apply(scene: ViewportScene) {
         guard let renderer else { return }
         renderer.update(scene: scene)
+        probing = scene.deviation != nil
         if let last = lastStockSize, last != scene.stockSize, !userMovedCamera, pendingFit == nil {
             pendingFit = (nil, true)
         }
@@ -272,6 +277,29 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
     }
 
     // MARK: - Geometry helpers
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard probing, dragMode == .none else { return }
+        interaction?.viewportHover(probePoint(viewPoint(event)))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if probing { interaction?.viewportHover(nil) }
+    }
+
+    /// The point on the carved stock under a view point (the deviation probe).
+    private func probePoint(_ p: CGPoint) -> SIMD3<Float>? {
+        renderer?.pickHeightField(ndc: ndc(p), aspect: viewAspect)
+    }
 
     private func viewPoint(_ event: NSEvent) -> CGPoint {
         convert(event.locationInWindow, from: nil)
@@ -408,10 +436,14 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
                 let corners = [downPoint, CGPoint(x: p.x, y: downPoint.y), p, CGPoint(x: downPoint.x, y: p.y)]
                 interaction?.viewportMarquee(corners.map(worldPoint), modifiers: event.modifierFlags)
             } else {
+                if probing, let w = probePoint(p) { interaction?.viewportProbeClick(w) }
                 interaction?.viewportClickedEmpty(modifiers: event.modifierFlags)
             }
         case .orbit:
-            if !didDrag { interaction?.viewportClickedEmpty(modifiers: event.modifierFlags) }
+            if !didDrag {
+                if probing, let w = probePoint(p) { interaction?.viewportProbeClick(w) }
+                interaction?.viewportClickedEmpty(modifiers: event.modifierFlags)
+            }
         default:
             break
         }

@@ -3,6 +3,7 @@ import CAMCore
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+import simd
 
 /// Developer check:
 ///   NativeCAM -NativeCAMSnapshotProject <project.nativecam> -NativeCAMSnapshotOut <out-dir>
@@ -149,6 +150,34 @@ enum DebugSnapshot {
                        name: "deviation-legend.png", spin: spin)
                 render(DeviationSummary(workspace: ws, project: project), size: NSSize(width: 420, height: 420), out: out,
                        name: "deviation-summary.png", spin: spin)
+                // The probe, pinned at the worst place (deviation-probe.png), and a pick from the top view landing on it.
+                if let spot = report.gouges.first ?? report.leftovers.first {
+                    func check(_ name: String, _ ok: Bool) { log("check \(ok ? "PASS" : "FAIL"): \(name)") }
+                    let at = Vec2(spot.x, spot.y)
+                    ws.pinProbe(at: at)
+                    if let r = ws.deviationReading(at: at), let probe = ws.pinnedProbe {
+                        log("deviation probe: \(r.value) mm (vertical \(r.vertical)) at \(at), model \(r.target), stock \(r.height), "
+                            + "cut deepest by \(probe.hit.flatMap(ws.toolpathName) ?? "?") move \(probe.hit?.move ?? 0)")
+                        check("the probe reads the worst place's own value", abs(Double(r.value) - spot.deviation) < 0.002)
+                    }
+                    render(DeviationLegend(workspace: ws, project: project), size: NSSize(width: 330, height: 260), out: out,
+                           name: "deviation-probe.png", spin: spin)
+                    if let renderer = ViewportRenderer() {
+                        renderer.update(scene: compared)
+                        let aspect: Float = 1.6
+                        renderer.camera = renderer.fittedCamera(preset: .top, aspect: aspect)
+                        let cam = renderer.camera
+                        let viewProj: simd_float4x4 = ViewportCamera.projection(fovY: cam.fovY, aspect: aspect, near: 1, far: 100_000)
+                            * cam.viewMatrix
+                        let surface = SIMD4<Float>(Float(spot.x), Float(spot.y), ws.deviationReading(at: at)?.height ?? 0, 1)
+                        let clip = viewProj * surface
+                        let picked = renderer.pickHeightField(ndc: SIMD2(clip.x / clip.w, clip.y / clip.w), aspect: aspect)
+                        let off = picked.map { Vec2(Double($0.x), Double($0.y)).distance(to: at) } ?? .infinity
+                        log("deviation pick from the top view: \(String(format: "%.3f", off)) mm from the place")
+                        check("a pick from the top view lands on the place", off < 2 * (ws.deviation?.cellSize ?? 1))
+                    }
+                    ws.pinnedProbe = nil
+                }
             } else {
                 log("deviation: no summary within 120 s")
             }

@@ -25,6 +25,17 @@ struct DeviationCache: Sendable {
     var target: DeviationTarget
     var end: HeightGrid
     var toolpaths: [Toolpath]
+    /// Which move cut deepest where, for the probe.
+    var attribution: CutAttribution
+}
+
+/// The probe (#172): a point on the carved stock, under the pointer or pinned by a click. Its reading is taken at the
+/// play head each time it's shown (`Workspace.deviationReading(at:)`); the move that cut deepest there is the whole job's.
+struct DeviationProbe: Equatable {
+    var point: Vec2
+    /// Nil until it's been looked up (debounced while the pointer moves).
+    var hit: CutAttribution.Hit?
+    var looked = false
 }
 
 /// Move the camera to `point`, framing about `radius` round it.
@@ -54,6 +65,57 @@ extension Workspace {
         deviationCache = nil
         deviation = nil
         deviationProblem = nil
+        clearProbes()
+    }
+
+    func clearProbes() {
+        probeTask?.cancel()
+        hoveredProbe = nil
+        pinnedProbe = nil
+    }
+
+    /// The comparison at `p` at the play head; nil where nothing is compared or before the target is built.
+    func deviationReading(at p: Vec2) -> DeviationTarget.Reading? {
+        guard let cache = deviationCache, let session, rotaryAxis == nil else { return nil }
+        return cache.target.reading(at: p, grid: session.grid)
+    }
+
+    /// The pointer moved over the stock (nil: off it). The move that cut deepest is looked up once it rests a moment.
+    func hoverProbe(at p: Vec2?) {
+        probeTask?.cancel()
+        guard showDeviation, let p, deviationCache != nil else { hoveredProbe = nil; return }
+        hoveredProbe = DeviationProbe(point: p)
+        probeTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let self, var probe = self.hoveredProbe, probe.point == p else { return }
+            probe.hit = self.deepestCut(at: p)
+            probe.looked = true
+            self.hoveredProbe = probe
+        }
+    }
+
+    /// A click on the stock pins the probe there; a click on the same cell again unpins it.
+    func pinProbe(at p: Vec2) {
+        guard showDeviation, let cache = deviationCache else { return }
+        if let pinned = pinnedProbe, let a = deviationReading(at: pinned.point), let b = deviationReading(at: p),
+           a.column == b.column, a.row == b.row {
+            pinnedProbe = nil
+            return
+        }
+        guard cache.target.reading(at: p, grid: cache.end) != nil else { pinnedProbe = nil; return }
+        pinnedProbe = DeviationProbe(point: p, hit: deepestCut(at: p), looked: true)
+    }
+
+    /// The move that cut deepest at `p`'s cell centre in the whole job.
+    private func deepestCut(at p: Vec2) -> CutAttribution.Hit? {
+        guard let cache = deviationCache, let r = cache.target.reading(at: p, grid: cache.end) else { return nil }
+        return cache.attribution.deepest(at: cache.target.center(r.column, r.row))
+    }
+
+    /// The toolpath a probe's hit names.
+    func toolpathName(_ hit: CutAttribution.Hit) -> String? {
+        guard let cache = deviationCache, cache.toolpaths.indices.contains(hit.toolpath) else { return nil }
+        return cache.toolpaths[hit.toolpath].name
     }
 
     /// Builds the target for the simulation running now, then the finished job's summary, in the background.
@@ -62,6 +124,7 @@ extension Workspace {
         deviationCache = nil
         deviation = nil
         deviationProblem = nil
+        clearProbes()
         guard showDeviation, let session else { return }
         if let refusal = DeviationTarget.refusal(for: project) {
             deviationProblem = Self.problem(refusal)
@@ -80,7 +143,8 @@ extension Workspace {
                     let floor = DeviationMap.toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: session.grid.cellSize)
                     var end = session
                     end.runToEnd()
-                    return .success((DeviationCache(target: target, end: end.grid, toolpaths: toolpaths), floor))
+                    return .success((DeviationCache(target: target, end: end.grid, toolpaths: toolpaths,
+                                                    attribution: CutAttribution(toolpaths: toolpaths)), floor))
                 } catch {
                     return .failure(error)
                 }
@@ -167,6 +231,12 @@ struct DeviationLegend: View {
                 bands(state.tolerance, u)
                 Text("+ material left, − gouge").foregroundStyle(.secondary)
                 Text(limit(state, u)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let probe = workspace.pinnedProbe ?? workspace.hoveredProbe {
+                    Divider()
+                    DeviationProbeView(workspace: workspace, project: project, probe: probe, pinned: workspace.pinnedProbe != nil)
+                } else {
+                    Text("Point at the stock to read it; click to pin.").foregroundStyle(.secondary)
+                }
                 if state.report == nil {
                     HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Summing up the finished job…") }
                         .foregroundStyle(.secondary)
@@ -280,5 +350,55 @@ struct DeviationSummary: View {
         .font(.caption)
         .contentShape(Rectangle())
         .help(s.steep ? "Steep: estimated across the surface. Click to look at it." : "Click to look at it")
+    }
+}
+
+/// The probe's readout in the legend: the deviation at the play head, the target and stock heights, and the move that
+/// cut deepest there.
+struct DeviationProbeView: View {
+    @Bindable var workspace: Workspace
+    let project: Project
+    let probe: DeviationProbe
+    let pinned: Bool
+
+    private var u: LengthUnit { project.displayUnits }
+    private var d: Int { u == .inch ? 4 : 3 }
+    private func len(_ mm: Float) -> String { "\(u.format(Double(mm), decimals: d)) \(u.symbol)" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(pinned ? "Pinned" : "Under the pointer").bold()
+                Text(verbatim: "X \(u.format(probe.point.x, decimals: d)) Y \(u.format(probe.point.y, decimals: d))")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if pinned {
+                    Button { workspace.pinnedProbe = nil } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.borderless)
+                        .help("Unpin")
+                }
+            }
+            if let r = workspace.deviationReading(at: probe.point) {
+                let tol = Float(workspace.deviation?.tolerance ?? 0)
+                Text(verbatim: verdict(r, tol)).monospacedDigit()
+                if r.steep {
+                    Text(verbatim: "Steep: estimated across the surface; \(len(r.vertical)) straight down").foregroundStyle(.secondary)
+                }
+                Text(verbatim: "Model \(len(r.target)), stock \(len(r.height))\(r.kind == .surround ? " (outside the model: gouges only)" : "")")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                if let hit = probe.hit, let name = workspace.toolpathName(hit) {
+                    Text(verbatim: "Cut deepest in the job by \"\(name)\" move \(hit.move)").foregroundStyle(.secondary).lineLimit(2)
+                } else if !probe.looked {
+                    Text("Finding the move that cut it…").foregroundStyle(.tertiary)
+                }
+            } else {
+                Text("Not compared here").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func verdict(_ r: DeviationTarget.Reading, _ tol: Float) -> String {
+        if abs(r.value) <= tol { return "Within tolerance (\(r.value < 0 ? "−" : "+")\(len(abs(r.value))))" }
+        return r.value < 0 ? "Gouge: at least \(len(-r.value))" : "Left: \(len(r.value))"
     }
 }

@@ -92,6 +92,40 @@ public struct DeviationTarget: Sendable {
         return out
     }
 
+    /// One cell of the comparison, as the app's probe reads it under the pointer.
+    public struct Reading: Sendable, Equatable {
+        public var column: Int
+        public var row: Int
+        public var kind: Kind
+        /// The simulated stock's height there, mm.
+        public var height: Float
+        /// What it should be, mm.
+        public var target: Float
+        /// Height − target, mm: the vertical difference.
+        public var vertical: Float
+        /// The vertical difference times the slope's cosine (kept at or below 0 where only gouges count): `DeviationMap`'s
+        /// value for the cell, mm. + left, − gouge.
+        public var value: Float
+        /// Steeper than `DeviationMap.steepAngle`, so `value` is an estimate.
+        public var steep: Bool
+    }
+
+    /// The comparison at the cell whose centre is nearest `p` on `grid` (the simulation at any moment, on the cells this
+    /// target was built on); nil off the grid or where nothing is compared.
+    public func reading(at p: Vec2, grid: HeightGrid) -> Reading? {
+        guard grid.columns == columns, grid.rows == rows else { return nil }
+        let c = Int(((p.x - origin.x) / cellSize).rounded()), r = Int(((p.y - origin.y) / cellSize).rounded())
+        guard c >= 0, r >= 0, c < columns, r < rows else { return nil }
+        let i = index(c, r)
+        guard kind[i] != .none else { return nil }
+        let h = max(grid.heights[i], grid.floorZ)
+        let vertical = h - z[i]
+        var value = vertical * cosine[i]
+        if kind[i] == .surround { value = min(value, 0) }
+        let steep = cosine[i] < Float(cos(DeviationMap.steepAngle * .pi / 180))
+        return Reading(column: c, row: r, kind: kind[i], height: h, target: z[i], vertical: vertical, value: value, steep: steep)
+    }
+
     /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
     public static func roughingAllowance(_ project: Project) -> Double? {
         project.operations.compactMap { op -> Double? in

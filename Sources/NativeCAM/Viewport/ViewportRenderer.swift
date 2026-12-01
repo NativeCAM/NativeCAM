@@ -407,6 +407,36 @@ final class ViewportRenderer {
         return o + d * (camera.distance / denom)
     }
 
+    /// The point on the carved stock under a normalized-device-coordinate position (the deviation probe): the ray marched
+    /// over the height field, half a cell at a time, to the first cell it's at or below. Nil off the stock, on a rotary
+    /// blank, or with no height field.
+    func pickHeightField(ndc: SIMD2<Float>, aspect: Float) -> SIMD3<Float>? {
+        guard scene.rotary == nil, let hf = scene.heightField, hf.layers == 1, hf.columns >= 2, hf.rows >= 2,
+              hf.heights.count >= hf.columns * hf.rows, hf.cellSize > 0 else { return nil }
+        let (o, d) = camera.ray(ndc: ndc, aspect: aspect)
+        let cs = hf.cellSize, top: Float = 0, floor = hf.floorZ
+        // The stretch of the ray between the material top and its floor (a ray from above, the usual view).
+        guard d.z < -1e-5 else { return nil }
+        let t0 = max(0, (top - o.z) / d.z), t1 = (floor - o.z) / d.z
+        guard t1 > t0 else { return nil }
+        let horizontal = max(simd_length(SIMD2(d.x, d.y)), 1e-6)
+        let step = min(0.5 * cs / horizontal, (t1 - t0) / 4)
+        func height(_ p: SIMD3<Float>) -> Float? {
+            let c = Int(((p.x - hf.origin.x) / cs).rounded()), r = Int(((p.y - hf.origin.y) / cs).rounded())
+            guard c >= 0, r >= 0, c < hf.columns, r < hf.rows else { return nil }
+            return max(hf.heights[r * hf.columns + c], floor)
+        }
+        var t = t0
+        var n = 0
+        while t <= t1 + step, n < 200_000 {
+            let p = o + d * t
+            if let h = height(p), p.z <= h + 1e-4 { return SIMD3(p.x, p.y, h) }
+            t += step
+            n += 1
+        }
+        return nil
+    }
+
     // MARK: - Encoding
 
     private func frameUniforms(pixelSize: SIMD2<Float>) -> ViewportFrameUniforms {
