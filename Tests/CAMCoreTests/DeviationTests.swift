@@ -28,10 +28,17 @@ struct DeviationTests {
         session.runToEnd()
         let grid = session.grid
         let target = try DeviationTarget.build(project: p, job: job, grid: grid, against: against)
-        let floor = DeviationMap.toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: grid.cellSize)
+        let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: grid.cellSize)
         let map = DeviationMap(grid: grid, target: target, tolerance: tolerance ?? max(DeviationMap.defaultTolerance(p.displayUnits), floor))
         let report = DeviationReport(map: map, target: target, toleranceFloor: floor, toolpaths: toolpaths)
         return Compared(grid: grid, target: target, map: map, summary: map.summary(), report: report, toolpaths: toolpaths)
+    }
+
+    /// The catalog's shaped project with only its flutes on: a job the map has no target for yet.
+    static func onlyFluted() throws -> Project {
+        var p = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/shaped-v8.nativecam")))
+        for i in p.operations.indices { if case .fluting = p.operations[i].kind {} else { p.operations[i].enabled = false } }
+        return p
     }
 
     static func relief() throws -> Project {
@@ -72,12 +79,12 @@ struct DeviationTests {
     }
 
     @Test func aJobWithNothingToCompareIsRefused() throws {
-        // Only V-carved: no model and no 2.5D design to judge (`DeviationDesignTests` has the profiles, pockets and holes).
-        var sign = Project.demoSign()
-        for i in sign.operations.indices { if case .vcarve = sign.operations[i].kind {} else { sign.operations[i].enabled = false } }
-        let job = CAMEngine.generate(sign)
-        let grid = HeightGrid(stock: sign.stock)
-        #expect(throws: DeviationTarget.Refusal.nothing) { try DeviationTarget.build(project: sign, job: job, grid: grid) }
+        // Only fluted: no model and no 2.5D design to judge yet (`DeviationDesignTests` and `DeviationSlopeTests` have
+        // the profiles, pockets, holes, V-carves and prisms).
+        let fluted = try Self.onlyFluted()
+        let job = CAMEngine.generate(fluted)
+        let grid = HeightGrid(stock: fluted.stock)
+        #expect(throws: DeviationTarget.Refusal.nothing) { try DeviationTarget.build(project: fluted, job: job, grid: grid) }
         var rotary = try Self.relief()
         rotary.stock.rotary = RotaryStock()
         #expect(throws: DeviationTarget.Refusal.rotary) {
@@ -255,11 +262,9 @@ struct DeviationTests {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("deviation-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: out) }
-        // A job that's only V-carved has nothing to judge.
-        var carved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/sign-v1.nativecam")))
-        for i in carved.operations.indices { if case .vcarve = carved.operations[i].kind {} else { carved.operations[i].enabled = false } }
-        try carved.encoded().write(to: out.appendingPathComponent("carved.nativecam"))
-        let flat = try CLIImportTests.run(["sim", "<out>/carved.nativecam", "--fail-on-gouge"], out: out)
+        // A job that's only fluted has nothing to judge yet.
+        try Self.onlyFluted().encoded().write(to: out.appendingPathComponent("fluted.nativecam"))
+        let flat = try CLIImportTests.run(["sim", "<out>/fluted.nativecam", "--fail-on-gouge"], out: out)
         #expect(flat.status == 1 && flat.text.contains("nothing to compare"), "\(flat.text)")
         let rotary = try CLIImportTests.run(["sim", "projects/rotary-finish-v7.nativecam", "--deviation"], out: out)
         #expect(rotary.status == 1 && rotary.text.contains("rotary"))

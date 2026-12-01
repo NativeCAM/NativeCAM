@@ -18,8 +18,8 @@ struct DeviationDesignTests {
     }
 
     /// The demo sign, as designed: no gouge, every compared cell judged against the design, and each part of it where it
-    /// should be: the pocket's floor at its depth, the sign's face at the top, the V-carve and the waste round the sign not
-    /// compared.
+    /// should be: the pocket's floor at its depth, the sign's face at the top, the V-carved title compared, and the waste
+    /// round the sign not.
     @Test func theDesignedSignHasNoGouge() throws {
         let p = try Self.sign()
         #expect(DeviationTarget.refusal(for: p) == nil)
@@ -45,9 +45,10 @@ struct DeviationDesignTests {
         // The sign's face, between the plaque and the cut-out, stays at the top.
         let face = kind(at: Vec2(plaque.center.x, plaque.min.y - 20))
         #expect(face.0 == .part && face.1 == 0)
-        // The title is V-carved: not judged.
-        let title = p.shapes(for: p.operations[try Self.op(p, "V-carve title")]).flatMap { $0.polylines(tolerance: 0.01) }.bounds
-        #expect(kind(at: title.center).0 == .none)
+        // The title is V-carved: judged too (`DeviationSlopeTests`).
+        let title = p.shapes(for: p.operations[try Self.op(p, "V-carve title")]).flatMap { $0.polylines(tolerance: 0.01) }
+        let stroke = try #require(title.first { $0.isClosed })
+        #expect(kind(at: stroke.points[0]).0 == .part)
         // Outside the cut-out is waste.
         #expect(kind(at: Vec2(2, 2)).0 == .none)
     }
@@ -110,10 +111,9 @@ struct DeviationDesignTests {
         #expect(abs(g.deviation + pp.depth.cutDepth) < 0.05)
     }
 
-    /// Only what nothing designs is refused: a job that's only V-carved.
+    /// Only what nothing designs is refused: a job that's only fluted.
     @Test func aJobWithNoDesignToJudgeIsRefused() throws {
-        var p = try Self.sign()
-        for i in p.operations.indices where p.operations[i].name != "V-carve title" { p.operations[i].enabled = false }
+        let p = try DeviationTests.onlyFluted()
         #expect(DeviationTarget.refusal(for: p) == .nothing)
         #expect(throws: DeviationTarget.Refusal.nothing) {
             try DeviationTarget.build(project: p, job: CAMEngine.generate(p), grid: HeightGrid(stock: p.stock))

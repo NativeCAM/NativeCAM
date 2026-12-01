@@ -1,0 +1,198 @@
+import Foundation
+import Testing
+@testable import CAMCore
+
+/// The deviation map's sloped 2.5D targets (#256): a V-carve's surface (inlay pockets and plugs too) and a prism's,
+/// worked out from the drawn outline and the V-bit, judged for gouges only. Fixtures in `Fixtures/deviation/` (see its
+/// README).
+struct DeviationSlopeTests {
+    static func load(_ name: String) throws -> Project {
+        try Project.decode(Data(contentsOf: DeviationTests.dir.appendingPathComponent(name)))
+    }
+
+    static func index(of c: DeviationTests.Compared, at pt: Vec2) -> Int {
+        let col = Int(((pt.x - c.target.origin.x) / c.target.cellSize).rounded())
+        let row = Int(((pt.y - c.target.origin.y) / c.target.cellSize).rounded())
+        return c.target.index(col, row)
+    }
+
+    /// The worst (most negative) map value over cells where `include` holds; 0 when there's none.
+    static func worst(_ c: DeviationTests.Compared, where include: (Int) -> Bool) -> Float {
+        var w: Float = 0
+        for i in c.map.values.indices where include(i) && !c.map.values[i].isNaN { w = min(w, c.map.values[i]) }
+        return w
+    }
+
+    // MARK: Distances
+
+    /// A mitred corner is measured as a mitred offset's level sets are: past a square's corner, the larger of the two
+    /// perpendicular distances, not the distance to the corner; on the inner side of a corner, the nearer edge.
+    @Test func mitredCornersAreMeasuredAsTheirOffsets() {
+        let square = Polyline([Vec2(0, 0), Vec2(10, 0), Vec2(10, 10), Vec2(0, 10)], closed: true)
+        var mitred = DeviationTarget.LoopDistance(loops: [square], reach: 20, mitre: true)
+        var plain = DeviationTarget.LoopDistance(loops: [square], reach: 20, mitre: false)
+        let past = Vec2(13, 14)
+        #expect(abs(mitred.distance(past)! - 4) < 1e-9)
+        #expect(abs(plain.distance(past)! - 5) < 1e-9)
+        let inside = Vec2(8, 9)
+        #expect(abs(mitred.distance(inside)! - 1) < 1e-9)
+        #expect(abs(plain.distance(inside)! - 1) < 1e-9)
+        #expect(mitred.distance(Vec2(50, 50)) == nil)
+        // A spike sharper than the mitre limit isn't mitred: it's listed to be left out.
+        let spike = Polyline([Vec2(0, 0), Vec2(100, 4), Vec2(0, 8)], closed: true)
+        let d = DeviationTarget.LoopDistance(loops: [spike], reach: 5, mitre: true)
+        #expect(d.unmitred.contains { $0.distance(to: Vec2(100, 4)) < 1e-9 })
+    }
+
+    // MARK: V-carves
+
+    /// The demo sign's V-carved title: compared, clean, and its walls at the design depth (the distance in from the
+    /// outline over tan(half angle)) and slope.
+    @Test func theSignsTitleIsJudgedAgainstItsCarve() throws {
+        let p = try DeviationDesignTests.sign()
+        let c = try DeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty)
+        let k = try DeviationDesignTests.op(p, "V-carve title")
+        let op = p.operations[k]
+        guard case let .vcarve(vp) = op.kind else { Issue.record("not a V-carve"); return }
+        let t = op.tool.halfAngleTangent
+        let outline = p.shapes(for: op).flatMap { $0.polylines(tolerance: 0.01) }.filter(\.isClosed)
+        let inside = Model3DGenerator.regionMask(Region.build(from: outline, fill: .evenOdd),
+                                                 SurfaceGrid(origin: c.target.origin, cellSize: c.target.cellSize,
+                                                             columns: c.target.columns, rows: c.target.rows))
+        var walls = 0, wrong = 0, title = 0
+        let cap = vp.carveStartDepth + min(vp.carveFlatDepth ?? .infinity, min(op.tool.taperHeight, op.tool.fluteLength))
+        for i in c.target.kind.indices where inside[i] {
+            title += 1
+            guard c.target.kind[i] == .part else { continue }
+            let pt = c.target.center(i % c.target.columns, i / c.target.columns)
+            let d = outline.map { $0.closestPoint(to: pt).distance }.min()!
+            let want = min(vp.carveStartDepth + d / t, cap)
+            if want < cap - 0.01 && want > 0.01 {
+                walls += 1
+                if abs(Double(-c.target.z[i]) - want) > 1e-3 || abs(Double(c.target.cosine[i]) - t / (1 + t * t).squareRoot()) > 1e-4 {
+                    wrong += 1
+                }
+            }
+        }
+        #expect(title > 1000 && walls > title / 2)
+        #expect(wrong == 0)
+        // Clean with room to spare: no wall cell reads below half the tolerance.
+        #expect(Self.worst(c) { inside[$0] } > -Float(c.map.tolerance) / 2)
+        #expect(c.target.slopeFloor > 0 && abs(c.target.slopeFloor - DeviationTarget.slopeError(t)) < 1e-12)
+    }
+
+    /// A plunge 0.5 mm below a wall of the title: one gouge, there, named for the V-carve.
+    @Test func aVCarveCutTooDeepIsCaught() throws {
+        let p = try DeviationDesignTests.sign()
+        let clean = try DeviationTests.compare(p)
+        let k = try DeviationDesignTests.op(p, "V-carve title")
+        let index = try #require(clean.toolpaths.firstIndex { $0.id == p.operations[k].id })
+        let t = p.operations[k].tool.halfAngleTangent
+        // A point 1 mm in from the title's outline, on its wall.
+        let loop = try #require(p.shapes(for: p.operations[k]).flatMap { $0.polylines(tolerance: 0.01) }.first { $0.isClosed })
+        var found: Vec2?
+        search: for j in 0..<loop.count {
+            let a = loop.points[j], b = loop.points[(j + 1) % loop.count]
+            guard a.distance(to: b) > 3 else { continue }
+            let m = Vec2((a.x + b.x) / 2, (a.y + b.y) / 2), u = (b - a).normalized
+            for n in [Vec2(-u.y, u.x), Vec2(u.y, -u.x)] {
+                let q = Vec2(m.x + n.x, m.y + n.y)
+                let i = Self.index(of: clean, at: q)
+                if clean.target.kind[i] == .part, abs(Double(-clean.target.z[i]) - 1 / t) < 0.15 { found = q; break search }
+            }
+        }
+        let at = try #require(found)
+        let z = Double(clean.target.z[Self.index(of: clean, at: at)]) - 0.5
+        let (toolpaths, move) = DeviationTests.planted(clean.toolpaths, index: index, at: at, z: z)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        #expect(c.summary.gouges.count == 1)
+        let g = try #require(c.report.gouges.first)
+        // The plunge's cone has the wall's slope, so the gouge is as deep from the plunge out to the outline (1 mm) and a
+        // little past it: the worst cell can be anywhere along that.
+        #expect(Vec2(g.x, g.y).distance(to: at) < 1 + 0.5 * t + 2 * c.grid.cellSize)
+        #expect(g.deviation < -0.2)
+        #expect(g.toolpath == "V-carve title" && g.move == move)
+    }
+
+    /// An inlay's pocket and its plug (carved round the mirrored design, from the plug's own start depth), each clean.
+    @Test func anInlaysPocketAndPlugCompareClean() throws {
+        let pair = try Self.load("inlay-2d.nativecam")
+        for role in ["pocket", "plug"] {
+            var p = pair
+            for i in p.operations.indices { p.operations[i].enabled = p.operations[i].name.lowercased().contains(role) }
+            #expect(DeviationTarget.refusal(for: p) == nil)
+            let c = try DeviationTests.compare(p)
+            #expect(c.target.designCells > 10_000, "\(role)")
+            #expect(c.summary.gouges.isEmpty, "\(role): \(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        }
+    }
+
+    // MARK: Prisms
+
+    /// A diamond and a five-pointed star, prism carved: clean, the star's inside corners compared as valleys rising along
+    /// their bisectors (not as rounded corners, which would read as a gouge all along each valley).
+    @Test func prismsCompareCleanValleysIncluded() throws {
+        let p = try Self.load("prism-2d.nativecam")
+        let c = try DeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        let star = p.operations[try DeviationDesignTests.op(p, "Star")]
+        let loop = try #require(p.shapes(for: star).flatMap { $0.polylines(tolerance: 0.01) }.first)
+        let centre = loop.bounds.center
+        // The inside corners are the points nearest the centre; a little in from each along its bisector is compared.
+        let inner = loop.points.sorted { $0.distance(to: centre) < $1.distance(to: centre) }.prefix(5)
+        for v in inner {
+            let u = (centre - v).normalized
+            let i = Self.index(of: c, at: Vec2(v.x + 1.5 * u.x, v.y + 1.5 * u.y))
+            #expect(c.target.kind[i] == .part)
+        }
+    }
+
+    /// A plunge 0.5 mm below the star's slope: caught, named for the star.
+    @Test func aPrismCutTooDeepIsCaught() throws {
+        let p = try Self.load("prism-2d.nativecam")
+        let clean = try DeviationTests.compare(p)
+        let k = try DeviationDesignTests.op(p, "Star")
+        let index = try #require(clean.toolpaths.firstIndex { $0.id == p.operations[k].id })
+        let loop = try #require(p.shapes(for: p.operations[k]).flatMap { $0.polylines(tolerance: 0.01) }.first)
+        let tipPoint = loop.points.max { $0.distance(to: loop.bounds.center) < $1.distance(to: loop.bounds.center) }!
+        let u = (loop.bounds.center - tipPoint).normalized
+        let at = Vec2(tipPoint.x + 6 * u.x, tipPoint.y + 6 * u.y)
+        let z = Double(clean.target.z[Self.index(of: clean, at: at)]) - 0.5
+        let (toolpaths, move) = DeviationTests.planted(clean.toolpaths, index: index, at: at, z: z)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        #expect(c.summary.gouges.count == 1)
+        let g = try #require(c.report.gouges.first)
+        #expect(Vec2(g.x, g.y).distance(to: at) < 2 * c.grid.cellSize)
+        #expect(g.toolpath == "Star" && g.move == move)
+    }
+
+    // MARK: The command line
+
+    /// The posted sign with a dip 0.02" below the title's floor written into the file: `--fail-on-gouge` exits 1 and
+    /// names the dip's line.
+    @Test(.enabled(if: DeviationTests.cliBuilt)) func aDipInThePostedTitleIsNamedByLine() throws {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("deviation-slope-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: out) }
+        let post = try CLIImportTests.run(["post", "deviation/sign-2d.nativecam", "-o", "<out>/sign.tap"], out: out)
+        #expect(post.status == 0, "\(post.text)")
+        var lines = try String(contentsOf: out.appendingPathComponent("sign.tap"), encoding: .utf8).components(separatedBy: "\n")
+        let start = try #require(lines.firstIndex { $0.hasPrefix("(Toolpath: V-carve title") })
+        // A feed move along the carve's floor (a line with no Z word), at the depth the last Z word set.
+        func depth(_ line: String) -> Double? {
+            guard let r = line.range(of: "Z-") else { return nil }
+            return Double(line[r.upperBound...].prefix { "0123456789.".contains($0) })
+        }
+        let k = try #require(lines.indices.first { $0 > start && lines[$0].hasPrefix("G01 X") && !lines[$0].contains("Z") })
+        let z = try #require((start..<k).reversed().lazy.compactMap { depth(lines[$0]) }.first)
+        lines.insert(contentsOf: [String(format: "G01 Z-%.4f", z + 0.02), String(format: "G01 Z-%.4f", z)], at: k + 1)
+        try lines.joined(separator: "\n").write(to: out.appendingPathComponent("dip.tap"), atomically: true, encoding: .utf8)
+        let t = try CLIImportTests.run(["sim", "<out>/dip.tap", "--project", "deviation/sign-2d.nativecam", "--fail-on-gouge"], out: out)
+        #expect(t.status == 1, "\(t.text)")
+        #expect(t.text.contains("(line \(k + 2))"), "\(t.text)")
+        #expect(t.text.contains("[error] 1 gouge(s) beyond the tolerance"), "\(t.text)")
+        let prism = try CLIImportTests.run(["sim", "deviation/prism-2d.nativecam", "--fail-on-gouge"], out: out)
+        #expect(prism.status == 0, "\(prism.text)")
+    }
+}

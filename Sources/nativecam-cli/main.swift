@@ -1361,7 +1361,7 @@ func simDeviation(project: Project, job: JobResult, grid: HeightGrid, toolpaths:
     do { target = try DeviationTarget.build(project: project, job: job, grid: grid, against: against) } catch {
         fail("Deviation: \(error)")
     }
-    let floor = DeviationMap.toleranceFloor(tools: target.tools, toolpaths: toolpaths, cellSize: grid.cellSize)
+    let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: grid.cellSize)
     var tolerance = max(DeviationMap.defaultTolerance(u), floor)
     if let text = option("--tolerance", in: args) {
         guard let v = Double(text), v > 0 else { fail("--tolerance takes a length in \(u.symbol)") }
