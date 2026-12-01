@@ -1,0 +1,82 @@
+(NATIVECAM CHIP-LOAD LADDER: 7 slots with 1/4in Upcut End Mill in hardwood, from below the end-mill)
+(chart's chip loads to above them. A REAL CUT: use scrap.)
+(Scrap at least 5.875 x 5 in and 0.75 in thick, clamped clear of the slots, with a straight front)
+(edge.)
+(Zero X and Y at the scrap's front-left corner, and Z on its top as for any job. Each slot plunges in)
+(front of the scrap and cuts 0.125 in deep into it from the front edge; rung 1 is on the left.)
+(Listen to each rung and keep its chips: the recording sheet lists each rung's feed, speed and chip)
+(load.)
+(The top rung is capped at the machine's highest feed of 200 in/min: 0.0100 in/tooth at 10000 RPM,)
+(the spindle's lowest speed, inside the chart's 0.0080 in/tooth to 0.0110 in/tooth. The 7 rungs step)
+(up to it from 0.0048 in/tooth.)
+(NativeCAM chip-load ladder)
+(Post: LinuxCNC - NativeCAM 0.1)
+(Created: 2027-01-15 08:00)
+(Machine: Custom, spindle)
+(Tool changes: M6)
+(Material: Scrap hardwood X5.8750 Y5.0000 Z0.7500 in)
+(Z zero: Material top  XY zero: Lower left)
+(Safe Z 0.5000)
+(T1 1/4in Upcut End Mill D0.2500)
+G90 G94 G17
+G20
+G91.1
+G64 P0.0004
+(Change to T1 1/4in Upcut End Mill)
+T1 M6
+G43 H1
+S10000 M3
+(Rung 1: 0.0048 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X1.0000 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F96.0
+G0 Z0.5000
+(Rung 2: 0.0054 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X1.6250 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F108.5
+G0 Z0.5000
+(Rung 3: 0.0061 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X2.2500 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F122.6
+G0 Z0.5000
+(Rung 4: 0.0069 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X2.8750 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F138.6
+G0 Z0.5000
+(Rung 5: 0.0078 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X3.5000 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F156.6
+G0 Z0.5000
+(Rung 6: 0.0089 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X4.1250 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F177.0
+G0 Z0.5000
+(Rung 7: 0.0100 in/tooth at 10000 RPM T1)
+G0 Z0.5000
+G0 X4.7500 Y-0.2500
+G0 Z0.1000
+G1 Z-0.1250 F50.0
+G1 Y4.0000 F200.0
+G0 Z0.5000
+G0 Z1.0000
+G0 X0.0000 Y0.0000
+M5
+M9
+M30

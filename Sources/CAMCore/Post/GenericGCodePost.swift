@@ -137,13 +137,7 @@ public struct GenericGCodePost: PostProcessor {
                     currentRPM = nil
                 }
                 w.line("M5")
-                // The whole message, however long: on a controller with a line limit, over several comment lines.
-                if dialect.showsMessages {
-                    w.comment("MSG,\(message)")
-                    if let limit = dialect.maxLineLength, message.count + 6 > limit { w.wrappedComment(message) }
-                } else {
-                    w.wrappedComment(message)
-                }
+                stopMessage(message, writer: &w)
                 w.line("M0")
             }
             if toolChanged {
@@ -178,7 +172,7 @@ public struct GenericGCodePost: PostProcessor {
                     w.line("M5")
                     currentRPM = nil
                 }
-                w.comment(dialect.showsMessages ? "MSG,\(message)" : message)
+                stopMessage(message, writer: &w)
                 w.line("M0")
             }
             let rpm = machine.spindle == .vfdSpindle ? machine.clampRPM(tp.spindleRPM) : tp.spindleRPM
@@ -256,6 +250,18 @@ public struct GenericGCodePost: PostProcessor {
         // At least 3 s, whatever the machine's spin-up dwell: NativeCAM turned the spindle off for this stop.
         w.line(dwell(Restart.stopDwell(machine)))
         w.line("G0 Z\(fmt(round(safe)))")
+    }
+
+    /// The message of a stop the operator works at the material for (a tile's dowels, side B's turn-over), whole however
+    /// long (#258): on a controller with a line limit it goes over several comment lines rather than being cut short. A
+    /// controller that shows `(MSG,…)` on screen gets that line as well, cut to fit, before the whole text.
+    private func stopMessage(_ message: String, writer w: inout Writer) {
+        if dialect.showsMessages {
+            w.comment("MSG,\(message)")
+            if let limit = dialect.maxLineLength, message.count + 6 > limit { w.wrappedComment(message) }
+        } else {
+            w.wrappedComment(message)
+        }
     }
 
     private func toolChange(_ tp: Toolpath, first: Bool, frame: RotaryFrame, writer w: inout Writer) {

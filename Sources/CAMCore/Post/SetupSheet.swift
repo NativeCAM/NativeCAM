@@ -137,7 +137,8 @@ public enum SetupSheet {
             }
             h += content(project: s.project, job: s.job, gcodeFile: mine.isEmpty ? nil : mine.joined(separator: ", "), checks: [],
                          date: date, listChecks: false)
-            h += sheetPreview(project: s.project, job: s.job)
+            // Side A's map marks the registration holes it bores first; side B's shows the dowels as keep-outs.
+            h += sheetPreview(project: s.project, job: s.job, holes: s.side == .a ? dowels : [], holeRadius: flip.dowels.radius)
             h += "</section>\n"
         }
         return h
@@ -187,7 +188,8 @@ public enum SetupSheet {
             svg += "<circle cx=\"\(n(p.x))\" cy=\"\(n(fy(p.y)))\" r=\"\(n(max(flip.dowels.radius, stroke * 3)))\" fill=\"#222\"/>\n"
             svg += "<text x=\"\(n(p.x + stroke * 6))\" y=\"\(n(fy(p.y) - stroke * 6))\" font-size=\"\(n(max(w, hgt) / 30))\">\(i + 1)</text>\n"
         }
-        svg += "<text x=\"\(n(w / 2))\" y=\"\(n(hgt / 2))\" font-size=\"\(n(max(w, hgt) / 18))\" text-anchor=\"middle\" fill=\"#555\">Side A up</text>\n"
+        // In a quarter of the board, clear of the turn line through its middle either way (#263).
+        svg += "<text x=\"\(n(w / 4))\" y=\"\(n(hgt / 4))\" font-size=\"\(n(max(w, hgt) / 18))\" text-anchor=\"middle\" dominant-baseline=\"central\" fill=\"#555\">Side A up</text>\n"
         svg += "</svg>\n<p>Turn the board over \(esc(flip.axis.turn)): about the dashed line, as the arrow shows. Side B is then up, "
             + "and the board lies on its own footprint.</p>\n"
         return svg
@@ -290,7 +292,10 @@ public enum SetupSheet {
     }
 
     /// `labels`: part IDs, drawn at their points (#179).
-    static func sheetPreview(project: Project, job: JobResult, labels: [(at: Vec2, room: Double, text: String)] = []) -> String {
+    /// `holes`: holes to mark as filled circles, such as the registration holes side A bores (#263), whose pecked
+    /// plunges draw nothing as cuts.
+    static func sheetPreview(project: Project, job: JobResult, labels: [(at: Vec2, room: Double, text: String)] = [],
+                             holes: [Vec2] = [], holeRadius: Double = 0) -> String {
         let stock = project.stock
         let pad = max(stock.width, stock.height) * 0.03
         let lo = Vec2(-pad, -pad), hi = Vec2(stock.width + pad, stock.height + pad)
@@ -323,6 +328,9 @@ public enum SetupSheet {
             }
         }
         if !d.isEmpty { s += "<path d=\"\(d)\" fill=\"none\" stroke=\"#0b4fb3\" stroke-width=\"\(n(stroke * 1.5))\"/>\n" }
+        for p in holes {
+            s += "<circle cx=\"\(n(p.x))\" cy=\"\(n(y(p.y)))\" r=\"\(n(max(holeRadius, stroke * 3)))\" fill=\"#0b4fb3\"/>\n"
+        }
         let zero = stock.originPoint
         let arm = max(size.x, size.y) / 60
         if !labels.isEmpty {
@@ -764,6 +772,12 @@ public enum SetupSheet {
         if !clamps.isEmpty {
             h += "<h2>Clamps and keep-out areas</h2>\n<ul>\n"
             for c in clamps {
+                // Side B's dowels (#263): their length isn't known, so no height; links cross them at safe Z.
+                if FlipRegistration.isDowel(c.id) {
+                    h += "<li>\(esc(c.name)): a dowel standing in a registration hole, near X \(len(stock.toWork(Vec3(c.position, 0)).x)), "
+                        + "Y \(len(stock.toWork(Vec3(c.position, 0)).y)). Its height isn't known, so links cross it at safe Z.</li>\n"
+                    continue
+                }
                 h += "<li>\(esc(c.name)): \(len(c.keepOutHeight ?? 0)) tall, near X \(len(stock.toWork(Vec3(c.position, 0)).x)), Y \(len(stock.toWork(Vec3(c.position, 0)).y))</li>\n"
             }
             h += "</ul>\n"

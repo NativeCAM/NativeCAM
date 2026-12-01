@@ -39,6 +39,20 @@ The sloped 2.5D surfaces (#256, `DeviationSlopeTests`):
 - `inlay-2d.nativecam`: the catalog's `projects/inlay-v6.nativecam` with both sides turned on. Its pocket and its plug
   (carved round the mirrored design from the plug's start depth), each run on its own, are clean.
 - `prism-2d.nativecam`: the catalog's `projects/shaped-v8.nativecam` with only its diamond prism on, and a five-pointed
-  star added as a full prism. Clean, the star's inside corners compared as valleys rising along their bisectors (measured
+  star added as a full prism. The star isn't a job to cut: at 0.8142" it's deeper than the 60° 1/2" V-bit reaches
+  (0.4330") and goes into the spoilboard, so `post` warns three times. It's kept as the capped-slope case, the slopes
+  stopping at a step where the bit runs out of V; `prism-cut-2d.nativecam` is the one to cut. Clean, the star's inside corners compared as valleys rising along their bisectors (measured
   as rounded corners instead, they'd read as gouges about 1.8 mm deep along each valley). A plunge 0.5 mm below the
   star's slope is caught and named for "Star".
+- `prism-cut-2d.nativecam` (#266): the same with a smaller star (14 mm to its points, 5.5 mm to its inside corners), a
+  full prism the bit reaches. `post` writes it with no warning, and it and its posted file compare clean.
+- `chamfer-2d.nativecam`: the catalog's `projects/chamfer-v19.nativecam` (a hexagon bevelled on both sides with an
+  overcut, from a 0.05" start depth, and a cove form bit's round-nose chamfer round the board) with four 20 mm squares
+  bevelled 2 mm wide by a 90° V-bit: top edge outside with sharp corners and with rounded ones, bottom edge inside, and
+  bottom edge on both sides. Clean, and past the sharp square's corner the target is the mitred hip, past the rounded
+  one the cone round the corner. A plunge 0.5 mm below the sharp square's bevel is caught and named.
+- `edge-profile-2d.nativecam`: the catalog's `projects/edge-profile-v18.nativecam` with the catalog's ogee bit (from
+  `projects/bit-shapes-v15.nativecam`) round the outside in place of the roundover, on a ramp entry at the chip-load
+  chart's feed, so `post` writes it with no warning. Clean, the waste beside the board and the opening's slug (crossed by
+  the passes' leads and the cut-out's) not compared. A plunge 0.5 mm below the ogee, on the part, is caught and named.
+  The tests also compare the catalog's roundover project and `../edge-profile/inside-corner-sharper.nativecam` clean.
