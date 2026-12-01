@@ -1,0 +1,83 @@
+'NATIVECAM CHIP-LOAD LADDER: 7 slots with 1/4in Upcut End Mill in hardwood, from below the end-mill
+'chart's chip loads to above them. A REAL CUT: use scrap.
+'Scrap at least 5.875 x 5 in and 0.75 in thick, clamped clear of the slots, with a straight front
+'edge.
+'Zero X and Y at the scrap's front-left corner, and Z on its top as for any job. Each slot plunges in
+'front of the scrap and cuts 0.125 in deep into it from the front edge; rung 1 is on the left.
+'Listen to each rung and keep its chips: the recording sheet lists each rung's feed, speed and chip
+'load.
+'The top rung is capped at the machine's highest feed of 240 in/min: 0.0133 in/tooth at 9000 RPM, the
+'spindle's lowest speed, above the chart's 0.0080 in/tooth to 0.0110 in/tooth. The 7 rungs step up to
+'it from 0.0048 in/tooth.
+'NativeCAM chip-load ladder
+'Post: ShopBot OpenSBP - NativeCAM 0.1
+'Created: 2027-01-15 08:00
+'Material: Scrap hardwood X5.8750 Y5.0000 Z0.7500 in
+'Z zero: Material top  XY zero: Lower left
+'T1 1/4in Upcut End Mill
+IF %(25)=1 THEN GOTO UNIT_ERROR
+SA
+JS,6.000,4.000
+'Load T1 1/4in Upcut End Mill and zero Z before starting
+TR,9000
+C6
+'Rung 1: 0.0048 in/tooth at 9000 RPM T1
+JZ,0.5000
+J2,1.0000,-0.2500
+JZ,0.1000
+MS,0.833,0.833
+MZ,-0.1250
+MS,1.440,0.833
+M2,1.0000,4.0000
+JZ,0.5000
+'Rung 2: 0.0057 in/tooth at 9000 RPM T1
+J2,1.6250,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,1.707,0.833
+M2,1.6250,4.0000
+JZ,0.5000
+'Rung 3: 0.0067 in/tooth at 9000 RPM T1
+J2,2.2500,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,2.025,0.833
+M2,2.2500,4.0000
+JZ,0.5000
+'Rung 4: 0.0080 in/tooth at 9000 RPM T1
+J2,2.8750,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,2.400,0.833
+M2,2.8750,4.0000
+JZ,0.5000
+'Rung 5: 0.0095 in/tooth at 9000 RPM T1
+J2,3.5000,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,2.845,0.833
+M2,3.5000,4.0000
+JZ,0.5000
+'Rung 6: 0.0112 in/tooth at 9000 RPM T1
+J2,4.1250,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,3.373,0.833
+M2,4.1250,4.0000
+JZ,0.5000
+'Rung 7: 0.0133 in/tooth at 9000 RPM T1
+J2,4.7500,-0.2500
+JZ,0.1000
+MZ,-0.1250
+MS,4.000,0.833
+M2,4.7500,4.0000
+JZ,0.5000
+JZ,1.0000
+J2,0.0000,0.0000
+C7
+END
+
+UNIT_ERROR:
+'This file is in inches; set ShopBot to inches and run it again.
+PAUSE
+END

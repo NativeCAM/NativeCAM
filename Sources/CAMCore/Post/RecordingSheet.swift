@@ -82,6 +82,7 @@ public enum RecordingSheet {
             """
             for r in program.rungs {
                 let chart = r.chart.label + (r.recommended ? " (nearest the recommendation)" : "")
+                    + (r.capped ? " (capped at the machine's highest feed)" : "")
                 h += "<tr><td>\(r.number)\(program.rungs.contains { $0.row > 1 } ? " (row \(r.row))" : "")</td>"
                     + "<td class=\"num\">\(esc(u.format(r.x, decimals: u == .inch ? 3 : 1)))</td>"
                     + "<td class=\"num\">\(esc(Calibration.feed(r.feed, u)))</td><td class=\"num\">\(Int(r.rpm)) RPM</td>"
