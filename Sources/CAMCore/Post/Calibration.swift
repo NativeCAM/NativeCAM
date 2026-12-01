@@ -93,9 +93,9 @@ public enum Calibration {
         public var setup: [String]
         /// Errors and warnings from `GCodeCheck` and `verify`; empty when the file passed.
         public var issues: [GCodeCheck.Issue]
-        /// How the program was fitted to the machine (#259): what the operator has to set before running it, such as
-        /// the ladder's shorter stickout on a short Z axis. An info line each, wherever the program is written; empty
-        /// when it wasn't fitted.
+        /// How the program was fitted to the machine (#259, #260): what the operator has to know or set before running
+        /// it, such as the ladder's shorter stickout on a short Z axis or its top rung capped at the machine's highest
+        /// feed. An info line each, wherever the program is written; empty when it wasn't fitted.
         public var fit: [String] = []
         /// The area the program stays in, mm, from the XY zero at its front-left corner (nil on the rotary check).
         public var window: Vec2?
@@ -181,6 +181,15 @@ public enum Calibration {
     }
 
     /// Rounds a feed to the precision the posts write it at (0.1 in/min, 1 mm/min), in mm/min.
+    /// The feed rounded down as written: never above `mmPerMin`.
+    static func flooredFeed(_ mmPerMin: Double, _ u: LengthUnit) -> Double {
+        let p = u == .inch ? 10.0 : 1.0
+        return u.toMM((u.fromMM(mmPerMin) * p + 1e-9).rounded(.down) / p)
+    }
+
+    /// The smallest step between a capped row's rungs (#260): 10% in chip load, enough to tell them apart.
+    static let ladderStep = 1.1
+
     static func roundedFeed(_ mmPerMin: Double, _ u: LengthUnit) -> Double {
         let p = u == .inch ? 10.0 : 1.0
         return u.toMM((u.fromMM(mmPerMin) * p).rounded() / p)
@@ -766,6 +775,8 @@ public enum Calibration {
         public var chart: Chart
         /// The rung nearest the chart's recommended chip.
         public var recommended: Bool
+        /// The row's top rung, held to the machine's highest feed (#260).
+        public var capped = false
         public var id: Int { number }
     }
 
@@ -821,24 +832,49 @@ public enum Calibration {
         let slot = u == .inch ? 4.inch : 100
         let entry = -(tool.diameter / 2 + (u == .inch ? 0.125.inch : 3))
         var rungs: [Rung] = []
-        var dropped = 0
+        // On a machine whose highest feed is too slow for the thickest rung, even at the lowest speed it allows (#260),
+        // the row's top rung is held to that feed and the rungs are spread up to it from the same bottom rung, at least
+        // `ladderStep` apart, so the ladder still reaches into the chart where the feed allows. A row with room for fewer
+        // than three rungs is left out; with none left, the ladder is refused.
+        let topFeed = flooredFeed(m.maxFeedRate, u)
+        func chart(_ chip: Double) -> Rung.Chart {
+            chip < reading.range.lowerBound - 1e-9 ? .below : chip > reading.range.upperBound + 1e-9 ? .above : .inside
+        }
+        var capNotes: [String] = [], leftOut: [String] = []
         var x = margin
         for (r, rpm) in rpms.enumerated() {
-            if r > 0 { x += pitch }
-            for chip in chips {
-                let feed = roundedFeed(chip * z * rpm, u)
-                if feed > m.maxFeedRate + 1e-6 { dropped += 1; continue }
+            var rowChips = chips
+            let capped = roundedFeed(chips[chips.count - 1] * z * rpm, u) > m.maxFeedRate + 1e-6
+            if capped {
+                let top = topFeed / (z * rpm)
+                let n = top > chips[0] ? min(options.rungs, Int((log(top / chips[0]) / log(ladderStep) + 1e-9).rounded(.down)) + 1) : 0
+                let at = "\(Int(rpm)) RPM\(rpm <= m.minRPM + 1e-6 ? ", the spindle's lowest speed" : "")"
+                guard n >= 3 else {
+                    leftOut.append("At \(at), the machine's highest feed of \(feed(m.maxFeedRate, u)) is \(chipText(top, u)) with this "
+                        + "\(Int(z))-flute bit: too thin a chip to step up to the \(reading.chart.label)'s \(chipText(reading.range.lowerBound, u)) "
+                        + "to \(chipText(reading.range.upperBound, u)).")
+                    continue
+                }
+                rowChips = (0..<n).map { chips[0] * pow(top / chips[0], Double($0) / Double(n - 1)) }
+                let relation = switch chart(top) {
+                case .below: "below the chart's \(chipText(reading.range.lowerBound, u)) to \(chipText(reading.range.upperBound, u))"
+                case .inside: "inside the chart's \(chipText(reading.range.lowerBound, u)) to \(chipText(reading.range.upperBound, u))"
+                case .above: "above the chart's \(chipText(reading.range.lowerBound, u)) to \(chipText(reading.range.upperBound, u))"
+                }
+                capNotes.append("The top rung\(rpms.count > 1 ? " at \(Int(rpm)) RPM" : "") is capped at the machine's highest feed of "
+                    + "\(feed(topFeed, u)): \(chipText(top, u)) at \(at), \(relation). The \(n) rungs step up to it from \(chipText(chips[0], u)).")
+            }
+            if !rungs.isEmpty { x += pitch }
+            for (k, chip) in rowChips.enumerated() {
+                let top = capped && k == rowChips.count - 1
+                let feed = top ? topFeed : min(roundedFeed(chip * z * rpm, u), topFeed)
                 let written = feed / (z * rpm)
-                let chart: Rung.Chart = written < reading.range.lowerBound - 1e-9 ? .below
-                    : written > reading.range.upperBound + 1e-9 ? .above : .inside
-                rungs.append(Rung(number: rungs.count + 1, row: r + 1, x: x, feed: feed, rpm: rpm, chipLoad: written, chart: chart,
-                                  recommended: false))
+                rungs.append(Rung(number: rungs.count + 1, row: r + 1, x: x, feed: feed, rpm: rpm, chipLoad: written, chart: chart(written),
+                                  recommended: false, capped: top))
                 x += pitch
             }
         }
-        guard !rungs.isEmpty else {
-            throw Refused("Every rung would be faster than the machine's highest feed of \(feed(m.maxFeedRate, u)).")
-        }
+        guard !rungs.isEmpty else { throw Refused(leftOut.joined(separator: " ") + " A bit with fewer flutes takes a thicker chip at the same feed.") }
         for row in Set(rungs.map(\.row)) {
             let inRow = rungs.indices.filter { rungs[$0].row == row }
             if let best = inRow.min(by: { abs(log(rungs[$0].chipLoad / reading.target)) < abs(log(rungs[$1].chipLoad / reading.target)) }) {
@@ -896,10 +932,9 @@ public enum Calibration {
             "Zero X and Y at the scrap's front-left corner, and Z on its top as for any job. Each slot plunges in front of the scrap and cuts "
                 + "\(length(depth, u)) deep into it from the front edge; rung 1 is on the left.",
             "Listen to each rung and keep its chips: the recording sheet lists each rung's feed, speed and chip load.",
-        ] + (shortZ.map { ["Fitted to the machine's Z travel: the clearance and park are \(length($0.clearance, u)) above the scrap, "
+        ] + capNotes + leftOut.map { "Left out: " + $0 } + (shortZ.map { ["Fitted to the machine's Z travel: the clearance and park are \(length($0.clearance, u)) above the scrap, "
                 + "and the program expects the bit to stick out \(length(tool.stickout, u)) from the collet. Set the bit that way "
                 + "before you run it."] } ?? [])
-            + (dropped > 0 ? ["\(dropped) rung\(dropped == 1 ? " is" : "s are") left out: faster than the machine's highest feed of \(feed(m.maxFeedRate, u))."] : [])
         guard let post = post(project, date: date, timeZone: timeZone) else {
             throw Refused(PostProcessors.unavailableReason(for: m) ?? "No post for \(m.controllerLabel).")
         }
@@ -911,8 +946,9 @@ public enum Calibration {
         program.issues = check(program)
         // The checks passed on the shorter stickout: with the bit out further, the park can be past the top of the Z
         // travel, so the operator is told, not only in the file's header (#259).
+        program.fit = capNotes + leftOut.map { "Left out: " + $0 }
         if let shortZ {
-            program.fit = ["Fitted to the machine's Z travel: set the bit to stick out \(length(tool.stickout, u)) from the collet. "
+            program.fit += ["Fitted to the machine's Z travel: set the bit to stick out \(length(tool.stickout, u)) from the collet. "
                 + "The program parks and clears \(length(shortZ.clearance, u)) above the scrap"
                 + (thickness < fullThickness - 1e-9 ? ", and the scrap must be no more than \(length(thickness, u)) thick." : ".")]
         }

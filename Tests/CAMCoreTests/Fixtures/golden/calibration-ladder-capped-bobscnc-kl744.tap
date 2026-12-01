@@ -1,0 +1,81 @@
+(NATIVECAM CHIP-LOAD LADDER: 7 slots with 1/4in Upcut End Mill in hardwood,)
+(from below the end-mill chart's chip loads to above them. A REAL CUT: use)
+(scrap.)
+(Scrap at least 155 x 125 mm and 18 mm thick, clamped clear of the slots, with)
+(a straight front edge.)
+(Zero X and Y at the scrap's front-left corner, and Z on its top as for any)
+(job. Each slot plunges in front of the scrap and cuts 3.175 mm deep into it)
+(from the front edge; rung 1 is on the left.)
+(Listen to each rung and keep its chips: the recording sheet lists each rung's)
+(feed, speed and chip load.)
+(The top rung is capped at the machine's highest feed of 10160 mm/min: 0.318)
+(mm/tooth at 16000 RPM, the spindle's lowest speed, above the chart's 0.203)
+(mm/tooth to 0.279 mm/tooth. The 7 rungs step up to it from 0.122 mm/tooth.)
+(NativeCAM chip-load ladder)
+(Post: Grbl - NativeCAM 0.1)
+(Created: 2027-01-15 08:00)
+(Machine: Custom, router)
+(Tool changes: M0 pause, change the bit, re-zero Z, resume)
+(Material: Scrap hardwood X155.000 Y125.000 Z18.000 mm)
+(Z zero: Material top  XY zero: Lower left)
+(Safe Z 12.700)
+(T1 1/4in Upcut End Mill D6.350)
+G90 G94 G17
+G21
+(Load T1 1/4in Upcut End Mill and zero Z before starting)
+(Set router speed dial to about 16000 RPM)
+S16000 M3
+(Rung 1: 0.122 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X25.000 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F3901
+G0 Z12.700
+(Rung 2: 0.143 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X41.350 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F4576
+G0 Z12.700
+(Rung 3: 0.168 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X57.700 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F5368
+G0 Z12.700
+(Rung 4: 0.197 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X74.050 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F6296
+G0 Z12.700
+(Rung 5: 0.231 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X90.400 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F7385
+G0 Z12.700
+(Rung 6: 0.271 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X106.750 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F8662
+G0 Z12.700
+(Rung 7: 0.318 mm/tooth at 16000 RPM T1)
+G0 Z12.700
+G0 X123.100 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F10160
+G0 Z12.700
+G0 Z25.400
+G0 X0.000 Y0.000
+M5
+M9
+M30

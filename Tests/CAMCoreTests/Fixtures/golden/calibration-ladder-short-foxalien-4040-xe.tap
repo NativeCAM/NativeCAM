@@ -1,23 +1,25 @@
-(NATIVECAM CHIP-LOAD LADDER: 2 slots with 1/4in Upcut End Mill in hardwood,)
+(NATIVECAM CHIP-LOAD LADDER: 4 slots with 1/4in Upcut End Mill in hardwood,)
 (from below the end-mill chart's chip loads to above them. A REAL CUT: use)
 (scrap.)
-(Scrap at least 70 x 125 mm and no more than 18 mm thick, clamped clear of the)
-(slots, with a straight front edge.)
+(Scrap at least 105 x 125 mm and no more than 18 mm thick, clamped clear of)
+(the slots, with a straight front edge.)
 (Zero X and Y at the scrap's front-left corner, and Z on its top as for any)
 (job. Each slot plunges in front of the scrap and cuts 3.175 mm deep into it)
 (from the front edge; rung 1 is on the left.)
 (Listen to each rung and keep its chips: the recording sheet lists each rung's)
 (feed, speed and chip load.)
+(The top rung is capped at the machine's highest feed of 2000 mm/min: 0.167)
+(mm/tooth at 6000 RPM, the spindle's lowest speed, below the chart's 0.203)
+(mm/tooth to 0.279 mm/tooth. The 4 rungs step up to it from 0.122 mm/tooth.)
 (Fitted to the machine's Z travel: the clearance and park are 5 mm above the)
 (scrap, and the program expects the bit to stick out 32 mm from the collet.)
 (Set the bit that way before you run it.)
-(5 rungs are left out: faster than the machine's highest feed of 2000 mm/min.)
 (NativeCAM chip-load ladder)
 (Post: Grbl - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
 (Machine: Custom, spindle)
 (Tool changes: M0 pause, change the bit, re-zero Z, resume)
-(Material: Scrap hardwood X70.000 Y125.000 Z18.000 mm)
+(Material: Scrap hardwood X105.000 Y125.000 Z18.000 mm)
 (Z zero: Material top  XY zero: Lower left)
 (Safe Z 5.000)
 (T1 1/4in Upcut End Mill D6.350)
@@ -32,12 +34,26 @@ G0 Z2.540
 G1 Z-3.175 F1270
 G1 Y100.000 F1463
 G0 Z5.000
-(Rung 2: 0.148 mm/tooth at 6000 RPM T1)
+(Rung 2: 0.135 mm/tooth at 6000 RPM T1)
 G0 Z5.000
 G0 X41.350 Y-6.175
 G0 Z2.540
 G1 Z-3.175 F1270
-G1 Y100.000 F1777
+G1 Y100.000 F1624
+G0 Z5.000
+(Rung 3: 0.150 mm/tooth at 6000 RPM T1)
+G0 Z5.000
+G0 X57.700 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F1802
+G0 Z5.000
+(Rung 4: 0.167 mm/tooth at 6000 RPM T1)
+G0 Z5.000
+G0 X74.050 Y-6.175
+G0 Z2.540
+G1 Z-3.175 F1270
+G1 Y100.000 F2000
 G0 Z5.000
 G0 Z5.000
 G0 X0.000 Y0.000
