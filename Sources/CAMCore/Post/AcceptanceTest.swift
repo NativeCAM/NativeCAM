@@ -31,10 +31,9 @@ public enum AcceptanceTest {
         /// refused the program by its travel checks.
         public static let scales: [Double] = [1, 0.8, 0.6, 0.4]
         /// Clearance and park on a short Z axis, mm.
-        public static let shortClearance = 5.0
-        /// The shortest stickout it sets, mm: shorter leaves too little bit to hold a 1/4" end mill's flutes clear of
-        /// the nut.
-        public static let shortestStickout = 20.0
+        public static let shortClearance = ShortZFit.shortClearance
+        /// The shortest stickout it sets, mm.
+        public static let shortestStickout = ShortZFit.shortestStickout
 
         public var isFullSize: Bool { self == .fullSize }
 
@@ -66,19 +65,13 @@ public enum AcceptanceTest {
                 return size.x <= travel.x + 1e-9 && size.y <= travel.y + 1e-9
             } ?? scales.last!
             let stickout = AcceptanceTest.tools.map(\.stickout).max() ?? 0
-            // The program's Z span with the bit's stickout, as `GCodeCheck.envelope` measures it. A machine that only
-            // gets the "may exceed the Z travel" warning keeps the full-size program, as it always has.
-            guard max(fit.park, fit.clearance) + AcceptanceTest.depth + stickout > travel.z + 1e-3 else { return fit }
-            fit.clearance = shortClearance
-            fit.park = shortClearance
-            // Whole millimetres, or sixteenths of an inch on an inch machine, rounded down.
-            func floored(_ mm: Double) -> Double {
-                machine.outputUnits == .inch ? (mm / (1.0 / 16).inch).rounded(.down) * (1.0 / 16).inch : mm.rounded(.down)
-            }
-            let room = travel.z - fit.clearance
-            let s = floored(min(stickout, max(shortestStickout, room - fit.thickness)))
-            fit.stickout = s
-            fit.thickness = max(1, min(fit.thickness, floored(room - s)))
+            // A machine that only gets the "may exceed the Z travel" warning keeps the full-size program, as it always has.
+            guard let z = ShortZFit.fit(machine: machine, park: max(fit.park, fit.clearance), depth: AcceptanceTest.depth,
+                                        stickout: stickout, thickness: fit.thickness) else { return fit }
+            fit.clearance = z.clearance
+            fit.park = z.clearance
+            fit.stickout = z.stickout
+            fit.thickness = z.thickness
             return fit
         }
     }
