@@ -58,7 +58,7 @@ What each severity means, and what to do:
 - `Cuts down to the material's bottom, and 3D toolpaths leave no tabs, …` A 3D toolpath frees whatever it cuts round while it's still cutting. Add a tabbed cut-out (which holds the 3D floor above its tabs), lift the model, or use the `model` boundary.
 - `Depth … exceeds the cutting length of …, so the shank rubs below the flutes.` The bit can't cut that deep without its shank rubbing.
 - `No vectors on layer …` / `No shapes selected.` A toolpath that cuts nothing.
-- On a two-sided job, `meets through the board at …` (the two sides' cuts make a hole nobody drew, or cut through the tabs), `comes within … of side A's …` (a hole if the board is thinner than its nominal thickness) and `nothing flat to sit on` / `bounded to the whole material` (side B would rock on the dowels).
+- On a two-sided job, `meets through the board at …` (the two sides' cuts make a hole nobody drew; at a through-cut's tabs it's an error, as the part comes free), `comes within … of side A's …` (a hole if the board is thinner than its nominal thickness) and `nothing flat to sit on` / `bounded to the whole material` (side B would rock on the dowels).
 - On a rotary job, the direction note (`jog the rotary axis positive…`). Wrapped work comes out mirrored if the direction is wrong.
 
 Grep for them: `post … | grep -E '^\[(error|warning)\]'`. An empty result, a 0 exit status and the expected toolpath count in the `Generated n toolpaths` line are the minimum before a hand-over.

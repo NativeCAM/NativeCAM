@@ -3,7 +3,7 @@ import Testing
 @testable import CAMCore
 
 /// Two-sided jobs (#175) through the board: the per-side simulation (side B starts with side A's through-cuts empty),
-/// Both Sides, the cuts that meet through the board (#6) and whether side A leaves anything flat to sit on (#12). The
+/// Both Sides, the cuts that meet through the board (#6; at a through-cut's tabs, an error) and whether side A leaves anything flat to sit on (#12). The
 /// saved projects are in `Fixtures/flip` (new files only).
 struct FlipSimulationTests {
     typealias C = FlipCatalogTests
@@ -132,6 +132,21 @@ struct FlipSimulationTests {
         let all = Self.issues(p)
         #expect(!all.contains { $0.message.contains("meets through") || $0.message.contains("comes within") || $0.message.contains("cuts through where") })
         #expect(!all.contains { $0.message.contains("nothing flat to sit on") || $0.message.contains("bounded to the whole material") })
+    }
+
+    @Test func cuttingThroughTabsIsAnError() throws {
+        // The shelf as format 33 first saved it: side A's 0.125" chamfer over side B's tabs, 0.105" of board (#272, #273).
+        let old = try GoldenPostTests.savedProject("flip-shelf-v33", make: C.shelf)
+        let job = CAMEngine.generate(old)
+        let e = try #require(job.issues.first { $0.message.contains("the tabs are cut through and the part comes free") })
+        #expect(e.severity == .error)
+        #expect(e.operation == "Cut out side")
+        #expect(e.message.contains("meets through the board at"))
+        // The near miss beside it stays a warning.
+        #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("comes within") && $0.operation == "Cut out side" })
+        // Thick enough tabs: nothing.
+        let fixed = CAMEngine.generate(C.shelf())
+        #expect(!fixed.issues.contains { $0.message.contains("meets through the board") || $0.message.contains("comes within") })
     }
 
     // MARK: Something to sit on (12)

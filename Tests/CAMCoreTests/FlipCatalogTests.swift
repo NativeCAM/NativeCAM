@@ -355,7 +355,8 @@ struct FlipCatalogTests {
         }
         #expect(Self.errors(CAMEngine.generate(deep)).contains { $0.contains("into the spoilboard, past the limit") })
         // Near the edge: a warning.
-        let edge = try Self.edgeCase("dowel-near-edge") {
+        // (With the shelf's tabs thick enough for side A's chamfer, #272: as first saved it cut them through, an error now.)
+        let edge = try Self.edgeCase("dowel-near-edge-thick-tabs") {
             var p = Self.shelf()
             p.flip?.dowels.edgeOffset = 0.17.inch
             return p

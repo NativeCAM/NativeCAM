@@ -202,7 +202,8 @@ enum FlipChecks {
 
     /// Side B's cuts meeting side A's through the board (#6). Per cell of side A's frame, what side A removes from the top
     /// and side B (by itself, mapped) from the bottom: together the whole thickness or more where neither goes through
-    /// on its own is a hole nobody drew (a warning); within the meeting tolerance of it is one if the board is thinner
+    /// on its own is a hole nobody drew (a warning), and an error where it's at a through-cut's tabs, since the tabs are
+    /// cut and the part comes free mid-cut (#272); within the meeting tolerance of it is one if the board is thinner
     /// (a warning); a side B through-cut on a side A through-cut is a hole cut from both sides (info).
     static func throughBoard(_ project: Project, flip: FlipSetup, sim: FlipSimulation, a: SideJob, b: SideJob) -> [JobIssue] {
         let u = project.displayUnits, stock = project.stock
@@ -274,7 +275,8 @@ enum FlipChecks {
             // One issue per pair of toolpaths, the biggest first.
             var groups: [(key: String, opA: String?, opB: String?, spots: [Spot])] = []
             for s in list.sorted(by: { $0.area > $1.area }) {
-                let key = "\(s.opA ?? "")|\(s.opB ?? "")"
+                // Spots at tabs apart from the rest: cutting through a tab frees the part, an error.
+                let key = "\(s.opA ?? "")|\(s.opB ?? "")|\(s.tabbed)"
                 if let g = groups.firstIndex(where: { $0.key == key }) { groups[g].spots.append(s) } else { groups.append((key, s.opA, s.opB, [s])) }
             }
             for g in groups {
@@ -283,11 +285,11 @@ enum FlipChecks {
                 let tabs = g.spots.contains(where: \.tabbed)
                 switch k {
                 case .meets:
-                    out.append(JobIssue(.warning, "Side B: meets through the board at \(places(g.spots)), over about \(total): with "
+                    out.append(JobIssue(tabs ? .error : .warning, "Side B: meets through the board at \(places(g.spots)), over about \(total): with "
                         + "\(other) from the other face it cuts the whole \(fmt(stock.thickness)), though neither goes through on its "
                         + "own, so there's a hole there"
                         + (tabs ? ": it's where the tabs hold the part, so the tabs are cut through and the part comes free. "
-                            + "Make the tabs thicker or side A's cut shallower there, or move the tabs." : ". Make one of them "
+                            + "Make the tabs thicker (more than the board the other side's cut leaves) or that cut shallower, or move the tabs." : ". Make one of them "
                             + "shallower or move it, or cut the hole on purpose as a through-cut."), operation: g.opB))
                 case .near:
                     let least = Double(g.spots.map(\.left).min() ?? 0)
