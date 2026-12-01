@@ -280,7 +280,7 @@ A two-sided job is one project cut on both faces of the board: side A first, the
 
 **Refused:** two sides with a rotary blank, tiling, or a job nested onto several sheets; side B shapes or toolpaths with no `flip`. Groups keep to one side: loading splits a group with toolpaths on both sides, and side A's toolpaths run before side B's.
 
-See `Tests/CAMCoreTests/Fixtures/projects/flip-shelf-v33.nativecam`, `flip-sign-back-v33.nativecam` and [`Fixtures/flip/`](../../Tests/CAMCoreTests/Fixtures/flip/).
+See `Tests/CAMCoreTests/Fixtures/projects/flip-shelf-v33b.nativecam`, `flip-sign-back-v33.nativecam` and [`Fixtures/flip/`](../../Tests/CAMCoreTests/Fixtures/flip/). Start from `flip-shelf-v33b`, never from `flip-shelf-v33`: that's the shelf as format 33 first saved it, kept on purpose because its side A chamfer cuts through side B's tabs, so the part comes free ([#272](https://github.com/NativeCAM/NativeCAM/issues/272)). The shelf-based edge cases in `Fixtures/flip/` have the same thin tabs, unless their name ends in `-thick-tabs`: they test other checks, so don't copy them either.
 
 ## Layers
 
