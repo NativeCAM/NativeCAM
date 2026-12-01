@@ -80,6 +80,9 @@ public struct NestJob: Sendable {
     public var fixed: [Part]
     /// Clamp and keep-out outlines.
     public var keepOuts: [Polyline]
+    /// For each of `keepOuts`, how much further the nested parts keep from it so the collet nut and spindle clear it
+    /// (`clampMargins`), mm.
+    public var keepOutMargins: [Double] = []
     /// Why some selected shapes stay where they are.
     public var notes: [String]
     /// The largest bit cutting the parts out (an outside or on-the-line profile), when there is one.
@@ -168,18 +171,37 @@ public struct NestJob: Sendable {
         }
         if nest.isEmpty && notes.isEmpty { throw .nothingToNest }
         assignGroups(&nest, in: project)
-        let keepOuts = project.shapes.filter(\.isKeepOut).flatMap { s in
-            s.polylines(tolerance: 0.05).filter { $0.isClosed && $0.count >= 3 }
-        }
+        let clamps = project.shapes.compactMap { s -> [(Polyline, Double)]? in
+            guard let h = s.keepOutHeight else { return nil }
+            return s.polylines(tolerance: 0.05).filter { $0.isClosed && $0.count >= 3 }.map { ($0, h) }
+        }.flatMap { $0 }
+        let keepOuts = clamps.map(\.0)
         // The largest bit cutting the nested parts out: outside or on-the-line profiles, else any toolpath on them.
         let nestedShapes = Set(nest.flatMap(\.shapeIDs))
         let ops = project.operations.filter { !Set($0.shapeIDs).isDisjoint(with: nestedShapes) }
+        let margins = clampMargins(clamps.map(\.1), toolpaths: toolpaths, operations: Set(ops.map(\.id)), machine: project.machine)
         let profiles = ops.filter { if case let .profile(p) = $0.kind { p.side != .inside } else { false } }
         let cutOut = (profiles.isEmpty ? ops : profiles).map(\.tool).max { $0.diameter < $1.diameter }
         let spacing = defaultSpacing(bit: cutOut?.diameter ?? 0.25.inch, units: project.displayUnits)
         let next = project.additionalSheets.first.map { Vec2($0.width, $0.height) }
         return NestJob(sheet: sheet, nextSheetSize: next, sheetCount: project.sheetCount, parts: nest, fixed: fixed,
-                       keepOuts: keepOuts, notes: notes, cutOutTool: cutOut, defaultSpacing: spacing)
+                       keepOuts: keepOuts, keepOutMargins: margins, notes: notes, cutOutTool: cutOut, defaultSpacing: spacing)
+    }
+
+    /// How far each clamp keeps the nested parts' outlines further off, on top of their reach and the spacing, so the
+    /// collet nut, the spindle and the bit's shank clear it (#240): the widest `CollisionCheck.clampMargin` of any
+    /// toolpath on the nested parts, at its lowest. The toolpath's centre line is no further outside a part than its
+    /// reach less the bit's radius, so the holder is no further out than the reach plus this. 0 where nothing above
+    /// the bit comes down near the clamp's top, or the holder isn't set up: then parts keep clear as they did before.
+    static func clampMargins(_ heights: [Double], toolpaths: [Toolpath], operations: Set<UUID>, machine: MachineProfile) -> [Double] {
+        var lowest: [(Tool, Double)] = []
+        for tp in toolpaths where operations.contains(tp.sourceOperationID) {
+            let z = tp.motions.reduce(tp.start.z) { min($0, $1.end.z) }
+            if let k = lowest.firstIndex(where: { $0.0 == tp.tool }) { lowest[k].1 = min(lowest[k].1, z) } else { lowest.append((tp.tool, z)) }
+        }
+        return heights.map { h in
+            lowest.map { CollisionCheck.clampMargin($0.0, machine: machine, lowestTip: $0.1, clampHeight: h) }.max() ?? 0
+        }
     }
 
     /// Settings to start with: the default spacing, the same edge margin, quarter turns, parts in holes, and as many
@@ -213,7 +235,10 @@ public struct NestJob: Sendable {
             let outline = part.isClosed ? part.outlines
                 : Clipper.offset(part.openLines, delta: 0.01, join: .round, end: .round)
             return Nesting.Obstacle(outlines: outline, reach: part.reach, sheet: part.sheet)
-        } + keepOuts.map { Nesting.Obstacle(outlines: [$0]) }
+        } + keepOuts.indices.map { k in
+            let margin = k < keepOutMargins.count ? keepOutMargins[k] : 0
+            return Nesting.Obstacle(outlines: margin > 0 ? Clipper.offset([keepOuts[k]], delta: margin) : [keepOuts[k]])
+        }
     }
 
     /// Checks a layout with the parts' exact outlines before anything moves (`Nesting.violations`): empty when every

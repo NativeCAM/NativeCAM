@@ -472,6 +472,25 @@ enum CollisionCheck {
 
     // MARK: Clamps and the rotary's parts
 
+    /// How far past the bit's edge a part of `tool`'s holder (or its shank) reaches sideways, plus that part's clearance,
+    /// counting only the parts that come within their clearance of a clamp `clampHeight` tall when the tip is at
+    /// `lowestTip` (both from the material's top, as the toolpaths and `KeepOut.height` are). It's the same probes and
+    /// clearances `clampCheck` uses, so Nest Parts (#240) can grow each clamp by it and a part it places can't come
+    /// close enough for the check to find the nut, the spindle or the shank. 0 when no part reaches down that far, or
+    /// none is set up (`MachineProfile.holder(for:)` has no parts).
+    static func clampMargin(_ tool: Tool, machine: MachineProfile, lowestTip: Double, clampHeight: Double) -> Double {
+        let tally = Tally(probes: probes(tool, machine: machine), clearance: machine.collisionClearance,
+                          shankClearance: machine.shankClearance)
+        var margin = 0.0
+        for (i, probe) in tally.probes.enumerated() where !probe.bit {
+            let limit = tally.limit(i)
+            // `Tally.record` keeps a point once its depth is more than `-limit`: anything that could reach that.
+            guard clampHeight - (lowestTip + probe.bottom) > -limit - 1e-6 else { continue }
+            margin = max(margin, probe.radius + limit - tool.radius)
+        }
+        return margin
+    }
+
     /// Each part against each clamp: a disc swept along every move (in pieces no longer than 5 mm), at its lowest.
     static func clampCheck(_ tp: Toolpath, keepOuts: [KeepOut], tally: inout Tally) {
         let tallest = keepOuts.map(\.height).max() ?? 0

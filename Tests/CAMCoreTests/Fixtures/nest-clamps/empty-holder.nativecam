@@ -1,0 +1,143 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 32,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : false,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Test",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "E79C10AE-9DE3-46AD-9651-63150ADEBA99",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 18.5,
+              "passDepth" : 6,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Profile",
+      "shapeIDs" : [
+        "ACBD57BF-52FF-4F6B-B2EE-D16CD1C5EF1A"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "holder" : {
+          "name" : "None",
+          "parts" : [
+
+          ]
+        },
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "ACBD57BF-52FF-4F6B-B2EE-D16CD1C5EF1A",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 100,
+          "width" : 200
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rectangle",
+      "position" : {
+        "x" : 300,
+        "y" : 200
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "B17C6B03-D8B9-4611-997A-4C8DC8C97098",
+      "keepOutHeight" : 20,
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 40,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rectangle",
+      "position" : {
+        "x" : 60,
+        "y" : 60
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 400,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 18,
+    "width" : 600,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

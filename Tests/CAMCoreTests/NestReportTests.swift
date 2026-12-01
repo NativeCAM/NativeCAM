@@ -118,6 +118,8 @@ struct NestReportTests {
     /// The shelf with its two clamps taken out, saved in `dir` for the command line. Since #169 the collet-nut check
     /// finds the nested demo's left-hand parts pass a clamp closer than the default ER20 nut clears, an error `post`
     /// rightly refuses; these tests are about the report and labels, not the clamps, so they post it without them.
+    /// Nest Parts now keeps the nut clear (#240, `NestClampTests`), but this fixture's layout, and the report and label
+    /// goldens made from it, are frozen from before, so the clamps stay out here.
     static func unclampedShelf(in dir: URL) throws -> String {
         var p = try shelf()
         p.shapes.removeAll(where: \.isKeepOut)

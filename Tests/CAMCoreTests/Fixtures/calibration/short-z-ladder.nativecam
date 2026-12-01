@@ -1,0 +1,83 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 2,
+  "machine" : {
+    "accelerationXY" : 500,
+    "accelerationZ" : 300,
+    "arcFitTolerance" : 0.01,
+    "controller" : {
+      "family" : "grbl"
+    },
+    "dustCollection" : false,
+    "junctionDeviation" : 0.01,
+    "libraryID" : "foxalien-4040-xe",
+    "lineNumbers" : false,
+    "maxFeedRate" : 2000,
+    "maxRPM" : 10000,
+    "minRPM" : 6000,
+    "model" : "custom",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "provenance" : {
+      "accelerationXY" : {
+        "kind" : "estimated",
+        "note" : "Estimated: lead-screw desktop (the ball-screw desktop values) Grbl class default (500 mm\/s² X\/Y); the vendor publishes none"
+      },
+      "accelerationZ" : {
+        "kind" : "estimated",
+        "note" : "Estimated: lead-screw desktop (the ball-screw desktop values) Grbl class default (300 mm\/s² Z); the vendor publishes none"
+      },
+      "junctionDeviation" : {
+        "kind" : "estimated",
+        "note" : "Estimated: lead-screw desktop (the ball-screw desktop values) Grbl class default (0.01 mm junction deviation); the vendor publishes none"
+      },
+      "maxRPM" : {
+        "kind" : "vendor",
+        "note" : "300 W spindle, 0–10,000 RPM, per a FoxAlien bundle listing",
+        "url" : "https:\/\/spetools.com\/products\/foxalien-cnc-router-4040-xe-with-40w-laser-and-r57-rotary-roller-kit"
+      },
+      "rapidRateForEstimates" : {
+        "kind" : "vendor",
+        "note" : "'Maximum moving speed' 2,000 mm\/min, per a FoxAlien bundle listing",
+        "url" : "https:\/\/spetools.com\/products\/foxalien-cnc-router-4040-xe-with-40w-laser-and-r57-rotary-roller-kit"
+      },
+      "travel" : {
+        "kind" : "vendor",
+        "note" : "400 × 400 × 55 mm per a FoxAlien bundle listing; Easel lists the Masuter 4040 at 400 × 380 × 55 mm and the Masuter Pro is 400 × 400 × 60 mm",
+        "url" : "https:\/\/spetools.com\/products\/foxalien-cnc-router-4040-xe-with-40w-laser-and-r57-rotary-roller-kit"
+      }
+    },
+    "rapidRateForEstimates" : 2000,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 400,
+      "y" : 400,
+      "z" : 55
+    }
+  },
+  "name" : "Short Z axis, 55 mm (FoxAlien 4040-XE)",
+  "notes" : "",
+  "operations" : [
+
+  ],
+  "shapes" : [
+
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 457.2,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 2,
+  "machine" : {
+    "accelerationXY" : 500,
+    "accelerationZ" : 270,
+    "arcFitTolerance" : 0.01,
+    "controller" : {
+      "family" : "grbl",
+      "sender" : "gSender"
+    },
+    "dustCollection" : false,
+    "junctionDeviation" : 0.02,
+    "libraryID" : "carbide3d-shapeoko-4-standard",
+    "lineNumbers" : false,
+    "maxFeedRate" : 10000,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "custom",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "provenance" : {
+      "accelerationXY" : {
+        "kind" : "estimated",
+        "note" : "Estimated: taken from an owner's $$ on a 2025 Shapeoko 4 XXL ($120\/$121 = 500 mm\/s², also the belt \/ V-wheel class default); assumed the same on every belt Shapeoko 4 size, which Carbide hasn't confirmed",
+        "url" : "https:\/\/community.carbide3d.com\/t\/shapoko-4-xxl-initial-setup\/96528"
+      },
+      "accelerationZ" : {
+        "kind" : "estimated",
+        "note" : "Estimated: taken from an owner's $$ on a 2025 Shapeoko 4 XXL ($122 = 270 mm\/s²); assumed the same on every belt Shapeoko 4 size, which Carbide hasn't confirmed",
+        "url" : "https:\/\/community.carbide3d.com\/t\/shapoko-4-xxl-initial-setup\/96528"
+      },
+      "junctionDeviation" : {
+        "kind" : "estimated",
+        "note" : "Estimated: taken from an owner's $$ on a 2025 Shapeoko 4 XXL ($11 = 0.02 mm); assumed the same on every belt Shapeoko 4 size, which Carbide hasn't confirmed",
+        "url" : "https:\/\/community.carbide3d.com\/t\/shapoko-4-xxl-initial-setup\/96528"
+      },
+      "rapidRateForEstimates" : {
+        "kind" : "estimated",
+        "note" : "Estimated: taken from an owner's $$ on a 2025 Shapeoko 4 XXL ($110\/$111 = 10000 mm\/min); assumed the same on every belt Shapeoko 4 size, which Carbide hasn't confirmed",
+        "url" : "https:\/\/community.carbide3d.com\/t\/shapoko-4-xxl-initial-setup\/96528"
+      },
+      "rapidRateZ" : {
+        "kind" : "estimated",
+        "note" : "Estimated: taken from an owner's $$ on a 2025 Shapeoko 4 XXL ($112 = 1000 mm\/min); assumed the same on every belt Shapeoko 4 size, which Carbide hasn't confirmed",
+        "url" : "https:\/\/community.carbide3d.com\/t\/shapoko-4-xxl-initial-setup\/96528"
+      },
+      "travel" : {
+        "kind" : "vendor",
+        "note" : "Cuttable area 17.5 × 17.5 × 4 in, as listed on Easel's partner page",
+        "url" : "https:\/\/easel.com\/partners\/machines\/carbide3d-shapeoko-4"
+      }
+    },
+    "rapidRateForEstimates" : 10000,
+    "rapidRateZ" : 1000,
+    "spindle" : "router",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 444.5,
+      "y" : 444.5,
+      "z" : 101.6
+    }
+  },
+  "name" : "Shapeoko 4 on Grbl via gSender",
+  "notes" : "",
+  "operations" : [
+
+  ],
+  "shapes" : [
+
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 457.2,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

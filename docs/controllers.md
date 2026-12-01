@@ -115,6 +115,8 @@ Before the save panel, Export shows every check that remains, the job's and the 
 - **Warnings have to be acknowledged** with **Acknowledge and Export…**, on every export. Nothing is remembered and no check is changed. Return doesn't acknowledge: click the button. Esc cancels. The command line prints warnings and writes the file.
 - **Information** is listed, folded, and needs nothing. With only information, Export goes straight to the save panel.
 
+**File ▸ Calibration Programs…** reviews its programs the same way before it asks for a folder: an error blocks the save, and warnings have to be acknowledged.
+
 **File ▸ Export Restart…** (**⌥⇧⌘E**) saves the rest of a job from a toolpath, a pass or a line of the full file, for after a broken bit, a power cut or an E-stop. It goes through the same post and checks, with the full file's rotary state, and a stop over the restart point before it feeds down. See [Restarting a job partway through](using-nativecam.md#restarting-a-job-partway-through).
 
 **File ▸ Export Air Cut…** (**⌥⌘E**) saves the same program with every Z, the safe height and the park height raised by an amount you choose, X and Y unchanged, marked by a comment at the top. **File ▸ Export Setup Sheet…** saves a printable HTML page with the machine, material and zero, tools in loading order, the run order with tool changes and times, each [V-carve inlay](using-nativecam.md#v-carve-inlays) toolpath's side and depths, clamps, and any open checks.
@@ -122,6 +124,13 @@ Before the save panel, Export shows every check that remains, the job's and the 
 ## Trying a new controller safely
 
 The acceptance program has a square, circles from 1 to 50 mm radius in all four quadrants, a helix, a 3-second dwell and two tool changes. Run it in check mode first where the controller has one (Grbl's `$C`), then as an air cut, then 0.5 mm deep in scrap, and measure the circles: unit and arc errors show up in their sizes, and re-zero errors in the depth after each tool change. Save it from the last page of the setup assistant, or with the command below. It's checked as every export is: an error for your machine (a program larger than its travel, say) stops it being saved, and warnings are listed for you to acknowledge first.
+
+The full program is 290 × 155 mm and parks 25 mm above the scrap. On a smaller machine it's fitted to the travel instead of being refused, and the checks list how:
+
+- **X and Y.** The layout is scaled to 80%, 60% or 40%, the largest that fits. The 1 mm and 5 mm circles keep their size; the square, the larger circles (named in the first toolpath, "1-30 mm" at 60%) and the helix shrink. A Carbide 3D Nomad 3 or a Tormach xsTECH gets 60%.
+- **Z.** Where 25 mm of park plus the bit's stickout is more than the Z travel, the park and clearance drop to 5 mm, and the program expects a shorter stickout (no less than 20 mm, in whole millimetres or sixteenths of an inch), and thinner scrap if it still doesn't fit. **Set your bits to that stickout before running it**: the checks list it as an info line. A 3018-PROVer gets a 20 mm stickout and 15 mm scrap; a FoxAlien 4040-XE, 31 mm; a Maslow 4, 26 mm; an xsTECH, 1-7/16".
+
+A machine too small even for the 40% layout (under about 116 mm of X travel) or for a 20 mm stickout is still refused it.
 
 ```bash
 swift run -c release nativecam-cli acceptance --controller grbl --sender gSender --units mm
