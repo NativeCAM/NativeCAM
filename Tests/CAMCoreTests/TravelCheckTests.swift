@@ -14,8 +14,8 @@ struct TravelCheckTests {
     }
 
     /// Every issue the export checks find in the project's files.
-    static func checks(_ project: Project) -> [GCodeCheck.Issue] {
-        let job = CAMEngine.generate(project)
+    static func checks(_ project: Project, job given: JobResult? = nil) -> [GCodeCheck.Issue] {
+        let job = given ?? CAMEngine.generate(project)
         guard let output = JobExport.files(project, job: job, airCut: nil) else { return [] }
         return output.files.flatMap {
             GCodeCheck.run($0.gcode, toolpaths: $0.toolpaths, project: $0.project, dialect: output.post.dialect)
@@ -104,28 +104,46 @@ struct TravelCheckTests {
         #expect(FileManager.default.fileExists(atPath: inside.path))
     }
 
-    /// No demo or saved fixture (flat, tiled, nested, rotary, wrapped, along Y) trips the new errors.
-    @Test func demosAndFixturesStayFreeOfTravelErrors() throws {
+    /// The demos and every saved fixture but those made to trip these errors: `travel` and `flute-reach` (#203). One
+    /// case each, so they run side by side (#246).
+    static let travelFreeProjects: [String] = {
+        let root = fixtures.deletingLastPathComponent().resolvingSymlinksInPath()
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        let saved = files.filter { $0.pathExtension == "nativecam" && !["travel", "flute-reach"].contains($0.deletingLastPathComponent().lastPathComponent) }
+            .map { String($0.resolvingSymlinksInPath().path.dropFirst(root.path.count + 1)) }.sorted()
+        return ["demo: sign", "demo: relief", "demo: pawn", "demo: table leg", "demo: nesting"] + saved
+    }()
+
+    static func travelFreeProject(_ name: String) -> Project? {
+        switch name {
+        case "demo: sign": return .demoSign()
+        case "demo: relief": return .demoRelief()
+        case "demo: pawn": return .demoPawn()
+        case "demo: table leg": return .demoTableLeg()
+        case "demo: nesting": return .demoNesting()
+        default:
+            let url = fixtures.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(name)
+            return try? Project.decode(Data(contentsOf: url))
+        }
+    }
+
+    @Test func theNestingSheetsDemoIsLargerThanTheWorkAreaUntilNested() {
         // The frames and coasters demo (`demoNestingSheets`) is laid out to be nested first: as it opens its cut-out is
         // already larger than the work area by the per-toolpath check. Nested, it's the nesting-multisheet fixture.
         #expect(CAMEngine.generate(.demoNestingSheets()).issues.contains { $0.severity == .error && $0.message.contains("work area") })
-        var projects: [(String, Project)] = [("sign", .demoSign()), ("relief", .demoRelief()), ("pawn", .demoPawn()),
-                                             ("table leg", .demoTableLeg()), ("nesting", .demoNesting())]
-        let root = Self.fixtures.deletingLastPathComponent()
-        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
-        // `travel` and `flute-reach` (#203) hold fixtures made to trip these errors.
-        for url in files where url.pathExtension == "nativecam" && !["travel", "flute-reach"].contains(url.deletingLastPathComponent().lastPathComponent) {
-            guard let p = try? Project.decode(Data(contentsOf: url)) else { continue }
-            projects.append((url.lastPathComponent, p))
-        }
-        #expect(projects.count > 20)
+        #expect(Self.travelFreeProjects.compactMap(Self.travelFreeProject).count > 20)
+    }
+
+    /// No demo or saved fixture (flat, tiled, nested, rotary, wrapped, along Y) trips the new errors.
+    @Test(arguments: travelFreeProjects)
+    func demosAndFixturesStayFreeOfTravelErrors(_ name: String) throws {
+        guard let p = Self.travelFreeProject(name) else { return }
         let ours = ["travel.", "collet nut would hit"]
-        for (name, p) in projects {
-            let job = CAMEngine.generate(p)
-            let jobHits = job.issues.filter { i in i.severity == .error && ours.contains { i.message.contains($0) } }.map(\.message)
-            #expect(jobHits.isEmpty, "\(name): \(jobHits)")
-            let fileHits = Self.errors(Self.checks(p)).filter { m in ours.contains { m.contains($0) } }
-            #expect(fileHits.isEmpty, "\(name): \(fileHits)")
-        }
+        // Generated once: the file checks read the same job.
+        let job = CAMEngine.generate(p)
+        let jobHits = job.issues.filter { i in i.severity == .error && ours.contains { i.message.contains($0) } }.map(\.message)
+        #expect(jobHits.isEmpty, "\(name): \(jobHits)")
+        let fileHits = Self.errors(Self.checks(p, job: job)).filter { m in ours.contains { m.contains($0) } }
+        #expect(fileHits.isEmpty, "\(name): \(fileHits)")
     }
 }

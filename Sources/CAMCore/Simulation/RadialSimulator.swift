@@ -45,16 +45,13 @@ public struct RadialGrid: Sendable {
     }
 
     /// Angle step between rows, radians.
-    public var angleStep: Double { 2 * .pi / Double(rows) }
+    public var angleStep: Double { geometry.angleStep }
 
     /// Angle of row `j`'s centre, radians, from just above −π (the seam) to just below π.
-    public func angle(row j: Int) -> Double { -.pi + (Double(j) + 0.5) * angleStep }
+    public func angle(row j: Int) -> Double { geometry.angle(row: j) }
 
     /// The row an angle falls in, any number of turns round.
-    public func row(atAngle a: Double) -> Int {
-        let j = Int(((a + .pi) / angleStep).rounded(.down)) % rows
-        return j < 0 ? j + rows : j
-    }
+    public func row(atAngle a: Double) -> Int { geometry.row(atAngle: a) }
 
     /// The column a station along the axis falls in, or nil off the blank.
     public func column(at x: Double) -> Int? {
@@ -144,7 +141,7 @@ public struct RadialSimulator: Sendable {
     /// Lowers the surface to `bound(x, angle)` (mm from the axis) wherever that's nearer the axis: what earlier cuts
     /// left, when it's known.
     mutating func lower(to bound: (Double, Double) -> Double) {
-        let g = grid
+        let g = grid.geometry
         for j in 0..<g.rows {
             let a = g.angle(row: j)
             for c in 0..<g.columns {
@@ -219,7 +216,9 @@ public struct RadialSimulator: Sendable {
     /// behind material it doesn't touch.
     private mutating func stamp(x xt: Double, angle at: Double, tip rt: Double, kernel k: RadialGrid.Kernel) {
         guard rt < outer else { return }
-        let g = grid
+        // Only the grid's geometry, never the grid itself: a copy of it held while `grid.radii` is written below would
+        // make every stamp copy the whole grid first (#246).
+        let g = grid.geometry
         let R = k.radius
         let c0 = max(0, Int(((xt - R - g.originX) / g.cellSize).rounded(.up)))
         let c1 = min(g.columns - 1, Int(((xt + R - g.originX) / g.cellSize).rounded(.down)))
@@ -286,4 +285,21 @@ public struct RadialSimulator: Sendable {
 
 extension RadialGrid {
     typealias Kernel = MaterialSimulator.Kernel
+
+    /// The grid's shape without its cells, to read while the cells are written: holding a copy of the grid itself
+    /// across a write to `radii` makes Swift copy every cell first.
+    struct Geometry {
+        let columns: Int
+        let rows: Int
+        let cellSize: Double
+        let originX: Double
+        var angleStep: Double { 2 * .pi / Double(rows) }
+        func angle(row j: Int) -> Double { -.pi + (Double(j) + 0.5) * angleStep }
+        func row(atAngle a: Double) -> Int {
+            let j = Int(((a + .pi) / angleStep).rounded(.down)) % rows
+            return j < 0 ? j + rows : j
+        }
+    }
+
+    var geometry: Geometry { Geometry(columns: columns, rows: rows, cellSize: cellSize, originX: originX) }
 }

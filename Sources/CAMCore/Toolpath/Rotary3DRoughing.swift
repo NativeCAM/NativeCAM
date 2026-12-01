@@ -172,8 +172,8 @@ enum Rotary3DRoughing {
             guard !centres.isEmpty else { continue }
             // The material still proud of what this layer can take there: of the layer, and of the closest the tool
             // gets to the model anywhere it could reach it from.
-            let g = sim.grid
-            let proud = proudMask(g, tip: tip, cA: cA, cols: cols, rho: rho, reach: R)
+            // Not held in a local: a copy of the grid alive while `sim` cuts below would be copied cell by cell (#246).
+            let proud = proudMask(sim.grid, tip: tip, cA: cA, cols: cols, rho: rho, reach: R)
             let material = planeLoops(GridContours.loops(mask: proud, columns: cols, rows: rows, origin: .zero, cellSize: 1))
             guard !material.isEmpty else { continue }
             // Round the seam: the material on either side reaches across it.
