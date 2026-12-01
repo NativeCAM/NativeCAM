@@ -86,10 +86,14 @@ struct FlipCatalogTests {
         return o
     }
 
-    static func through(tabs: Bool) -> OperationKind {
+    static func through(tabs: Bool, tabThickness: Double = 0.125.inch) -> OperationKind {
         .profile(ProfileParams(side: .outside, depth: DepthSettings(cutDepth: 0.77.inch, passDepth: 0.25.inch),
-                               tabs: TabSettings(enabled: tabs, count: 4)))
+                               tabs: TabSettings(enabled: tabs, count: 4, thickness: tabThickness)))
     }
+
+    /// The shelf's tabs: 0.25" over the 0.77" cut, so 0.23" of board, which side A's 0.125" chamfer on the same outline
+    /// leaves 0.105" of where they join the part (#272; 0.125" tabs were only 0.105" of board and the chamfer cut them).
+    static let shelfTabs = 0.25.inch
 
     static func pocket(_ depth: Double) -> OperationKind {
         .pocket(PocketParams(depth: DepthSettings(cutDepth: depth, passDepth: 0.125.inch)))
@@ -99,7 +103,8 @@ struct FlipCatalogTests {
     static let hingeFromA = Vec2(4.inch, 9.inch)
 
     /// A 24 × 12 × 0.75" shelf side turned over top to bottom (about X). Side A: six shelf-pin holes and a chamfer round
-    /// the top edge of the side's outline. Side B: a 35 mm hinge cup, bored helically, and the tabbed cut-out.
+    /// the top edge of the side's outline. Side B: a 35 mm hinge cup, bored helically, and the tabbed cut-out, its tabs
+    /// thick enough to stand under the chamfer (`shelfTabs`).
     static func shelf() -> Project {
         let st = stock(24.inch, 12.inch)
         let flip = FlipSetup(axis: .aboutX)
@@ -114,7 +119,7 @@ struct FlipCatalogTests {
             op(20, "Shelf pins", .drill(DrillParams(depth: 0.375.inch, peckDepth: 0.125.inch)), shapes: pins),
             op(21, "Chamfer top edge", .chamfer(ChamferParams(side: .outside, edge: .top, width: 0.125.inch)), shapes: [outlineA], tool: vBit),
             op(22, "Hinge cup", .drill(DrillParams(depth: 13, helix: HelixBore())), shapes: [cup], side: .b),
-            op(23, "Cut out side", through(tabs: true), shapes: [outlineB], side: .b),
+            op(23, "Cut out side", through(tabs: true, tabThickness: shelfTabs), shapes: [outlineB], side: .b),
         ])
         p.flip = flip
         return p
@@ -182,8 +187,13 @@ struct FlipCatalogTests {
 
     // MARK: Saved projects
 
+    // `projects/flip-shelf-v33b` is the shelf example to copy. `projects/flip-shelf-v33` is the shelf as format 33 first
+    // saved it, kept on purpose as that file and as the tabs-cut-through case (#272): its side A chamfer cuts through
+    // side B's 0.125" tabs, so the part comes free. Don't copy it, or the shelf-based edge cases in `Fixtures/flip`
+    // built from it (they test other checks).
+
     @Test func savedProjectsRoundTripAtFormat33() throws {
-        for (name, make) in [("flip-shelf-v33", Self.shelf), ("flip-sign-back-v33", Self.signBack)] {
+        for (name, make) in [("flip-shelf-v33", Self.shelf), ("flip-shelf-v33b", Self.shelf), ("flip-sign-back-v33", Self.signBack)] {
             let url = GoldenPostTests.projects.appendingPathComponent(name + ".nativecam")
             let p = try GoldenPostTests.savedProject(name, make: make)
             #expect(p.formatVersion == FlipSetup.formatVersion)
@@ -202,8 +212,39 @@ struct FlipCatalogTests {
 
     // MARK: Goldens
 
+    /// #272: side B's cut-out leaves its tabs at the bottom of side B, which is side A's face, where side A's chamfer
+    /// runs round the same outline. The tabs' board less the chamfer's depth is what joins the part to the sheet: with
+    /// 0.125" tabs it was less than nothing (0.105" of board under a 0.125" chamfer) and the part came free on side B.
+    @Test func shelfTabsStandUnderTheChamfer() throws {
+        // What joins the part to the sheet at each tab, mm: the tabs' board less side A's chamfer over them.
+        func joined(_ p: Project) throws -> Double {
+            let t = p.stock.thickness
+            let sides = try #require(CAMEngine.generate(p).sides)
+            let chamferOp = try #require(p.operations.first { $0.name == "Chamfer top edge" })
+            let chamfer = try #require(sides[0].job.toolpaths.first { $0.sourceOperationID == chamferOp.id })
+            var deepest = 0.0
+            chamfer.forEachMotion { _, m in if m.kind != .rapid { deepest = min(deepest, m.end.z) } }
+            let cutOut = try #require(p.operations.first { $0.name == "Cut out side" })
+            guard case let .profile(params) = cutOut.kind else { throw CocoaError(.featureUnsupported) }
+            #expect(params.tabs.enabled)
+            // The chamfer and the cut-out follow the same outline, seen through the board.
+            let outlineA = try #require(p.shapes(for: chamferOp).first), outlineB = try #require(p.shapes(for: cutOut).first)
+            let flip = try #require(p.flip)
+            #expect(flip.map(outlineB.position, stock: p.stock).distance(to: outlineA.position) < 1e-6)
+            return params.tabs.thickness - (params.depth.cutDepth - t) + deepest
+        }
+        for p in [try GoldenPostTests.savedProject("flip-shelf-v33b", make: Self.shelf), Self.shelf()] {
+            let left = try joined(p)
+            #expect(left >= 0.1.inch, "\(p.name): \(left / 25.4) in joins the part at its tabs")
+        }
+        // The example as format 33 first saved it (kept as saved): 0.105" of tab under a 0.125" chamfer.
+        let old = try GoldenPostTests.savedProject("flip-shelf-v33", make: Self.shelf)
+        let oldLeft = try joined(old)
+        #expect(oldLeft < 0)
+    }
+
     @Test func shelfGoldensAndShape() throws {
-        let p = try GoldenPostTests.savedProject("flip-shelf-v33", make: Self.shelf)
+        let p = try GoldenPostTests.savedProject("flip-shelf-v33b", make: Self.shelf)
         let job = CAMEngine.generate(p)
         #expect(Self.errors(job).isEmpty, "\(Self.errors(job))")
         let sides = try #require(job.sides)
@@ -262,7 +303,7 @@ struct FlipCatalogTests {
     }
 
     @Test func shelfSetupSheetGolden() throws {
-        let p = try GoldenPostTests.savedProject("flip-shelf-v33", make: Self.shelf)
+        let p = try GoldenPostTests.savedProject("flip-shelf-v33b", make: Self.shelf)
         let job = CAMEngine.generate(p)
         let html = SetupSheet.html(project: p, job: job, gcodeFile: "Flip shelf.tap", date: GoldenPostTests.date)
         try Self.check(html, golden: "flip-shelf-setup.html")
@@ -355,7 +396,8 @@ struct FlipCatalogTests {
         }
         #expect(Self.errors(CAMEngine.generate(deep)).contains { $0.contains("into the spoilboard, past the limit") })
         // Near the edge: a warning.
-        let edge = try Self.edgeCase("dowel-near-edge") {
+        // (With the shelf's tabs thick enough for side A's chamfer, #272: as first saved it cut them through, an error now.)
+        let edge = try Self.edgeCase("dowel-near-edge-thick-tabs") {
             var p = Self.shelf()
             p.flip?.dowels.edgeOffset = 0.17.inch
             return p

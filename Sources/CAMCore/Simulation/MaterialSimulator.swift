@@ -55,6 +55,8 @@ public struct MaterialSimulator: Sendable {
     /// Rapid moves that passed through material (time-independent list of positions).
     public private(set) var rapidCollisions: [Vec3] = []
     private var kernels: [UUID: Kernel] = [:]
+    /// The heights the material starts at, and `reset` returns it to; nil = the full blank (every height 0).
+    private let initialHeights: [Float]?
 
     struct Kernel: Sendable {
         /// Tool profile height above the tip, sampled at 513 radii from 0 to the tool radius.
@@ -65,10 +67,22 @@ public struct MaterialSimulator: Sendable {
 
     public init(stock: Stock, cellSize: Double? = nil) {
         grid = HeightGrid(stock: stock, cellSize: cellSize)
+        initialHeights = nil
+    }
+
+    /// Starts from material that's already been cut: `start` is the grid as it is before the first motion (side B of a
+    /// two-sided job starting with side A's through-cuts empty, say, `FlipSimulation.sideBStart`). `reset` returns to it.
+    public init(start: HeightGrid) {
+        grid = start
+        initialHeights = start.heights
     }
 
     public mutating func reset() {
-        for i in grid.heights.indices { grid.heights[i] = 0 }
+        if let initialHeights {
+            grid.heights = initialHeights
+        } else {
+            for i in grid.heights.indices { grid.heights[i] = 0 }
+        }
         rapidCollisions = []
     }
 
@@ -433,13 +447,17 @@ public struct SimulationSession: Sendable {
     /// `estimate` (the job's run-time estimate for these toolpaths) times the simulation as the machine runs it; see
     /// `SimulationTimeline`. `turnSpeed` is the rotary axis's own speed in degrees per minute
     /// (`RotaryAxis.drivenTurnSpeed`); nil turns the blank at the nominal pace.
+    ///
+    /// `start`, on flat stock only, is the material before the first motion (side B of a two-sided job, which starts
+    /// with side A's through-cuts already empty: `FlipSimulation.sideBStart`); it sets the grid, so `cellSize` is then
+    /// ignored. nil starts from the full blank.
     public init(toolpaths: [Toolpath], stock: Stock, rapidRate: Double, cellSize: Double? = nil, estimate: CycleTimeEstimate? = nil,
-                turnSpeed: Double? = nil) {
+                turnSpeed: Double? = nil, start: HeightGrid? = nil) {
         let wrapped = toolpaths.contains { $0.wrapDiameter != nil }
         // A program read from a file onto a wrapped job's sheet has no wrapped toolpaths: it's shown flat on the sheet.
         guard let blank = stock.rotary, !blank.isWrapped || wrapped else {
             timeline = SimulationTimeline(toolpaths: toolpaths, rapidRate: rapidRate, estimate: estimate)
-            faces = [MaterialSimulator(stock: stock, cellSize: cellSize)]
+            faces = [start.map { MaterialSimulator(start: $0) } ?? MaterialSimulator(stock: stock, cellSize: cellSize)]
             faceAngles = [0]
             faceOfToolpath = toolpaths.map { _ in 0 }
             return

@@ -165,6 +165,14 @@ struct AppCommands: Commands {
             Button("Duplicate") { actions?.duplicate() }
                 .keyboardShortcut("d", modifiers: .command)
                 .disabled(!(actions?.canDuplicate ?? false))
+            // Two-sided jobs (#175): a copy of the selected shapes that lines up through the board.
+            Button("Copy to Side \(actions?.otherSide?.label ?? "B")") { actions?.copyToOtherSide(.readable) }
+                .disabled(actions?.otherSide == nil)
+                .help("Copy the selected shapes to the other side of a two-sided job, where they line up through the board. Text reads correctly from that side.")
+            if actions?.textSelected == true, actions?.otherSide != nil {
+                Button("Copy to Side \(actions?.otherSide?.label ?? "B"), Text Mirrored") { actions?.copyToOtherSide(.mirrorImage) }
+                    .help("Copy the selected shapes to the other side, with text mirrored as seen through the board. The copy is labelled “mirrored”.")
+            }
         }
         // View items go in the system View menu (above Show/Customize Toolbar), not a second View menu.
         CommandGroup(before: .toolbar) {
@@ -172,6 +180,12 @@ struct AppCommands: Commands {
             Button("Front View") { actions?.setView(.front) }.keyboardShortcut("2", modifiers: .command)
             Button("Iso View") { actions?.setView(.iso) }.keyboardShortcut("3", modifiers: .command)
             Button("Zoom to Fit") { actions?.fit() }.keyboardShortcut("0", modifiers: .command)
+            if let shown = actions?.sideShown {
+                Divider()
+                // Keys 1 and 2 on the canvas do the same.
+                Toggle("Side A (top)", isOn: Binding(get: { shown == .a }, set: { if $0 { actions?.showSide(.a) } }))
+                Toggle("Side B (turned over)", isOn: Binding(get: { shown == .b }, set: { if $0 { actions?.showSide(.b) } }))
+            }
             Divider()
             Button("Show All Toolpaths") { actions?.showAllToolpaths() }
                 .disabled(!(actions?.hasHiddenToolpaths ?? false))
@@ -220,6 +234,13 @@ struct WorkspaceActions {
     var fit: () -> Void
     var duplicate: () -> Void
     var canDuplicate: Bool
+    var copyToOtherSide: (DesignShape.MirroredText) -> Void
+    /// The side Copy to Other Side copies to: nil unless the job is two-sided and shapes are selected.
+    var otherSide: FlipSide?
+    var textSelected: Bool
+    var showSide: (FlipSide) -> Void
+    /// The side shown, on a two-sided job.
+    var sideShown: FlipSide?
     var toggleInspector: () -> Void
     var inspectorShown: Bool
     var exportNestReport: () -> Void

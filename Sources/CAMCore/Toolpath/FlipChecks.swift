@@ -41,6 +41,13 @@ enum FlipChecks {
         out += registrationIssues(project, flip: flip, a: a, b: b, holes: holes, bore: bore)
         out += partFreed(project, flip: flip, a: a.project, b: b.project)
         out += edgeUnderDowels(b.project)
+        if a.cutsAnything || b.cutsAnything {
+            // Both sides simulated on a coarse grid: the checks that look through the board (6, 12).
+            let sim = FlipSimulation(flip: flip, stock: project.stock, toolpathsA: a.job.toolpaths, toolpathsB: b.job.toolpaths,
+                                     maxCells: checkCells)
+            out += throughBoard(project, flip: flip, sim: sim, a: a, b: b)
+            out += nothingToSitOn(project, sim: sim, a: a)
+        }
         var seen = Set<String>()
         return out.filter { seen.insert($0.id).inserted }
     }
@@ -185,5 +192,210 @@ enum FlipChecks {
             }
         }
         return out
+    }
+
+    // MARK: Through the board (6)
+
+    /// The cells the checks that look through the board simulate each side on: coarser than the simulation's, as they run
+    /// with every generation.
+    static let checkCells = 250_000
+
+    /// Side B's cuts meeting side A's through the board (#6). Per cell of side A's frame, what side A removes from the top
+    /// and side B (by itself, mapped) from the bottom: together the whole thickness or more where neither goes through
+    /// on its own is a hole nobody drew (a warning), and an error where it's at a through-cut's tabs, since the tabs are
+    /// cut and the part comes free mid-cut (#272); within the meeting tolerance of it is one if the board is thinner
+    /// (a warning); a side B through-cut on a side A through-cut is a hole cut from both sides (info).
+    static func throughBoard(_ project: Project, flip: FlipSetup, sim: FlipSimulation, a: SideJob, b: SideJob) -> [JobIssue] {
+        let u = project.displayUnits, stock = project.stock
+        let grid = sim.a
+        guard let alone = sim.bAlone else { return [] }
+        let t = Float(stock.thickness)
+        let tol = Float(flip.meetingTolerance(units: u))
+        enum Kind: Int { case meets, near, holes }
+        var kind = [Int8](repeating: -1, count: grid.heights.count)
+        var left = [Float](repeating: t, count: grid.heights.count)
+        for r in 0..<grid.rows {
+            for c in 0..<grid.columns {
+                let i = grid.index(c, r)
+                let hA = grid.heights[i]
+                let hB = alone.heights[FlipSimulation.cell(alone, at: flip.map(FlipSimulation.centre(grid, c, r), stock: stock))]
+                let throughA = FlipSimulation.isThrough(hA, floorZ: grid.floorZ)
+                let throughB = FlipSimulation.isThrough(hB, floorZ: alone.floorZ)
+                if throughA && throughB {
+                    kind[i] = Int8(Kind.holes.rawValue)
+                    continue
+                }
+                guard !throughA && !throughB, hA < 0, hB < 0 else { continue }
+                let remain = t + hA + hB
+                left[i] = max(0, remain)
+                if remain <= FlipSimulation.throughSlack {
+                    kind[i] = Int8(Kind.meets.rawValue)
+                } else if remain < tol - 1e-4 {
+                    kind[i] = Int8(Kind.near.rawValue)
+                }
+            }
+        }
+        guard kind.contains(where: { $0 >= 0 }) else { return [] }
+        let attributeA = CutAttribution(toolpaths: a.job.toolpaths), attributeB = CutAttribution(toolpaths: b.job.toolpaths)
+        func at(_ p: Vec2) -> String { "X \(u.format(p.x)), Y \(u.format(p.y))" }
+        func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
+        let cellArea = grid.cellSize * grid.cellSize
+        struct Spot { var a: Vec2; var b: Vec2; var area: Double; var left: Float; var opA: String?; var opB: String?; var tabbed: Bool }
+        var spots: [Kind: [Spot]] = [:]
+        for k in [Kind.meets, .near, .holes] {
+            for cluster in clusters(kind, value: Int8(k.rawValue), columns: grid.columns, rows: grid.rows) {
+                // The cell of the cluster nearest its middle: a ring's middle can lie outside it.
+                let cells = cluster.map { (c: $0 % grid.columns, r: $0 / grid.columns) }
+                let mid = cells.reduce(Vec2(0, 0)) { $0 + FlipSimulation.centre(grid, $1.c, $1.r) } * (1 / Double(cells.count))
+                let best = cells.min { FlipSimulation.centre(grid, $0.c, $0.r).distance(to: mid) < FlipSimulation.centre(grid, $1.c, $1.r).distance(to: mid) }!
+                let pA = FlipSimulation.centre(grid, best.c, best.r), pB = flip.map(pA, stock: stock)
+                let nameA = attributeA.deepest(at: pA).map { a.job.toolpaths[$0.toolpath].name }
+                let hitB = attributeB.deepest(at: pB).map { b.job.toolpaths[$0.toolpath] }
+                let nameB = hitB?.name
+                // A through-cut that stops short only for its tabs: meeting there cuts the tabs.
+                let tabbed = [hitB, attributeA.deepest(at: pA).map { a.job.toolpaths[$0.toolpath] }].contains { tp in
+                    guard let tp else { return false }
+                    let side = tp.id == hitB?.id ? b.project : a.project
+                    return side.operations.first { $0.id == tp.sourceOperationID }.map { PartHold.holdsPart($0, in: side) } ?? false
+                }
+                spots[k, default: []].append(Spot(a: pA, b: pB, area: Double(cells.count) * cellArea,
+                                                  left: cluster.map { left[$0] }.min() ?? t, opA: nameA, opB: nameB, tabbed: tabbed))
+            }
+        }
+        func area(_ mm2: Double) -> String {
+            u == .inch ? String(format: "%.2f in²", mm2 / (LengthUnit.mmPerInch * LengthUnit.mmPerInch)) : String(format: "%.0f mm²", mm2)
+        }
+        func places(_ list: [Spot]) -> String {
+            let shown = list.prefix(3).map { "\(at($0.b)) (\(at($0.a)) on side A)" }.joined(separator: "; ")
+            return shown + (list.count > 3 ? " and \(list.count - 3) more" : "")
+        }
+        var out: [JobIssue] = []
+        for k in [Kind.meets, .near, .holes] {
+            guard let list = spots[k] else { continue }
+            // One issue per pair of toolpaths, the biggest first.
+            var groups: [(key: String, opA: String?, opB: String?, spots: [Spot])] = []
+            for s in list.sorted(by: { $0.area > $1.area }) {
+                // Spots at tabs apart from the rest: cutting through a tab frees the part, an error.
+                let key = "\(s.opA ?? "")|\(s.opB ?? "")|\(s.tabbed)"
+                if let g = groups.firstIndex(where: { $0.key == key }) { groups[g].spots.append(s) } else { groups.append((key, s.opA, s.opB, [s])) }
+            }
+            for g in groups {
+                let other = g.opA.map { "side A's “\($0)”" } ?? "side A's cuts"
+                let total = area(g.spots.reduce(0) { $0 + $1.area })
+                let tabs = g.spots.contains(where: \.tabbed)
+                switch k {
+                case .meets:
+                    out.append(JobIssue(tabs ? .error : .warning, "Side B: meets through the board at \(places(g.spots)), over about \(total): with "
+                        + "\(other) from the other face it cuts the whole \(fmt(stock.thickness)), though neither goes through on its "
+                        + "own, so there's a hole there"
+                        + (tabs ? ": it's where the tabs hold the part, so the tabs are cut through and the part comes free. "
+                            + "Make the tabs thicker (more than the board the other side's cut leaves) or that cut shallower, or move the tabs." : ". Make one of them "
+                            + "shallower or move it, or cut the hole on purpose as a through-cut."), operation: g.opB))
+                case .near:
+                    let least = Double(g.spots.map(\.left).min() ?? 0)
+                    out.append(JobIssue(.warning, "Side B: comes within \(fmt(least)) of \(other) at \(places(g.spots)), over about "
+                        + "\(total): a hole through if the board is that much thinner than \(fmt(stock.thickness)) (the meeting "
+                        + "tolerance is \(fmt(Double(tol))))\(tabs ? ", and it's where the tabs hold the part" : ""). Measure the "
+                        + "board, or make one of them shallower.", operation: g.opB))
+                case .holes:
+                    out.append(JobIssue(.info, "Side B: cuts through where \(other) cut through, at \(places(g.spots)), over about "
+                        + "\(total): a hole through the board, cut from both faces.", operation: g.opB))
+                }
+            }
+        }
+        return out
+    }
+
+    /// The 4-connected clusters of cells whose `kind` is `value`, each as its cell indices.
+    static func clusters(_ kind: [Int8], value: Int8, columns: Int, rows: Int) -> [[Int]] {
+        var seen = [Bool](repeating: false, count: kind.count)
+        var out: [[Int]] = []
+        for start in kind.indices where kind[start] == value && !seen[start] {
+            var stack = [start], cluster: [Int] = []
+            seen[start] = true
+            while let i = stack.popLast() {
+                cluster.append(i)
+                let c = i % columns, r = i / columns
+                for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let cc = c + dc, rr = r + dr
+                    guard cc >= 0, rr >= 0, cc < columns, rr < rows else { continue }
+                    let j = rr * columns + cc
+                    if kind[j] == value && !seen[j] { seen[j] = true; stack.append(j) }
+                }
+            }
+            out.append(cluster)
+        }
+        return out
+    }
+
+    // MARK: Something to sit on (12)
+
+    /// Side B lies on the face side A cut. A side A 3D toolpath bounded to the whole material leaves nothing of it flat
+    /// (a warning each); otherwise side A must leave a frame at least one bit diameter wide at full thickness round the
+    /// outline, or the board rocks on the dowels (a warning).
+    static func nothingToSitOn(_ project: Project, sim: FlipSimulation, a: SideJob) -> [JobIssue] {
+        let u = project.displayUnits
+        func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
+        let whole = a.project.operations.filter { $0.enabled && PartHold.boundary(of: $0)?.boundary == .material }
+        if !whole.isEmpty {
+            return whole.map { op in
+                JobIssue(.warning, "Side A: is bounded to the whole material, so side A leaves no flat face for the board to sit on "
+                    + "when it's turned over for side B: it would rock on the dowels and side B would cut out of true. Bound it to "
+                    + "the model or to selected vectors, leaving a frame at least one bit diameter wide round the outline.",
+                    operation: op.name)
+            }
+        }
+        let cutting = a.job.toolpaths.filter { !$0.isEmpty && $0.sourceOperationID != FlipRegistration.operation }
+        guard let widest = cutting.map(\.tool.diameter).max() else { return [] }
+        let width = max(widest, 3)
+        let grid = sim.a
+        let cols = grid.columns, rows = grid.rows
+        guard cols >= 3, rows >= 3 else { return [] }
+        // The distance from each cell to the nearest cell side A cut (or the edge of the board), in cells: a two-pass
+        // chamfer distance, close enough to Euclidean for a frame's width.
+        let big = Float(cols + rows)
+        var dist = [Float](repeating: big, count: cols * rows)
+        for i in dist.indices where grid.heights[i] < -0.05 { dist[i] = 0 }
+        let d1: Float = 1, d2: Float = 1.4142
+        func d(_ c: Int, _ r: Int) -> Float { c < 0 || r < 0 || c >= cols || r >= rows ? 0 : dist[r * cols + c] }
+        for r in 0..<rows {
+            for c in 0..<cols {
+                let i = r * cols + c
+                guard dist[i] > 0 else { continue }
+                dist[i] = min(dist[i], d(c - 1, r) + d1, d(c, r - 1) + d1, d(c - 1, r - 1) + d2, d(c + 1, r - 1) + d2)
+            }
+        }
+        for r in stride(from: rows - 1, through: 0, by: -1) {
+            for c in stride(from: cols - 1, through: 0, by: -1) {
+                let i = r * cols + c
+                guard dist[i] > 0 else { continue }
+                dist[i] = min(dist[i], d(c + 1, r) + d1, d(c, r + 1) + d1, d(c + 1, r + 1) + d2, d(c - 1, r + 1) + d2)
+            }
+        }
+        // A frame `width` wide is a closed ring of cells at least half of it from any cut: the core. Flooding in from the
+        // edge through everything else, the middle of the board stays dry only behind such a ring.
+        let reach = Float(width / 2 / grid.cellSize) - 0.5
+        let core = dist.map { $0 >= reach }
+        var wet = [Bool](repeating: false, count: cols * rows)
+        var stack: [Int] = []
+        for c in 0..<cols { stack += [c, (rows - 1) * cols + c] }
+        for r in 0..<rows { stack += [r * cols, r * cols + cols - 1] }
+        stack = stack.filter { !core[$0] }
+        for i in stack { wet[i] = true }
+        while let i = stack.popLast() {
+            let c = i % cols, r = i / cols
+            for (dc, dr) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let cc = c + dc, rr = r + dr
+                guard cc >= 0, rr >= 0, cc < cols, rr < rows else { continue }
+                let j = rr * cols + cc
+                if !core[j] && !wet[j] { wet[j] = true; stack.append(j) }
+            }
+        }
+        let middle = FlipSimulation.cell(grid, at: Vec2(project.stock.width / 2, project.stock.height / 2))
+        guard wet[middle] else { return [] }
+        return [JobIssue(.warning, "Side A leaves less than a frame \(fmt(width)) wide (one bit diameter) at full thickness round the "
+            + "outline, so the board has nothing flat to sit on when it's turned over for side B: it would rock on the dowels "
+            + "and side B would cut out of true. Keep side A's cuts at least \(fmt(width)) in from the edge all round, or cut "
+            + "more of them from side B.")]
     }
 }

@@ -104,7 +104,7 @@ NativeCAM checks the job as you edit it, and shows each check under the toolpath
 | Move | Drag selected vectors, or nudge with the arrow keys (Shift moves 10×) |
 | Orbit | Drag empty canvas in 3D views, or Option-drag anywhere. Trackpad rotate spins the view. |
 | Pan / zoom | Two-finger scroll or right-drag / pinch or scroll wheel |
-| Context menu | Right-click or Control-click a vector to add toolpaths, duplicate, center on material or change views |
+| Context menu | Right-click or Control-click a vector to add toolpaths, duplicate, center on material, copy it to the other side of a two-sided job, or change views |
 
 | Shortcut | Command | | Shortcut | Command |
 |---|---|---|---|---|
@@ -113,7 +113,7 @@ NativeCAM checks the job as you edit it, and shows each check under the toolpath
 | ⌥⌘E | Export air cut | | ⌥⌘I | Show or hide inspector |
 | ⌘R | Simulate | | ⇧⌘T | Tool library |
 | ⌘. | Stop simulation | | ⌘D | Duplicate |
-| ⇧⌘R | Recalculate all toolpaths | | | |
+| ⇧⌘R | Recalculate all toolpaths | | 1 / 2 | Side A / side B of a [two-sided job](#two-sided-jobs) (on the canvas) |
 
 ## Toolpaths and features
 
@@ -538,6 +538,39 @@ When the material is longer or wider than the machine reaches, NativeCAM cuts it
 **How cuts are split.** Each cut belongs to the tile whose share of the material it's in. A cut that crosses a tile line runs on into the overlap before it breaks, so it never breaks on the seam itself. Where a cut breaks, the tool lifts and the tile that cuts the rest comes back down onto the same point: straight down at the plunge rate, or ramping along the cut when the toolpath ramps in (and always for a surfacing bit). A profile with leads leaves the wall on its lead-out where it breaks, and comes back on its lead-in, going down in the waste (ramping along the lead when it ramps in). The leads stay in the waste and clear of other parts as the profile's own do, and within the tile's overlap. Where none fits, even at a smaller size, the profile comes back in as it would without leads, and Checks notes where. A toolpath that relies on another having cut first (a rest-machined pocket's larger bit, a V-carve's flat clearing, a 3D rough before its finish) runs on further at the tile lines, by both bits' radii, so the later bit never meets material the earlier one leaves for the next tile; Checks says if the overlap is too narrow for that. 3D and V-carve paths split the same way. The moves between cuts are worked out again from the material as the tiles really leave it.
 
 **⌘R** simulates the tiles one after another with the material in place, so the finished part is the whole job. **Tiles** in the simulation bar jumps to the start of any tile. Rotary jobs can't be tiled.
+
+## Two-sided jobs
+
+Some parts need cuts on both faces: shelf-pin holes on the front and a hinge cup on the back, a sign with a hanger recess behind it. NativeCAM keeps both faces in one project. Side A is cut first. Then the board is turned over onto dowels, through holes side A bored, and side B is cut. Export saves a file for each side and one setup sheet.
+
+1. **Turn it on.** In **Job Setup ▸ Two sides**, turn on **Cut on two sides** and choose how the board turns over:
+   - **Top to bottom (about X)**: the front edge goes to the back.
+   - **Left to right (about Y)**: the left edge goes to the right.
+
+   The board turns over about the middle of the material, so it lands on its own footprint and X and Y zero don't change for side B. The drawing under the picker shows the turn. Any clamps and keep-out areas on side A are copied to side B at the same place on the machine. Move them on side B if the clamps go somewhere else after the turn.
+2. **The dowels.** Side A starts by boring 4 holes through the board and into the spoilboard. Each pair of holes mirrors across the turn line, so after the turn every hole in the board is over a hole in the spoilboard. The two pairs are off the middle, so a board turned the wrong way, or turned round without being turned over, doesn't go onto the dowels.
+   - **Dowel diameter** is the hole size (1/4 in by default).
+   - **Bit**: Automatic picks the job's largest straight bit that fits the hole, so there's usually no extra tool change.
+   - **Into the spoilboard** is how deep the holes go below the board (1/4 in by default). Checks gives an error when that's too deep.
+   - **In from the edges** is how far the holes are in from the edges they go along (1 in by default). Leave about 1.5 in of waste round the parts.
+
+   The holes are drawn on the canvas as orange circles on both sides. NativeCAM places them in the waste, clear of the design, the parts and the clamps. To move them, drag a hole: its pair follows, mirrored across the turn line, and the other pair stays put. **Place Automatically** in the inspector, or right-click a hole, puts them back. **Z zero** shows where Z is zeroed, the same on each side. With Z zero on the material top, side B's file says to re-zero Z on the new top.
+3. **Draw each side.** The **Side A / Side B** switch over the canvas (or the keys **1** and **2**) chooses the side you're working on. On side B the rulers along the material's edges are purple, and the title reads "Side B (turned over)". Side B is drawn as the machine sees it: the board from above once it's turned over. The other side's outlines show through as a faint ghost, in the place they'll be after the turn, and the turn line is dashed. Shapes you draw, paste or import, and toolpaths and templates you add, go on the side shown. In the sidebar, side B's shapes say **Side B**, and the toolpaths are in two sections, **Side A (top)** and **Side B (turned over)**. Side A's section starts with the registration holes, which are bored first.
+4. **Copy to the other side.** To cut something that lines up through the board, select it and choose **Edit ▸ Copy to Side B** (**Copy to Side A** when side B is shown), or right-click it. The copy lands on the other side, mirrored, exactly behind the original. Text is copied so it reads correctly from that side. To have text mirrored instead, as you'd see it through the board, choose **Copy to Side B, Text Mirrored**; the copy's name ends "(mirrored)". 3D models and spirals can't be mirrored this way: a model's mirror image is a model of the other hand, so place a model on side B directly.
+5. **Export.** **Export G-code** saves `Shelf - side A of 2.tap` and `Shelf - side B of 2.tap`, with `Shelf setup sheet.html` beside them. The sheet's cover shows the turn, the Z zero of each side, the dowel size and where the holes are. It then has a page for each side.
+6. **At the machine.**
+   1. Clamp the board, with the clamps in the waste. Zero X, Y and Z as usual, and run side A. It bores the 4 holes first.
+   2. When side A ends, unclamp the board and blow the chips out of the holes.
+   3. Load side B. It stops first with the spindle off and says how to turn the board over.
+   4. Turn the board over as it says, and fit dowels through the board into the spoilboard. If they don't go in, the board is the wrong way round: stop and turn it the right way.
+   5. Clamp it again. Don't touch X or Y. Resume. The tool change asks you to re-zero Z on the new top when Z zero is the material top.
+   6. Pull the dowels when side B is done. The spoilboard holes stay, and the setup sheet says where.
+
+**Checks** looks at both sides together. It gives an error when side A cuts a part free before side B is cut, or when a hole is on the design, a part or a clamp. It warns when a side has nothing to cut. **⌘R** simulates the side shown, starting from a full board.
+
+**Turning two sides off.** When side B has shapes or toolpaths, NativeCAM asks what to do with them. **Move to Side A** puts them on side A as they are, not mirrored. **Delete Side B** deletes them. Either way, side B's copies of side A's clamps go, and Undo puts everything back.
+
+Two sides can't be combined with a rotary blank, tiling or a job nested onto several sheets: Job Setup and Checks say so. See [Known limits](known-limits.md) for what isn't checked.
 
 ## Nesting parts
 

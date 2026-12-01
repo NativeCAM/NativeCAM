@@ -516,7 +516,13 @@ The human wants work on both faces of a board: shelf-pin holes on one face and a
    ```
 
    Check that side A's first toolpath is `Registration holes`, and that side B starts `M05`, the turn-over message, `M00`, then its first `T#M6`. Read the `Registration holes:` lines: where the 4 holes went and how deep. An error such as `only fit where a board turned the wrong way would also go onto the dowels` means the waste is free only at mirror-image places: widen the waste or change `--offset`, never `--force`.
-6. `sim` covers side A only for now. Say that side B wasn't simulated.
+6. Simulate both sides and look at them:
+
+   ```bash
+   $CLI sim shelf3.nativecam --png shelf.png
+   ```
+
+   `shelf.png` is Both Sides: side A above, side B's cuts below, lined up with side A. Check that side B's work lands where it should under side A's, and that nothing meets through the board that shouldn't. `post`'s `meets through the board` and `comes within` warnings, and `nothing flat to sit on`, go to the human with the files.
 7. Hand over both files and the setup sheet with the steps on its cover: side A first (it bores the holes), then turn the board over as drawn, dowels in, don't touch X or Y, re-zero Z on the new top at the tool change. Say that two-sided output hasn't been run on a real machine yet: an air cut of both files comes first, and checking that a board turned the wrong way won't seat on the dowels (spindle off) is the human's.
 
 ## Every recipe: the hand-over
