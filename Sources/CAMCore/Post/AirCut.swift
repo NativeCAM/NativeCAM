@@ -67,7 +67,9 @@ public extension AirCut {
     /// extension). An air cut's files always carry " (air cut)", even a single file, as `post --air-cut` names them,
     /// so an air cut and the real cut never share a name. A real cut's single file is `stem.ext`.
     static func paths(_ files: [JobExport.File], stem: String, airCut: Bool, fileExtension: String) -> [String] {
-        paths(suffixes: files.map(\.suffix), stem: stem, airCut: airCut, fileExtension: fileExtension)
+        // A side of a two-sided job is always named for its side, even alone (`post --side`, a side with nothing to cut).
+        if files.count == 1, files[0].side != nil, !airCut { return [stem + (files[0].suffix ?? "") + "." + fileExtension] }
+        return paths(suffixes: files.map(\.suffix), stem: stem, airCut: airCut, fileExtension: fileExtension)
     }
 
     /// `paths(_:stem:airCut:fileExtension:)` from the files' suffixes alone, for a program that isn't a job's export

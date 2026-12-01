@@ -104,6 +104,19 @@ public struct AvidMach4Post: Sendable {
             // A restart's first toolpath: cut down to the restart point, with the full program's turn offset.
             let restarting = index == 0 ? restart : nil
             let toolChanged = currentTool != tp.tool.number
+            // A stop before the tool change (side B's turn-over, #175): the spindle off, Mach4's on-screen message, then
+            // the tool change, whose macro asks for Z on the new top.
+            let stopFirst = toolChanged && tp.stopBeforeToolChange == true ? tp.spindleOffStop : nil
+            if let message = stopFirst {
+                if currentRPM != nil {
+                    let safe = workZ(stock.clearanceHeight)
+                    if state.z != round(safe) { w.line("G00 Z\(num(safe, isZ: true))") }
+                    currentRPM = nil
+                }
+                w.line("M05")
+                w.comment("MSG,\(message)")
+                w.line("M00")
+            }
             if toolChanged {
                 toolChange(tp, first: currentTool == nil, frame: frame, writer: &w, state: &state)
                 currentTool = tp.tool.number
@@ -124,7 +137,7 @@ public struct AvidMach4Post: Sendable {
             }
             // A stop the operator works at the material for (an individual tile's dowels): the tool at safe Z and the
             // spindle off, with Mach4's on-screen message. The spindle starts again below, with its spin-up dwell.
-            if let message = tp.spindleOffStop {
+            if let message = tp.spindleOffStop, stopFirst == nil {
                 let safe = workZ(stock.clearanceHeight)
                 if state.z != round(safe) {
                     w.line("G00 Z\(num(safe, isZ: true))")

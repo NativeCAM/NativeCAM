@@ -135,6 +135,17 @@ public struct OpenSBPPost: PostProcessor {
             let restarting = index == 0 ? restart : nil
             let rpm = machine.spindle == .vfdSpindle ? machine.clampRPM(tp.spindleRPM) : tp.spindleRPM
             let changed = currentTool != tp.tool.number
+            // A stop before the tool change (side B's turn-over, #175): the spindle off and the message, then the change.
+            let stopFirst = changed && tp.stopBeforeToolChange == true ? tp.spindleOffStop : nil
+            if let message = stopFirst {
+                if currentRPM != nil {
+                    if let s = state, s.z < round(safe) { jog(Vec3(units.toMM(s.x), units.toMM(s.y), safe)) }
+                    currentRPM = nil
+                }
+                line("C7")
+                comment(message)
+                line("PAUSE")
+            }
             if changed {
                 if currentTool != nil {
                     if let s = state, s.z < round(safe) { jog(Vec3(units.toMM(s.x), units.toMM(s.y), safe)) }
@@ -159,7 +170,7 @@ public struct OpenSBPPost: PostProcessor {
             }
             // A stop the operator works at the material for (an individual tile's dowels): the tool at safe Z and the
             // spindle off. The spindle starts again below, with its spin-up pause.
-            if let message = tp.spindleOffStop {
+            if let message = tp.spindleOffStop, stopFirst == nil {
                 if let s = state {
                     if s.z < round(safe) { jog(Vec3(units.toMM(s.x), units.toMM(s.y), safe)) }
                 } else {

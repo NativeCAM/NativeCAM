@@ -244,6 +244,10 @@ public struct Toolpath: Identifiable, Hashable, Codable, Sendable {
     /// message, and start the spindle again with its spin-up dwell afterwards. nil everywhere else. The G-code and
     /// OpenSBP posts write it; imported Vectric posts ignore it.
     public var spindleOffStop: String?
+    /// With `spindleOffStop`: the stop comes before this toolpath's tool change rather than after it, so the tool-change
+    /// macro (and its touch-off) runs once the operator has worked at the material. Side B's turn-over stop (#175): the
+    /// board is turned over first, then the M6 macro asks for Z on the new top. nil or false = after.
+    public var stopBeforeToolChange: Bool?
     /// What Checks notes about the toolpath as information rather than a warning (an edge profile's inside corners
     /// sharper than its bit). nil for none.
     public var notes: [String]?

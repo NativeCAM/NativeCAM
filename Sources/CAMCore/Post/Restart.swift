@@ -290,7 +290,7 @@ public enum Restart {
         // Simulate what the full program had cut before the restart point, then the approach.
         if k > 0 {
             // The files of the same tile and sheet before this one (a job split per tool) cut the same material.
-            let earlier = export.files[..<request.file].filter { $0.tile == full.tile && $0.sheet == full.sheet }
+            let earlier = export.files[..<request.file].filter { $0.tile == full.tile && $0.sheet == full.sheet && $0.side == full.side }
                 .flatMap { $0.toolpaths.filter { !$0.isEmpty } }
             var partial = tp
             partial.motions = Array(tp.motions[0..<k])
@@ -403,6 +403,7 @@ public enum Restart {
             out.append("Line \(line) of the full file" + (point.lineText.map { ": \($0.trimmingCharacters(in: .whitespaces))" } ?? ""))
         }
         if point.exact { out.append("Exact: feeds straight down to that move") }
+        if full.side == .b { out.append("Side B: the board must already be turned over and on its dowels") }
         out.append("Load T\(tp.tool.number) \(tp.tool.name), the same bit")
         out.append("After a power cut or E-stop: re-home, check XY zero on setup sheet")
         out.append("Re-zero Z with the touch plate at the tool change, same bit or not")

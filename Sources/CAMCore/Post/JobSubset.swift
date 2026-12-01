@@ -8,7 +8,8 @@ public extension JobResult {
     /// only with `keepRegistration`.
     func filtered(to ids: Set<UUID>, project: Project, keepRegistration: Bool = false) -> JobResult {
         func keep(_ tp: Toolpath) -> Bool {
-            ids.contains(tp.sourceOperationID) || (keepRegistration && tp.sourceOperationID == TileSplitter.registrationOperation)
+            ids.contains(tp.sourceOperationID) || (keepRegistration && (tp.sourceOperationID == TileSplitter.registrationOperation
+                || tp.sourceOperationID == FlipRegistration.operation))
         }
         var r = self
         r.toolpaths = toolpaths.filter(keep)
@@ -16,6 +17,13 @@ public extension JobResult {
         if var tiled = tiling {
             tiled.tiles = tiled.tiles.map { $0.filter(keep) }
             r.tiling = tiled
+        }
+        if let sides {
+            r.sides = sides.map { s in
+                var s = s
+                s.job = s.job.filtered(to: ids, project: s.project, keepRegistration: keepRegistration)
+                return s
+            }
         }
         if let sheets {
             r.sheets = sheets.map { s in
@@ -162,6 +170,9 @@ public enum JobSubset {
         }
         if !skipped.isEmpty {
             issues.append(GCodeCheck.Issue(.info, "Left out, not included in the output: " + skipped.map(\.name).joined(separator: ", ") + "."))
+        }
+        if !assumed.isEmpty, job.sides != nil, job.toolpaths.contains(where: { $0.sourceOperationID == FlipRegistration.operation }) {
+            issues.append(GCodeCheck.Issue(.info, "The registration holes are left out: the full job's side A file bores them."))
         }
         if !assumed.isEmpty, job.tiling?.layout.registration != nil {
             issues.append(GCodeCheck.Issue(.info, "The registration holes are left out: the full job's files drill them."))

@@ -189,7 +189,12 @@ extension Project {
         var changes: [VectorBindingChange] = []
         for i in operations.indices {
             guard operations[i].kind.needsShapes, let rule = operations[i].vectorSelection, rule != .selection else { continue }
-            let ids = shapeIDs(matching: rule)
+            var ids = shapeIDs(matching: rule)
+            // On a two-sided job a toolpath only finds shapes on its own side (#175).
+            if flip != nil || usesSideB {
+                let side = operations[i].flipSide
+                ids = ids.filter { id in shape(id: id)?.flipSide == side }
+            }
             if ids != operations[i].shapeIDs {
                 changes.append(VectorBindingChange(operationID: operations[i].id, name: operations[i].name, rule: rule,
                                                    oldShapeIDs: operations[i].shapeIDs, newShapeIDs: ids))

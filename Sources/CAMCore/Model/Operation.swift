@@ -2020,6 +2020,9 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
     /// the checks, and exports; only "Include in output" (`enabled`) leaves it out. nil or false = shown. It changes no
     /// cut, so it doesn't raise the file format.
     public var hidden: Bool?
+    /// On a two-sided job (`Project.flip`), the side the toolpath cuts (#175); nil = side A. It may only cut shapes on
+    /// its own side. Written only when set.
+    public var side: FlipSide?
 
     /// Whether the toolpath is hidden in the 3D view (`hidden`).
     public var isHidden: Bool { hidden == true }

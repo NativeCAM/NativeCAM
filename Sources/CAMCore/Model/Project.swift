@@ -40,8 +40,10 @@ public struct Project: Hashable, Sendable {
     /// Format 32 adds the machine layout for the collision checks (#169): the spindle assembly, clearances and heights
     /// (`MachineProfile.layout`), the rotary's measured chuck, headstock and tailstock (`RotaryAxis.fixtures`), and a bit's
     /// own holder, overall length and grip (`Tool.holder`, `overallLength`, `minimumGrip`). They change no cut, but an
-    /// older build would post the file without checking the holder against them (`MachineLayoutFormat`).
-    public static let currentFormatVersion = 32
+    /// older build would post the file without checking the holder against them (`MachineLayoutFormat`). Format 33 adds
+    /// a second side (`flip`, `DesignShape.side`, `CAMOperation.side`, `FlipSetup.formatVersion`), which an older build
+    /// would cut on the first side's face. A one-sided project doesn't raise it.
+    public static let currentFormatVersion = 33
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.
@@ -57,7 +59,8 @@ public struct Project: Hashable, Sendable {
         let tiled = tiling?.enabled == true && TileLayout(self) != nil ? 9 : 1
         let sheets = sheetCount > 1 ? 16 : 1
         let strips = HoldingTabs.Job(self).hasStrips ? CAMOperation.holdsTabsFormatVersion : 1
-        return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips), max)
+        let sides = flip != nil || usesSideB ? FlipSetup.formatVersion : 1
+        return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips, sides), max)
     }
 
     /// Keeps every spiral climbing exactly once around the blank per pitch: on a wrapped job, a spiral's turn is the
@@ -118,6 +121,8 @@ public struct Project: Hashable, Sendable {
     /// How part labels are printed (#179): the label stock and the QR code. Changes no cut, so an older build that
     /// drops it cuts the same and it doesn't raise the format; nil until labels are first exported.
     public var labelSettings: LabelSettings?
+    /// Two-sided (flip) machining (#175); nil = one side, as every older file.
+    public var flip: FlipSetup?
 
     public init(name: String = "Untitled", displayUnits: LengthUnit = .inch, stock: Stock = Stock(),
                 machine: MachineProfile = .avidPRO6060, shapes: [DesignShape] = [], operations: [CAMOperation] = [],
@@ -197,7 +202,7 @@ extension Project: Codable {
     private enum CodingKeys: String, CodingKey {
         case formatVersion, name, displayUnits, stock, machine, shapes, operations, notes, tiling, additionalSheets
         case namedLayers = "layers"
-        case toolpathGroups, labelSettings
+        case toolpathGroups, labelSettings, flip
     }
 
     public init(from decoder: Decoder) throws {
@@ -219,6 +224,7 @@ extension Project: Codable {
         namedLayers = try c.decodeIfPresent([String].self, forKey: .namedLayers) ?? []
         toolpathGroups = try c.decodeIfPresent([ToolpathGroup].self, forKey: .toolpathGroups) ?? []
         labelSettings = try c.decodeIfPresent(LabelSettings.self, forKey: .labelSettings)
+        flip = try c.decodeIfPresent(FlipSetup.self, forKey: .flip)
         fitDepthsToMaterial()
         normalizeGroups()
     }
@@ -240,6 +246,7 @@ extension Project: Codable {
         if !namedLayers.isEmpty { try c.encode(namedLayers, forKey: .namedLayers) }
         if !toolpathGroups.isEmpty { try c.encode(toolpathGroups, forKey: .toolpathGroups) }
         try c.encodeIfPresent(labelSettings, forKey: .labelSettings)
+        try c.encodeIfPresent(flip, forKey: .flip)
     }
 }
 

@@ -1,0 +1,95 @@
+{
+  "displayUnits" : "inch",
+  "flip" : {
+    "axis" : "aboutX",
+    "dowels" : {
+      "diameter" : 6.35,
+      "edgeOffset" : 25.4,
+      "enabled" : true,
+      "spoilboardDepth" : 6.35
+    }
+  },
+  "formatVersion" : 33,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Clamps",
+  "notes" : "",
+  "operations" : [
+
+  ],
+  "shapes" : [
+    {
+      "id" : "F1750000-0000-4000-8000-000000000080",
+      "keepOutHeight" : 19.049999999999997,
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 25.4,
+          "width" : 50.8
+        }
+      },
+      "layer" : "Default",
+      "name" : "Clamp",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 38.099999999999994
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "BACBC60A-5D60-4B7E-B592-0A5C14E0751D",
+      "keepOutHeight" : 19.049999999999997,
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 25.4,
+          "width" : 50.8
+        }
+      },
+      "layer" : "Default",
+      "name" : "Clamp",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 38.099999999999994
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "side" : "b"
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 304.79999999999995,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "plywood",
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

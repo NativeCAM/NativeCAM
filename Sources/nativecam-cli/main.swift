@@ -23,6 +23,9 @@ import Foundation
 //                                                      a page of part labels to print at 100 %, one per part, on
 //                                                      --label-template 2x4 (default), 1x2-5/8 or 4x6; refused as
 //                                                      --report is
+//   nativecam-cli post <project.nativecam> --side A|B [-o out.tap] [...]
+//                                                      a two-sided job (#175) writes "<out> - side A of 2.tap" and
+//                                                      "<out> - side B of 2.tap"; --side writes one side's file(s) only
 //   nativecam-cli post <project.nativecam> --restart-toolpath n [--restart-pass p] | --restart-line N
 //                     [--restart-exact] [--restart-no-stop] [--restart-file n] [--restart-from running.tap]
 //                     [--air-cut height] [-o out.tap] [--force]
@@ -126,6 +129,16 @@ import Foundation
 //                                                      Recalculate All's vector binding: toolpaths that find vectors by
 //                                                      layer or kind look again; prints every toolpath whose vectors
 //                                                      changed (and writes the file even when none did)
+//   nativecam-cli flip <project.nativecam> (-o out.nativecam | --in-place) [--axis x|y] [--dowel d] [--depth d] [--offset e]
+//                     [--limit l] [--copy-to-other-side <shape id or name>… [--mirrored-text]]
+//                                                      two-sided machining (#175): --axis turns two sides on (x: the board
+//                                                      turns over top to bottom, y: left to right) and copies side A's
+//                                                      clamps to side B; --dowel, --depth (into the spoilboard), --offset
+//                                                      (from the edges) and --limit (deepest into the spoilboard before it's
+//                                                      an error) set the dowel holes, in the project's units or with in/mm;
+//                                                      --copy-to-other-side puts a copy of each shape on the other side,
+//                                                      lined up through the board (text reads the right way from the back
+//                                                      unless --mirrored-text)
 //   nativecam-cli save <project.nativecam> (-o out.nativecam | --in-place) [--rebind]
 //                                                      read and write the project again, so formatVersion is what it
 //                                                      needs; prints the format before and after
@@ -426,6 +439,11 @@ case "post":
         if option("--group", in: args) != nil || option("--toolpaths", in: args) != nil {
             fail("\(flag) is for the full job: post it without --group or --toolpaths")
         }
+        if project.flip != nil { fail("\(flag) isn't available for two-sided jobs yet") }
+    }
+    if option("--side", in: args) != nil, args.contains(where: { $0.hasPrefix("--restart") }) || option("--group", in: args) != nil
+        || option("--toolpaths", in: args) != nil {
+        fail("--side is for the full job's files: a restart or part of the job already picks its file")
     }
     var airCut: Double?
     if let text = option("--air-cut", in: args) {
@@ -441,7 +459,14 @@ case "post":
         exit(0)
     }
     // One file, one per tool where the controller can't stop for a change, and on a tiled job that for each tile.
-    guard let output = JobExport.files(project, job: job, airCut: airCut) else { fail(noPost) }
+    guard var output = JobExport.files(project, job: job, airCut: airCut) else { fail(noPost) }
+    // --side A|B: a two-sided job's files for one side only (#175).
+    if let text = option("--side", in: args) {
+        guard project.flip != nil else { fail("--side is for a two-sided job: this one is one-sided") }
+        guard let side = FlipSide(rawValue: text.lowercased()) else { fail("--side takes A or B") }
+        output.files = output.files.filter { $0.side == side }
+        if output.files.isEmpty { fail("Side \(side.label) has nothing to cut, so it has no file.") }
+    }
     let post = output.post
     var checks: [GCodeCheck.Issue] = []
     for file in output.files {
@@ -894,6 +919,12 @@ case "sim":
         job = generated
         toolpaths = generated.toolpaths
         estimate = generated.estimate
+        // A two-sided job (#175): side B is cut in its own frame, so only side A is simulated for now.
+        if let a = generated.sides?.first {
+            print("Two-sided job: simulating side A only (side B's simulation isn't available yet).")
+            toolpaths = a.job.toolpaths
+            estimate = a.job.estimate
+        }
         holderIssues = generated.issues.filter { $0.isCollision }
     }
     let cell = option("--cell", in: args).flatMap(Double.init)
@@ -1202,6 +1233,95 @@ case "rebind":
     let out = requiredOutput(project: files[0], usage: usage)
     var project = loadProject(files[0])
     printBinding(project.bindVectorChanges(), project: project)
+    write(project, to: out)
+
+case "flip":
+    let usage = "usage: nativecam-cli flip <project.nativecam> (-o out.nativecam | --in-place) [--axis x|y] [--dowel d] [--depth d] "
+        + "[--offset e] [--limit l] [--copy-to-other-side <shape id or name>… [--mirrored-text]]"
+    let valued: Set<String> = ["-o", "--axis", "--dowel", "--depth", "--offset", "--limit"]
+    // The shapes after --copy-to-other-side, up to the next option.
+    var copies: [String] = []
+    var rest: [String] = []
+    var i = 1
+    while i < args.count {
+        if args[i] == "--copy-to-other-side" {
+            i += 1
+            while i < args.count, !args[i].hasPrefix("-") { copies.append(args[i]); i += 1 }
+            if copies.isEmpty { fail("--copy-to-other-side needs the shapes to copy (ids or names).\n" + usage) }
+            continue
+        }
+        rest.append(args[i])
+        if valued.contains(args[i]), i + 1 < args.count { rest.append(args[i + 1]); i += 1 }
+        i += 1
+    }
+    let files = rest.enumerated().filter { k, a in !a.hasPrefix("-") && (k == 0 || !valued.contains(rest[k - 1])) }.map(\.element)
+    for a in rest where a.hasPrefix("-") && !valued.contains(a) && !["--in-place", "--mirrored-text"].contains(a) {
+        fail("Unknown option \(a).\n" + usage)
+    }
+    guard files.count == 1 else { fail(usage) }
+    let out = requiredOutput(project: files[0], usage: usage)
+    var project = loadProject(files[0])
+    let u = project.displayUnits
+    // A length in the project's units, or with "in" or "mm" after it.
+    func length(_ name: String) -> Double? {
+        guard let text = option(name, in: args)?.lowercased() else { return nil }
+        var unit = u, number = text
+        if text.hasSuffix("mm") { unit = .mm; number = String(text.dropLast(2)) } else if text.hasSuffix("in") { unit = .inch; number = String(text.dropLast(2)) }
+        guard let v = Double(number.trimmingCharacters(in: .whitespaces)), v > 0 else { fail("\(name) takes a length above zero, in \(u.symbol) or with in or mm after it") }
+        return unit.toMM(v)
+    }
+    let axisText = option("--axis", in: args)
+    let axis: FlipSetup.Axis?
+    switch axisText?.lowercased() {
+    case nil: axis = nil
+    case "x": axis = .aboutX
+    case "y": axis = .aboutY
+    default: fail("--axis takes x (turn over top to bottom, about a line along X) or y (left to right, about a line along Y)")
+    }
+    let settingsGiven = ["--dowel", "--depth", "--offset", "--limit"].contains { option($0, in: args) != nil }
+    if axis == nil && project.flip == nil {
+        fail("The job is one-sided: turn two sides on with --axis x|y first.\n" + usage)
+    }
+    if axis == nil && copies.isEmpty && !settingsGiven { fail("Nothing to do: give --axis, a dowel setting or --copy-to-other-side.\n" + usage) }
+    if let axis {
+        let had = project.flip
+        let clamps = project.shapes.filter { $0.isKeepOut && $0.flipSide == .a }.count
+        project.enableTwoSides(axis: axis, dowels: had?.dowels ?? RegistrationHoles())
+        if let had { project.flip?.holes = had.holes; project.flip?.spoilboardLimit = had.spoilboardLimit }
+        print(had == nil ? "Two sides on, turned over \(axis.turn)." : "Turned over \(axis.turn) now.")
+        if had == nil && clamps > 0 {
+            print("Copied \(counted(clamps, "clamp or keep-out area")) to side B at the same place on the machine: move them there if the clamps move.")
+        }
+    }
+    if let d = length("--dowel") { project.flip?.dowels.diameter = d }
+    if let d = length("--depth") { project.flip?.dowels.spoilboardDepth = d }
+    if let e = length("--offset") { project.flip?.dowels.edgeOffset = e }
+    if let l = length("--limit") { project.flip?.spoilboardLimit = l }
+    if let f = project.flip {
+        print("Dowels: \(u.format(f.dowels.diameter)) \(u.symbol), \(u.format(f.dowels.spoilboardDepth)) \(u.symbol) into the spoilboard "
+              + "(limit \(u.format(f.holeLimit)) \(u.symbol)), \(u.format(f.dowels.edgeOffset)) \(u.symbol) in from the edges.")
+    }
+    if !copies.isEmpty {
+        var ids: [UUID] = []
+        for c in copies {
+            if let s = project.shapes.first(where: { $0.id.uuidString.caseInsensitiveCompare(c) == .orderedSame }) {
+                ids.append(s.id)
+                continue
+            }
+            let named = project.shapes.filter { $0.name == c }
+            guard named.count == 1 else { fail(named.isEmpty ? "No shape “\(c)”" : "\(named.count) shapes are called “\(c)”: give its id") }
+            ids.append(named[0].id)
+        }
+        let text: DesignShape.MirroredText = args.contains("--mirrored-text") ? .mirrorImage : .readable
+        let made = project.copyToOtherSide(ids, text: text)
+        for id in ids where !made.contains(where: { $0.from == id }) {
+            print("Skipped “\(project.shape(id: id)!.name)”: a 3D model or a spiral can't be mirrored. Place it on the other side directly.")
+        }
+        for m in made {
+            let from = project.shape(id: m.from)!, to = project.shape(id: m.to)!
+            print("Copied “\(from.name)” (side \(from.flipSide.label)) to side \(to.flipSide.label) as \(to.id.uuidString), at X \(u.format(to.position.x)), Y \(u.format(to.position.y)).")
+        }
+    }
     write(project, to: out)
 
 case "save":

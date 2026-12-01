@@ -1,0 +1,198 @@
+{
+  "displayUnits" : "inch",
+  "flip" : {
+    "axis" : "aboutX",
+    "dowels" : {
+      "diameter" : 6.35,
+      "edgeOffset" : 25.4,
+      "enabled" : true,
+      "spoilboardDepth" : 6.35
+    }
+  },
+  "formatVersion" : 33,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Narrow waste",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "F1750000-0000-4000-8000-000000000052",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.558,
+              "passDepth" : 6.35,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : true,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000050"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "F1750000-0000-4000-8000-000000000053",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 6.35,
+              "passDepth" : 3.175,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Back pocket",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000051"
+      ],
+      "side" : "b",
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "F1750000-0000-4000-8000-000000000050",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 25.4,
+          "height" : 254,
+          "width" : 558.8
+        }
+      },
+      "layer" : "Default",
+      "name" : "Panel",
+      "position" : {
+        "x" : 304.79999999999995,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000051",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 50.8,
+          "width" : 101.6
+        }
+      },
+      "layer" : "Default",
+      "name" : "Back pocket",
+      "position" : {
+        "x" : 304.79999999999995,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "side" : "b"
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 304.79999999999995,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "plywood",
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

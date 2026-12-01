@@ -1,0 +1,406 @@
+{
+  "displayUnits" : "inch",
+  "flip" : {
+    "axis" : "aboutX",
+    "dowels" : {
+      "diameter" : 6.35,
+      "edgeOffset" : 25.4,
+      "enabled" : true,
+      "spoilboardDepth" : 6.35
+    }
+  },
+  "formatVersion" : 33,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Flip shelf",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "groupID" : "F1750000-0000-4000-8000-000000000110",
+      "id" : "F1750000-0000-4000-8000-000000000020",
+      "kind" : {
+        "drill" : {
+          "_0" : {
+            "depth" : 9.524999999999999,
+            "dwell" : 0,
+            "fullRetract" : true,
+            "peckDepth" : 3.175
+          }
+        }
+      },
+      "name" : "Shelf pins",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000001",
+        "F1750000-0000-4000-8000-000000000002",
+        "F1750000-0000-4000-8000-000000000003",
+        "F1750000-0000-4000-8000-000000000004",
+        "F1750000-0000-4000-8000-000000000005",
+        "F1750000-0000-4000-8000-000000000006"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "groupID" : "F1750000-0000-4000-8000-000000000110",
+      "id" : "F1750000-0000-4000-8000-000000000022",
+      "kind" : {
+        "drill" : {
+          "_0" : {
+            "depth" : 13,
+            "dwell" : 0,
+            "fullRetract" : true,
+            "helix" : {
+              "direction" : "climb",
+              "finishAllowance" : 0,
+              "finishFeedPercent" : 1,
+              "rampAngle" : 2
+            },
+            "peckDepth" : 0
+          }
+        }
+      },
+      "name" : "Hinge cup",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000012"
+      ],
+      "side" : "b",
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "F1750000-0000-4000-8000-000000000021",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "top",
+            "sharpCorners" : true,
+            "side" : "outside",
+            "startDepth" : 0,
+            "width" : 3.175
+          }
+        }
+      },
+      "name" : "Chamfer top edge",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000010"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "F1750000-0000-4000-8000-000000000023",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.558,
+              "passDepth" : 6.35,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : true,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out side",
+      "shapeIDs" : [
+        "F1750000-0000-4000-8000-000000000011"
+      ],
+      "side" : "b",
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "F1750000-0000-4000-8000-000000000001",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 101.6
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000002",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000003",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 203.2
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000004",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 533.4,
+        "y" : 101.6
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000005",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 533.4,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000006",
+      "kind" : {
+        "circle" : {
+          "radius" : 3.175
+        }
+      },
+      "layer" : "Default",
+      "name" : "Shelf pin",
+      "position" : {
+        "x" : 533.4,
+        "y" : 203.2
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000010",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 203.2,
+          "width" : 508
+        }
+      },
+      "layer" : "Default",
+      "name" : "Side outline",
+      "position" : {
+        "x" : 304.79999999999995,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000011",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 203.2,
+          "width" : 508
+        }
+      },
+      "layer" : "Default",
+      "name" : "Side outline (back)",
+      "position" : {
+        "x" : 304.79999999999995,
+        "y" : 152.39999999999998
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "side" : "b"
+    },
+    {
+      "id" : "F1750000-0000-4000-8000-000000000012",
+      "kind" : {
+        "circle" : {
+          "radius" : 17.5
+        }
+      },
+      "layer" : "Default",
+      "name" : "Hinge cup",
+      "position" : {
+        "x" : 101.6,
+        "y" : 76.19999999999996
+      },
+      "rotation" : 0,
+      "scale" : 1,
+      "side" : "b"
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 304.79999999999995,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "plywood",
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.049999999999997,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  },
+  "toolpathGroups" : [
+    {
+      "id" : "F1750000-0000-4000-8000-000000000110",
+      "name" : "Hardware"
+    }
+  ]
+}
