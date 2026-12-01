@@ -12,11 +12,17 @@ import simd
 /// - **Surround** cells: with Boundary: Model outline, the material round the model, within the bit's radius and the
 ///   boundary margin of the model's exact outline. It must stay at the material top, so only gouges count. A cell a
 ///   2.5D toolpath of the job cuts by design (a cut-out round the relief, a pocket) isn't compared.
+/// - **Part** cells: the 2.5D design (`DeviationTarget2D.swift`), wherever no 3D toolpath reaches: a profile's part and
+///   the material beside a pocket, a hole or a groove stay at the material top, and nothing goes deeper than the cut
+///   depth it's designed to. Only gouges count.
 ///
 /// The target only reads the project and its toolpaths: it never changes what's cut.
 public struct DeviationTarget: Sendable {
     public enum Kind: UInt8, Sendable {
-        case none = 0, model, base, surround
+        case none = 0, model, base, surround, part
+
+        /// Only gouges count here: material left standing is the design's own (round a model, beside a 2.5D cut).
+        public var gougeOnly: Bool { self == .surround || self == .part }
     }
 
     /// What the stock is compared with.
@@ -45,6 +51,10 @@ public struct DeviationTarget: Sendable {
     public let against: Against
     /// Cells off the model (base or surround) left out because a 2.5D toolpath cuts them below the target by design.
     public let excludedCut: Int
+    /// Cells compared with the 2.5D design (`Kind.part`).
+    public let designCells: Int
+    /// Whether the job has a 3D model to compare with; false when only its 2.5D design is compared.
+    public let hasModel: Bool
     /// The 3D toolpaths' tools, for the grid's sampling error (`DeviationMap.toleranceFloor`).
     public let tools: [Tool]
 
@@ -55,13 +65,13 @@ public struct DeviationTarget: Sendable {
     public enum Refusal: Error, Equatable, CustomStringConvertible {
         case rotary
         case sheets
-        case noModel
+        case nothing
 
         public var description: String {
             switch self {
             case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
-            case .noModel: "nothing to compare: the job has no 3D roughing or finishing toolpath with a model"
+            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket or drilling"
             }
         }
     }
@@ -71,14 +81,15 @@ public struct DeviationTarget: Sendable {
     public static func refusal(for project: Project) -> Refusal? {
         if project.stock.rotary != nil { return .rotary }
         if project.sheetCount > 1 { return .sheets }
-        let has3D = project.operations.contains { op in
+        let comparable = project.operations.contains { op in
             guard op.enabled else { return false }
             switch op.kind {
             case .rough3D, .finish3D: return project.shapes(for: op).contains { $0.modelSpec != nil }
+            case .profile, .pocket, .drill: return project.shapes(for: op).contains { !$0.isKeepOut }
             default: return false
             }
         }
-        return has3D ? nil : .noModel
+        return comparable ? nil : .nothing
     }
 
     /// The target packed for the GPU, a pair per cell: the target Z and the slope's cosine, with the cosine negated on
@@ -87,7 +98,7 @@ public struct DeviationTarget: Sendable {
     public func packed() -> [SIMD2<Float>] {
         var out = [SIMD2<Float>](repeating: SIMD2(.infinity, 1), count: z.count)
         for i in out.indices where kind[i] != .none {
-            out[i] = SIMD2(z[i], kind[i] == .surround ? -cosine[i] : cosine[i])
+            out[i] = SIMD2(z[i], kind[i].gougeOnly ? -cosine[i] : cosine[i])
         }
         return out
     }
@@ -121,7 +132,7 @@ public struct DeviationTarget: Sendable {
         let h = max(grid.heights[i], grid.floorZ)
         let vertical = h - z[i]
         var value = vertical * cosine[i]
-        if kind[i] == .surround { value = min(value, 0) }
+        if kind[i].gougeOnly { value = min(value, 0) }
         let steep = cosine[i] < Float(cos(DeviationMap.steepAngle * .pi / 180))
         return Reading(column: c, row: r, kind: kind[i], height: h, target: z[i], vertical: vertical, value: value, steep: steep)
     }
@@ -135,7 +146,7 @@ public struct DeviationTarget: Sendable {
     }
 
     /// Builds the target for `project` on `grid`'s cells. `job` is the project's generated job: its 2.5D toolpaths
-    /// mark the surround cells cut by design. The simulated toolpaths themselves (the job's, or a G-code file's) play
+    /// mark the surround cells cut by design. Where no 3D toolpath reaches, the 2.5D design fills in (`design2D`). The simulated toolpaths themselves (the job's, or a G-code file's) play
     /// no part, so a posted file is compared with the design, not with itself.
     public static func build(project: Project, job: JobResult, grid: HeightGrid, against: Against = .model) throws -> DeviationTarget {
         if project.stock.rotary != nil { throw Refusal.rotary }
@@ -159,7 +170,8 @@ public struct DeviationTarget: Sendable {
             ops.append(Op(models: models, regions: regions, mode: mode, band: op.tool.radius + margin, tool: op.tool))
             ids.insert(op.id)
         }
-        guard !ops.isEmpty else { throw Refusal.noModel }
+        let design = design2D(project)
+        guard !ops.isEmpty || !design.isEmpty else { throw Refusal.nothing }
 
         let cols = grid.columns, rws = grid.rows, cell = grid.cellSize
         var surface = SurfaceGrid(origin: grid.origin, cellSize: cell, columns: cols, rows: rws)
@@ -233,8 +245,17 @@ public struct DeviationTarget: Sendable {
                 excluded += 1
             }
         }
+        // The 2.5D design, wherever no 3D toolpath reaches: on the model, inside a boundary and a bit's radius round it, or
+        // in the band round a model outline.
+        var reach = surface.covered
+        for op in ops {
+            let m = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: op.mode == .model ? op.band : op.tool.radius) }, surface)
+            for i in m.indices where m[i] { reach[i] = true }
+        }
+        let designCells = apply(design, surface: surface, reach: reach, stock: stockRect, floor: floor, z: &z, kind: &kind)
         return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
-                               against: against, excludedCut: excluded, tools: ops.map(\.tool))
+                               against: against, excludedCut: excluded, designCells: designCells, hasModel: !ops.isEmpty,
+                               tools: ops.map(\.tool))
     }
 
     /// Z-buffers one triangle like `SurfaceGrid.rasterizeTriangle`, keeping the winning triangle's slope per cell.

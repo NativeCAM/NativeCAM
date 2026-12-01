@@ -111,7 +111,8 @@ extension SimulationBar {
         .toggleStyle(.button)
         .disabled(refusal != nil && !workspace.showDeviation)
         .help(refusal.map(Workspace.problem)
-              ?? "Colour the stock by how far it is from the 3D model: blue where material is left, red where it's cut too deep")
+              ?? "Colour the stock by how far it is from the 3D model, or the 2.5D design elsewhere: blue where material is left, "
+                + "red where it's cut too deep")
         if workspace.showDeviation, let state = workspace.deviation {
             Button { showDeviationSummary.toggle() } label: {
                 if let report = state.report {

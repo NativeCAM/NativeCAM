@@ -129,7 +129,7 @@ enum DebugSnapshot {
         if let img = ViewportRenderer.snapshot(scene: scene, width: 1600, height: 1000, preset: .iso, below: true) {
             write(img, to: out.appendingPathComponent("sim-below.png"))
         }
-        // Compare (#172) on a flat job with a 3D model: the finished stock coloured by its deviation from the model, from
+        // Compare (#172) on a flat job it can judge (a 3D model, or a profile, pocket or drilling): the finished stock coloured, from
         // above and in iso (sim-deviation.png, sim-deviation-iso.png), with the legend and the summary popover
         // (deviation-legend.png, deviation-summary.png), and the summary logged.
         if DeviationTarget.refusal(for: project) == nil {
@@ -166,6 +166,9 @@ enum DebugSnapshot {
                         renderer.update(scene: compared)
                         let aspect: Float = 1.6
                         renderer.camera = renderer.fittedCamera(preset: .top, aspect: aspect)
+                        // Centred over the place, as a user looking at it would be: from the whole sheet's top view, the
+                        // perspective hides the bottom of a narrow cut (a profile cut inside its outline) behind its wall.
+                        renderer.camera.target = SIMD3(Float(spot.x), Float(spot.y), renderer.camera.target.z)
                         let cam = renderer.camera
                         let viewProj: simd_float4x4 = ViewportCamera.projection(fovY: cam.fovY, aspect: aspect, near: 1, far: 100_000)
                             * cam.viewMatrix

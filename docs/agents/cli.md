@@ -269,8 +269,8 @@ Simulates material removal on a heightmap and prints what it found.
 | `--heights out.bin` | none | Writes the heightmap as little-endian binary: Int32 columns, Int32 rows, Float64 cell size, Float64 origin x, Float64 origin y, then columns × rows Float32 heights (mm, Z = 0 at the material top) |
 | `--no-arcs` | off | Projects only: posts without arc fitting (`outputArcs` off) before simulating |
 | `--rebind` | off | Projects only: rebinds in memory first, as `post --rebind` does, and prints what changed. A G-code file with it is refused |
-| `--project p.nativecam` | none | G-code files only: the project the file was posted from. It supplies the material block, its bits by number (before the starter library's) and, for the deviation map, the model. A project input with it is refused |
-| `--deviation` | off | Compares the simulated stock with the 3D model and prints the summary ([Deviation map](#deviation-map)). Every flag below turns it on too |
+| `--project p.nativecam` | none | G-code files only: the project the file was posted from. It supplies the material block, its bits by number (before the starter library's) and, for the deviation map, the model and the 2.5D design. A project input with it is refused |
+| `--deviation` | off | Compares the simulated stock with the 3D model and the 2.5D design and prints the summary ([Deviation map](#deviation-map)). Every flag below turns it on too |
 | `--deviation-png out.png` | none | Writes the deviation map: the stock tinted blue where material is left and red where it's gouged, with a legend |
 | `--deviation-report out.json` | none | Writes the summary and the worst places as JSON, lengths in mm |
 | `--tolerance x` | 0.004 in / 0.1 mm | The band either side of the model that counts as on target, in the project's units. Never below what the cells can show for the bits used: a finer one is refused |
@@ -309,13 +309,15 @@ When a rapid move cuts material it adds `[error] <n> rapid move(s) cut through m
 
 ### Deviation map
 
-`--deviation` (or any deviation flag) compares the simulated stock with the design the job's 3D roughing and finishing toolpaths cut to, cell by cell. Positive values are material left; negative ones are gouges. What's compared on a flat job:
+`--deviation` (or any deviation flag) compares the simulated stock with the design the job's toolpaths cut to, cell by cell. Positive values are material left; negative ones are gouges. What's compared on a flat job:
 
 - **The model**, wherever it covers a cell. Every toolpath's cuts count against it, a 2.5D one's too.
 - **The model's base**, inside a Selected vectors or Whole material boundary and off the model, where the 3D toolpaths cut down to it.
 - **The material round the model** with Boundary: Model outline, within the bit's radius and the margin of the model's outline. It must stay uncut, so only gouges count there.
 
-Off the model, cells a 2.5D toolpath of the project cuts by design (the cut-out's kerf, a pocket beside the relief) aren't compared. Rotary jobs, jobs nested onto several sheets and jobs with no 3D model can't be compared yet. Any deviation flag on one of them exits 1 with `nothing to compare: …`, so a script never takes silence for a pass. A G-code file needs `--project` to supply the model.
+- **The 2.5D design**, wherever no 3D toolpath reaches, for gouges only. A profile's part (inside an outside profile) and a band beside a pocket, a hole or a groove (the bit's diameter, at least 2 mm) must stay at the top. Nothing may go deeper than the cut depth in a profile's kerf, an "On" cut's groove, a pocket or a drilled hole. Where toolpaths overlap, the deepest cut wins. Not judged: V-carves, chamfers, flutes, prisms and edge profiles, half a cell each side of every designed wall (a posted file's arcs can put a wall a hair from the drawn line), and a dogbone's or T-bone's corner.
+
+Off the model, cells a 2.5D toolpath of the project cuts by design (the cut-out's kerf, a pocket beside the relief) aren't compared against the model. A job with no 3D model is compared with its 2.5D design alone, and the summary says `Deviation vs 2.5D design (gouges only)`. Rotary jobs, jobs nested onto several sheets and jobs with nothing to judge (no 3D model, profile, pocket or drilling: a job that's only V-carved, say) can't be compared yet. Any deviation flag on one of them exits 1 with `nothing to compare: …`, so a script never takes silence for a pass. A G-code file needs `--project` to supply the model.
 
 ```text
 $ nativecam-cli sim relief.nativecam --deviation --fail-on-gouge
@@ -343,7 +345,7 @@ How to read it:
 - **The tolerance's floor.** A cell centre can be 0.7 of a cell from where a bit's tip passed, which leaves the bit's profile height there standing, and arcs are simulated as chords. The tolerance can't go below those two.
 - **Without any deviation flag,** `sim` prints exactly what it always has.
 
-`--deviation-report` writes the same as JSON (`against`, `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
+`--deviation-report` writes the same as JSON (`against`: `model`, `model + allowance`, either with ` and 2.5D design`, or `2.5D design`; `design`, the cells judged against the 2.5D design, left out when there are none; `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
 
 The deviation map only reads the toolpaths. It never changes G-code, and `post` doesn't run it.
 

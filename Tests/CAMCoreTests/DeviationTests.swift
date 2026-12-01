@@ -72,10 +72,12 @@ struct DeviationTests {
     }
 
     @Test func aJobWithNothingToCompareIsRefused() throws {
-        let sign = Project.demoSign()
+        // Only V-carved: no model and no 2.5D design to judge (`DeviationDesignTests` has the profiles, pockets and holes).
+        var sign = Project.demoSign()
+        for i in sign.operations.indices { if case .vcarve = sign.operations[i].kind {} else { sign.operations[i].enabled = false } }
         let job = CAMEngine.generate(sign)
         let grid = HeightGrid(stock: sign.stock)
-        #expect(throws: DeviationTarget.Refusal.noModel) { try DeviationTarget.build(project: sign, job: job, grid: grid) }
+        #expect(throws: DeviationTarget.Refusal.nothing) { try DeviationTarget.build(project: sign, job: job, grid: grid) }
         var rotary = try Self.relief()
         rotary.stock.rotary = RotaryStock()
         #expect(throws: DeviationTarget.Refusal.rotary) {
@@ -253,8 +255,12 @@ struct DeviationTests {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("deviation-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: out) }
-        let flat = try CLIImportTests.run(["sim", "projects/sign-v1.nativecam", "--fail-on-gouge"], out: out)
-        #expect(flat.status == 1 && flat.text.contains("nothing to compare"))
+        // A job that's only V-carved has nothing to judge.
+        var carved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/sign-v1.nativecam")))
+        for i in carved.operations.indices { if case .vcarve = carved.operations[i].kind {} else { carved.operations[i].enabled = false } }
+        try carved.encoded().write(to: out.appendingPathComponent("carved.nativecam"))
+        let flat = try CLIImportTests.run(["sim", "<out>/carved.nativecam", "--fail-on-gouge"], out: out)
+        #expect(flat.status == 1 && flat.text.contains("nothing to compare"), "\(flat.text)")
         let rotary = try CLIImportTests.run(["sim", "projects/rotary-finish-v7.nativecam", "--deviation"], out: out)
         #expect(rotary.status == 1 && rotary.text.contains("rotary"))
         let noProject = try CLIImportTests.run(["sim", "golden/relief-inch.tap", "--deviation"], out: out)

@@ -30,6 +30,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     public var gouged: Int
     public var steep: Int
     public var excludedCut: Int
+    /// Compared cells judged against the 2.5D design (profiles, pockets, holes), gouges only; nil (left out of the JSON)
+    /// when there are none.
+    public var design: Int?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
     public var bands: [Int]
     public var gougeClusters: Int
@@ -49,9 +52,10 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             return Spot(kind: p.gouge ? "gouge" : "left", x: r(p.point.x), y: r(p.point.y), deviation: r(p.value), area: r(p.area),
                         cells: p.cells, steep: p.steep, toolpath: hit.map { toolpaths[$0.toolpath].name }, move: hit?.move, line: hit?.line)
         }
-        switch target.against {
-        case .model: against = "model"
-        case .allowance: against = "model + allowance"
+        switch (target.hasModel, target.against) {
+        case (false, _): against = "2.5D design"
+        case (true, .model): against = target.designCells > 0 ? "model and 2.5D design" : "model"
+        case (true, .allowance): against = target.designCells > 0 ? "model + allowance and 2.5D design" : "model + allowance"
         }
         allowance = r(target.against.allowance)
         cellSize = r(map.cellSize)
@@ -64,6 +68,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         gouged = s.gouged
         steep = s.steep
         excludedCut = target.excludedCut
+        design = target.designCells > 0 ? target.designCells : nil
         bands = s.bands
         gougeClusters = s.gouges.count
         leftoverClusters = s.leftovers.count
@@ -80,7 +85,13 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         func len(_ mm: Double) -> String { u.format(mm, decimals: d) }
         func pct(_ n: Int) -> String { String(format: "%.1f%%", compared > 0 ? Double(n) / Double(compared) * 100 : 0) }
         func area(_ mm2: Double) -> String { String(format: "%.\(u == .inch ? 3 : 1)f", mm2 / (u.mmPerUnit * u.mmPerUnit)) }
-        let target = against == "model" ? "model" : "model + \(len(allowance)) \(u.symbol) allowance"
+        let designCells = self.design ?? 0
+        let design = designCells > 0 ? " and 2.5D design" : ""
+        let target = switch against {
+        case "2.5D design": "2.5D design (gouges only)"
+        case "model", "model and 2.5D design": "model\(design)"
+        default: "model + \(len(allowance)) \(u.symbol) allowance\(design)"
+        }
         var out = [
             "Deviation vs \(target) on \(String(format: "%.2f", cellSize)) mm cells (tolerance ±\(len(tolerance)) \(u.symbol);"
                 + " gouges narrower than about \(len(narrowest)) \(u.symbol) may not show, and show no deeper than they are)",
@@ -108,6 +119,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out.append("  Left: none beyond tolerance")
         }
         if steep > 0 { out.append("  Steep (over \(Int(DeviationMap.steepAngle))°, estimated): \(pct(steep)) of compared cells") }
+        if designCells > 0, against != "2.5D design" {
+            out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's profiles, pockets and holes")
+        }
         if excludedCut > 0 { out.append("  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design") }
         return out
     }
