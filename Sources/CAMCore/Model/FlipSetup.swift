@@ -43,6 +43,9 @@ public struct FlipSetup: Hashable, Codable, Sendable {
     public var spoilboardLimit: Double?
     /// Whether the board's thickness was measured (the 3D split, phase 2, needs it). Not used yet.
     public var measuredThickness: Bool?
+    /// How close the two sides' cuts may come to meeting through the board before it's a warning, mm: a board thinner
+    /// than its nominal thickness by this much would have a hole there. nil = `defaultThicknessTolerance`.
+    public var thicknessTolerance: Double?
 
     public init(axis: Axis = .aboutX, dowels: RegistrationHoles = RegistrationHoles(), holes: [Vec2]? = nil,
                 spoilboardLimit: Double? = nil) {
@@ -54,6 +57,12 @@ public struct FlipSetup: Hashable, Codable, Sendable {
 
     /// The deepest the holes may go into the spoilboard, mm.
     public var holeLimit: Double { spoilboardLimit ?? Self.defaultSpoilboardLimit }
+
+    /// The meeting tolerance when none is set, mm: 0.02" in inches, 0.5 mm in millimetres.
+    public static func defaultThicknessTolerance(units: LengthUnit) -> Double { units == .inch ? 0.02.inch : 0.5 }
+
+    /// The meeting tolerance, mm (`thicknessTolerance`, or the default for `units`).
+    public func meetingTolerance(units: LengthUnit) -> Double { thicknessTolerance ?? Self.defaultThicknessTolerance(units: units) }
 
     /// The one map between the sides: a point of one side to the same point of the board seen from the other. Its own
     /// inverse (an involution): `map(map(p))` is `p` again, to within a rounding of the last bit.

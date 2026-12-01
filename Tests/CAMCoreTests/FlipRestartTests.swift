@@ -5,12 +5,14 @@ import Testing
 /// #262: a restart that begins in side B's first toolpath of a two-sided job must not repeat the turn-over stop. The
 /// board is already turned over and on its dowels; turned again it would still seat (the holes mirror across the turn)
 /// and side B would be cut into side A's face. Checked on every controller NativeCAM posts for, from the start of the
-/// toolpath and from a line inside it, on `Fixtures/flip/restart-side-b.nativecam`.
+/// toolpath and from a line inside it, on `Fixtures/flip/restart-side-b-thick-tabs.nativecam`.
 struct FlipRestartTests {
     static let families: [ControllerFamily] = [.mach4, .grbl, .grblHAL, .fluidNC, .carbideMotion, .linuxCNC, .uccnc, .masso,
                                                .centroid, .planetCNC, .buildbotics, .openSBP, .richAuto, .winCNC]
 
-    static func shelf() throws -> Project { try FlipCatalogTests.edgeCase("restart-side-b") { FlipCatalogTests.shelf() } }
+    /// The shelf with tabs thick enough to stand under side A's chamfer (#272): `restart-side-b` as first saved cuts its
+    /// tabs through, which is now refused.
+    static func shelf() throws -> Project { try FlipCatalogTests.edgeCase("restart-side-b-thick-tabs") { FlipCatalogTests.shelf() } }
 
     /// The project on each controller with a post: Avid's Mach4 profile, then every family.
     static func machines() throws -> [(name: String, project: Project)] {
