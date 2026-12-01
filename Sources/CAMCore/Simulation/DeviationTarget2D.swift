@@ -1,7 +1,7 @@
 import Foundation
 
 /// The 2.5D design half of the deviation map's target (#172, #256): what a job's profiles, pockets, drilled holes,
-/// V-carves, prisms, chamfers and edge profiles should leave, judged for gouges only.
+/// V-carves, prisms, chamfers, edge profiles and flutes should leave, judged for gouges only.
 ///
 /// Each of those toolpaths says, from its drawn shapes:
 /// - **where it cuts and how deep at most**: an outside or inside profile's kerf (from the drawn wall out into the waste
@@ -10,7 +10,9 @@ import Foundation
 /// - **a sloped surface**, worked out from the drawn outline and the bit, never from the toolpath: a V-carve's (an inlay
 ///   pocket or plug too) and a prism's from the distance to the outline and the V-bit's angle (`vcarveSlope`,
 ///   `prismSlope`); a chamfer's and an edge profile's as their bit's profile swept along the axis the design puts it on
-///   (`Sweep`, `chamferSlope`, `edgeProfileSlope`). Nothing may go below it;
+///   (`Sweep`, `chamferSlope`, `edgeProfileSlope`); a flute's as its bit swept along the vector at the ramped depth
+///   (`FluteSweep`). Nothing may go below it. A flute that follows a 3D model replaces the model's target under its
+///   groove (`applyModelFlutes`);
 /// - **what it leaves at the material top**: inside an outside profile's part, a band round a hole, a pocket or a groove
 ///   (`keepWidth`), and a narrower one round a sloped surface (`slopeKeepWidth`). Nothing there may be cut at all.
 ///
@@ -20,7 +22,7 @@ import Foundation
 /// a V-bit leaves on a flat). Where several toolpaths overlap, the deepest cut wins.
 ///
 /// Not judged (their cells aren't compared):
-/// - flutes;
+/// - flutes cut with a flat end mill, form or dovetail bit;
 /// - half a cell each side of every vertical designed wall (`wallMargin`);
 /// - a pocket's or profile's relieved corners, and a prism's or sharp chamfer's corners too sharp to mitre;
 /// - the waste beside an edge profile, which its passes' leads and other toolpaths cross;
@@ -48,14 +50,17 @@ extension DeviationTarget {
         var keep: [Polyline] = []
         /// Where a toolpath cuts with no target the map can judge.
         var unknown: [Polyline] = []
-        /// Sloped surfaces: V-carves, prisms, chamfers and edge profiles, whose depth varies with the distance to their
-        /// vectors.
+        /// Sloped surfaces: V-carves, prisms, chamfers, edge profiles and flat flutes, whose depth varies with the
+        /// distance to their vectors.
         var slopes: [Slope] = []
+        /// Flutes that follow a 3D model: their grooves replace the model's target under them (#256), on any cell
+        /// already compared.
+        var modelFlutes: [Slope] = []
         /// The steepest sloped surface's vertical error for a hair's horizontal difference between the job's toolpath and a
         /// posted file's (`slopeError`), mm.
         var slopeFloor = 0.0
 
-        var isEmpty: Bool { cuts.isEmpty && keep.isEmpty && slopes.isEmpty }
+        var isEmpty: Bool { cuts.isEmpty && keep.isEmpty && slopes.isEmpty && modelFlutes.isEmpty }
     }
 
     /// A sloped design surface: the depth a V-carve, prism, chamfer or edge profile is designed to over its zone, worked
@@ -211,12 +216,22 @@ extension DeviationTarget {
         }
     }
 
-    /// The radius of `tool`'s cutting edge `h` above its tip, mm: a V-bit's cone (a cylinder above it), or a form, tapered
-    /// ball or dovetail bit's profile. nil for bits with no profile to sweep.
+    /// The radius of `tool`'s cutting edge `h` above its tip, mm: a V-bit's cone (a cylinder above it), a ball or bull
+    /// nose's round, or a form, tapered ball or dovetail bit's profile. nil for bits with no profile to sweep.
     static func bitRadius(_ tool: Tool) -> ((Double) -> Double)? {
         if tool.shape.isTapered {
             let t = tool.halfAngleTangent, rt = tool.tipDiameter / 2, r = tool.radius
             return { h in min(r, rt + max(0, h) * t) }
+        }
+        let r = tool.radius
+        switch tool.shape {
+        case .ballNose:
+            return { h in h >= r ? r : (max(0, r * r - (r - h) * (r - h))).squareRoot() }
+        case .bullNose:
+            let c = min(max(0, tool.cornerRadius), r)
+            return { h in h >= c ? r : r - c + (max(0, c * c - (c - h) * (c - h))).squareRoot() }
+        default:
+            break
         }
         let edge = tool.cuttingEdge
         guard !edge.isEmpty else { return nil }
@@ -327,6 +342,191 @@ extension DeviationTarget {
         // Only the part: the waste beside it is the passes' to cross with their leads and entries, and other toolpaths'
         // (a cut-out's kerf and leads) to cut deeper.
         return Slope(zone: zone, shape: area) { q, inside in inside ? sweep.depth(q) ?? (0, 1) : (-1, 1) }
+    }
+
+    /// A flute's surface: the bit swept along straight pieces with its tip going linearly from one depth to the next. At
+    /// each point the depth is the most, over every piece within the bit's reach, of the tip's depth less the height of
+    /// the bit's profile at that distance from it. That's found exactly on each piece, not by sampling (sampled, the
+    /// target would sit above the true surface between samples, and a correct flute would read as a gouge): the tip's
+    /// depth is linear along the piece and the profile's height convex in the distance, for the bits flutes take (ball,
+    /// bull nose, V and tapered ball), so the depth along it has one peak, found by golden-section search. The bit gets
+    /// `play` more reach, as a `Sweep` does.
+    struct FluteSweep {
+        struct Piece { var a: Vec2, b: Vec2, za: Double, zb: Double }
+        let pieces: [Piece]
+        /// The bit's radius every `Sweep.step` up from its tip, never narrowing.
+        let radii: [Double]
+        let grid: VCarveGenerator.SegmentGrid
+        var scratch: VCarveGenerator.SegmentGrid.Scratch
+        let reach: Double
+        let play: Double
+
+        init(pieces: [Piece], play: Double, radius: (Double) -> Double) {
+            self.pieces = pieces
+            self.play = play
+            let deepest = pieces.map { max($0.za, $0.zb) }.max() ?? 0
+            let n = max(1, Int((max(deepest, 0.01) / Sweep.step).rounded(.up)))
+            var r = (0...n).map { radius(Double($0) * Sweep.step) }
+            for k in 1..<r.count { r[k] = max(r[k], r[k - 1]) }
+            radii = r
+            reach = (r.last ?? 0) + play
+            grid = VCarveGenerator.SegmentGrid(segments: pieces.map { ($0.a, $0.b) }, cell: max(reach, 0.5))
+            scratch = .init(count: pieces.count)
+        }
+
+        /// The height of the bit's profile above its tip at radius `rho`; nil past its widest.
+        func height(_ rho: Double) -> Double? {
+            guard rho <= radii[radii.count - 1] else { return nil }
+            if rho <= radii[0] { return 0 }
+            var lo = 0, hi = radii.count - 1
+            while hi - lo > 1 {
+                let mid = (lo + hi) / 2
+                if radii[mid] < rho { lo = mid } else { hi = mid }
+            }
+            let span = radii[hi] - radii[lo]
+            return (Double(lo) + (span > 1e-12 ? (rho - radii[lo]) / span : 0)) * Sweep.step
+        }
+
+        /// The depth the flutes leave at `p`, mm below the material top, and the surface's cosine there; nil out of reach.
+        mutating func depth(_ p: Vec2) -> (depth: Double, cosine: Double)? {
+            var best: (depth: Double, rho: Double)?
+            for i in grid.query(p, radius: reach, scratch: &scratch) {
+                let piece = pieces[i]
+                let ab = piece.b - piece.a, len2 = ab.x * ab.x + ab.y * ab.y
+                // Where along the piece the bit's centre is within reach of `p`.
+                var t0 = 0.0, t1 = 1.0
+                let ap = p - piece.a
+                if len2 > 1e-18 {
+                    let tc = (ap.x * ab.x + ap.y * ab.y) / len2
+                    let perp2 = max(0, ap.x * ap.x + ap.y * ap.y - tc * tc * len2)
+                    guard perp2 <= reach * reach else { continue }
+                    let half = ((reach * reach - perp2) / len2).squareRoot()
+                    t0 = max(0, tc - half); t1 = min(1, tc + half)
+                    guard t0 <= t1 else { continue }
+                } else if ap.x * ap.x + ap.y * ap.y > reach * reach {
+                    continue
+                }
+                // A piece at one depth peaks where it's nearest: the profile only rises with the distance.
+                if abs(piece.zb - piece.za) < 1e-12 {
+                    let tc = len2 > 1e-18 ? min(1, max(0, (ap.x * ab.x + ap.y * ab.y) / len2)) : 0
+                    let near = Vec2(piece.a.x + ab.x * tc, piece.a.y + ab.y * tc)
+                    let rho = max(0, near.distance(to: p) - play)
+                    if let h = height(rho), piece.za - h > (best?.depth ?? -.infinity) { best = (piece.za - h, rho) }
+                    continue
+                }
+                func value(_ t: Double) -> (Double, Double)? {
+                    let c = Vec2(piece.a.x + ab.x * t, piece.a.y + ab.y * t)
+                    let rho = max(0, c.distance(to: p) - play)
+                    guard let h = height(rho) else { return nil }
+                    return (piece.za + (piece.zb - piece.za) * t - h, rho)
+                }
+                var lo = t0, hi = t1
+                let g = (5.0.squareRoot() - 1) / 2
+                for _ in 0..<60 where hi - lo > 1e-9 {
+                    let m1 = hi - g * (hi - lo), m2 = lo + g * (hi - lo)
+                    if (value(m1)?.0 ?? -.infinity) < (value(m2)?.0 ?? -.infinity) { lo = m1 } else { hi = m2 }
+                }
+                for t in [t0, t1, (lo + hi) / 2] {
+                    if let (d, rho) = value(t), d > (best?.depth ?? -.infinity) { best = (d, rho) }
+                }
+            }
+            guard let best else { return nil }
+            // The slope there: the profile's rise per unit of radius.
+            let k = min(radii.count - 2, max(0, Int((height(best.rho) ?? 0) / Sweep.step)))
+            let dr = radii[k + 1] - radii[k]
+            let rise = dr > 1e-12 ? Sweep.step / dr : 0
+            return (max(0, best.depth), 1 / (1 + rise * rise).squareRoot())
+        }
+    }
+
+    /// The straight pieces a flute's tip follows on a flat job: along the vector, its depth below the material top the
+    /// start depth plus `FlutingParams.depth(at:fluteLength:)`, broken at the vector's corners, where a ramp ends, and
+    /// every 0.1 mm along a smooth ramp (each such piece at its deeper end's depth: never shallower than the design).
+    static func flutePieces(_ line: Polyline, params p: FlutingParams) -> [FluteSweep.Piece] {
+        var pts = line.points
+        if line.isClosed { pts.append(pts[0]) }
+        var arc = [0.0]
+        for (a, b) in zip(pts, pts.dropFirst()) { arc.append(arc[arc.count - 1] + a.distance(to: b)) }
+        let length = arc[arc.count - 1]
+        guard length > 1e-9 else { return [] }
+        var stations = Set(arc)
+        let ramp = p.rampLength(onFluteOf: length)
+        let smooth = p.rampShape == .smooth && ramp > 1e-9
+        if ramp > 1e-9 {
+            let n = smooth ? max(1, Int((ramp / 0.1).rounded(.up))) : 1
+            for j in 1...n {
+                let s = ramp * Double(j) / Double(n)
+                if p.ramp == .both || p.ramp == .start { stations.insert(s) }
+                if p.ramp == .both || p.ramp == .end { stations.insert(length - s) }
+            }
+        }
+        let sorted = stations.filter { $0 >= 0 && $0 <= length }.sorted()
+        func point(_ s: Double) -> Vec2 {
+            var k = 0
+            while k < arc.count - 2, arc[k + 1] < s { k += 1 }
+            let span = arc[k + 1] - arc[k]
+            return span > 1e-12 ? pts[k].lerp(to: pts[k + 1], (s - arc[k]) / span) : pts[k]
+        }
+        var out: [FluteSweep.Piece] = []
+        for (s0, s1) in zip(sorted, sorted.dropFirst()) where s1 - s0 > 1e-9 {
+            var za = p.startDepth + p.depth(at: s0, fluteLength: length), zb = p.startDepth + p.depth(at: s1, fluteLength: length)
+            if smooth { let d = max(za, zb); za = d; zb = d }
+            out.append(.init(a: point(s0), b: point(s1), za: za, zb: zb))
+        }
+        return out
+    }
+
+    /// The straight pieces a flute that follows a 3D model takes: where the bit's centre is over the model and the bit
+    /// reaches it (the edges found by bisection), each such stretch ramped as a flute of its own length, its tip that
+    /// depth below where the bit touches the model (`FlutingGenerator.Surface`, the exact drop-cutter). Stations every
+    /// 0.05 mm, each piece at its deeper end's depth.
+    static func fluteOnModelPieces(_ line: Polyline, params p: FlutingParams, surface: FlutingGenerator.Surface) -> [FluteSweep.Piece] {
+        var pts = line.points
+        if line.isClosed { pts.append(pts[0]) }
+        var arc = [0.0]
+        for (a, b) in zip(pts, pts.dropFirst()) { arc.append(arc[arc.count - 1] + a.distance(to: b)) }
+        let length = arc[arc.count - 1]
+        guard length > 1e-9 else { return [] }
+        func point(_ s: Double) -> Vec2 {
+            var k = 0
+            while k < arc.count - 2, arc[k + 1] < s { k += 1 }
+            let span = arc[k + 1] - arc[k]
+            return span > 1e-12 ? pts[k].lerp(to: pts[k + 1], (s - arc[k]) / span) : pts[k]
+        }
+        func on(_ s: Double) -> Bool { let q = point(s); return surface.over(q) && surface.z(at: q).isFinite }
+        let step = 0.05
+        var stations = Set(arc)
+        for k in 0...Int((length / step).rounded(.up)) { stations.insert(min(length, Double(k) * step)) }
+        var sorted = stations.sorted()
+        // Each stretch on the model, its ends bisected between the last station on and the first off.
+        var stretches: [(Double, Double)] = []
+        var start: Double?
+        for (k, s) in sorted.enumerated() {
+            let here = on(s)
+            if here, start == nil {
+                var lo = k > 0 ? sorted[k - 1] : s, hi = s
+                if k > 0 { for _ in 0..<30 { let m = (lo + hi) / 2; if on(m) { hi = m } else { lo = m } } }
+                start = hi
+            }
+            if !here, let st = start {
+                var lo = sorted[k - 1], hi = s
+                for _ in 0..<30 { let m = (lo + hi) / 2; if on(m) { lo = m } else { hi = m } }
+                stretches.append((st, lo))
+                start = nil
+            }
+        }
+        if let st = start { stretches.append((st, length)) }
+        var out: [FluteSweep.Piece] = []
+        for (a, b) in stretches where b - a > 1e-6 {
+            sorted = stations.filter { $0 > a && $0 < b }.sorted()
+            let along = [a] + sorted + [b]
+            let tip = along.map { -surface.z(at: point($0)) + p.depth(at: $0 - a, fluteLength: b - a) }
+            for k in 0..<(along.count - 1) where along[k + 1] - along[k] > 1e-9 {
+                let d = max(tip[k], tip[k + 1])
+                out.append(.init(a: point(along[k]), b: point(along[k + 1]), za: d, zb: d))
+            }
+        }
+        return out
     }
 
     /// A V-carve's surface (an inlay pocket's, or a plug's round its mirrored design): the depth is the start depth
@@ -505,8 +705,33 @@ extension DeviationTarget {
                     d.unknown += stroke(lines, tool.diameter)
                 }
                 d.unknown += stroke(open, tool.diameter)
-            case .fluting:
-                d.unknown += stroke(lines, tool.diameter)
+            case let .fluting(p):
+                guard FlutingParams.suits(tool.shape), p.depth > 1e-6, let radius = bitRadius(tool) else {
+                    d.unknown += stroke(lines, tool.diameter)
+                    continue
+                }
+                if let modelID = p.surfaceModelID {
+                    // Following a model: the model itself, among the shapes, isn't a flute.
+                    let vectors = shapes.filter { $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: flatten) }
+                    guard case let .success(surface) = FlutingGenerator.Surface.make(modelID: modelID, tool: tool, project: project,
+                                                                                    stock: project.stock) else {
+                        d.unknown += stroke(vectors, tool.diameter)
+                        continue
+                    }
+                    let pieces = vectors.filter { $0.count >= 2 }.flatMap { fluteOnModelPieces($0, params: p, surface: surface) }
+                    guard !pieces.isEmpty else { continue }
+                    var sweep = FluteSweep(pieces: pieces, play: play, radius: radius)
+                    let zone = stroke(pieces.map { Polyline([$0.a, $0.b], closed: false) }, sweep.reach + 0.5)
+                    d.modelFlutes.append(Slope(zone: zone, shape: []) { q, _ in sweep.depth(q) ?? (-1, 1) })
+                } else {
+                    let pieces = lines.filter { $0.count >= 2 }.flatMap { flutePieces($0, params: p) }
+                    guard !pieces.isEmpty else { continue }
+                    var sweep = FluteSweep(pieces: pieces, play: play, radius: radius)
+                    let zone = stroke(pieces.map { Polyline([$0.a, $0.b], closed: false) }, sweep.reach + 0.5)
+                    d.slopes.append(Slope(zone: zone, shape: area) { q, _ in sweep.depth(q) ?? (0, 1) })
+                    d.keep += outside(zone, slopeKeepWidth)
+                }
+                d.slopeFloor = max(d.slopeFloor, tool.shape.isTapered ? slopeError(tool.halfAngleTangent) : 0.01)
             case let .prism(p):
                 if let (slope, corners) = prismSlope(p, tool: tool, area: area) {
                     d.slopes.append(slope)
@@ -579,6 +804,32 @@ extension DeviationTarget {
                 kind[i] = .part
                 cosine[i] = slope[i]
                 filled += 1
+            }
+        }
+        return filled
+    }
+
+    /// Lays the grooves of flutes that follow a 3D model over the target: where a groove is deeper than a cell already
+    /// compared (the model, the material round it, or the 2.5D design), the groove is the target there, so a designed
+    /// flute doesn't read as a gouge in the relief. A cell nothing else compares (a model no 3D toolpath cuts, or past
+    /// its boundary) gets the groove as a 2.5D design target, gouges only. Returns how many cells it filled that way.
+    static func applyModelFlutes(_ design: Design2D, surface: SurfaceGrid, stock: Rect2, floor: Float, z: inout [Float],
+                                 kind: inout [Kind], cosine: inout [Float]) -> Int {
+        var filled = 0
+        for f in design.modelFlutes where !f.zone.isEmpty {
+            let zone = Model3DGenerator.regionMask(Region.nest(Clipper.union(f.zone)), surface)
+            for r in 0..<surface.rows {
+                for c in 0..<surface.columns {
+                    let i = r * surface.columns + c
+                    guard zone[i], let (depth, cos) = f.depth(surface.center(c, r), false), depth >= 0 else { continue }
+                    let t = max(floor, Float(-depth))
+                    if kind[i] == .none {
+                        guard stock.contains(surface.center(c, r)) else { continue }
+                        z[i] = t; kind[i] = .part; cosine[i] = Float(cos); filled += 1
+                    } else if t < z[i] {
+                        z[i] = t; cosine[i] = Float(cos)
+                    }
+                }
             }
         }
         return filled

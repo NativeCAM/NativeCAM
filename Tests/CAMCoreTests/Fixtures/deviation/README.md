@@ -56,3 +56,14 @@ The sloped 2.5D surfaces (#256, `DeviationSlopeTests`):
   chart's feed, so `post` writes it with no warning. Clean, the waste beside the board and the opening's slug (crossed by
   the passes' leads and the cut-out's) not compared. A plunge 0.5 mm below the ogee, on the part, is caught and named.
   The tests also compare the catalog's roundover project and `../edge-profile/inside-corner-sharper.nativecam` clean.
+- `flute-2d.nativecam`: the catalog's `projects/shaped-v8.nativecam` with only its ball-nose flutes on (a ramp at the
+  start, from a 0.02" start depth), and three V-bit flutes 3 mm deep with smooth ramps 30 mm long at both ends. Clean,
+  each V flute's middle at its full depth; a plunge 0.5 mm below one is caught and named.
+- `flute-model-2d.nativecam`: `relief.nativecam` with a flute that follows the relief, 2 mm deep with ramps both ends,
+  cut across it after the finish. Its groove replaces the model's target under it (#256): no gouge, the target along its
+  middle well below the model's surface (as a flute measured from the material top, the same simulation gouges the
+  model there). The material left is the relief's own, at its steep foot.
+
+The tests also compare the catalog's flutes that follow a model no 3D toolpath cuts (`../flutes-on-model/runs-off-start`,
+`runs-off-end` and `runs-off-edge`): their grooves are a 2.5D target of their own, and clean. The refused job is now the
+catalog's shaped project with only its flutes on, cut with a flat end mill: a bit fluting isn't meant for, with no target.

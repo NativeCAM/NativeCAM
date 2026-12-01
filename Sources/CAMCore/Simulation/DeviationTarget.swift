@@ -74,7 +74,7 @@ public struct DeviationTarget: Sendable {
             switch self {
             case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
-            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no profile, pocket, drilling, V-carve, prism, chamfer or edge profile"
+            case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no 2.5D toolpath it can judge (rounding and mouldings aren't)"
             }
         }
     }
@@ -90,6 +90,8 @@ public struct DeviationTarget: Sendable {
             case .rough3D, .finish3D: return project.shapes(for: op).contains { $0.modelSpec != nil }
             case .profile, .pocket, .drill: return project.shapes(for: op).contains { !$0.isKeepOut }
             case .vcarve, .prism: return op.tool.shape.isTapered && project.shapes(for: op).contains { !$0.isKeepOut }
+            case let .fluting(p): return FlutingParams.suits(op.tool.shape) && p.depth > 1e-6
+                && project.shapes(for: op).contains { !$0.isKeepOut && $0.modelSpec == nil }
             case .chamfer: return (op.tool.shape.isTapered || op.tool.shape == .form) && project.shapes(for: op).contains { !$0.isKeepOut }
             case .edgeProfile: return !op.tool.cuttingEdge.isEmpty && project.shapes(for: op).contains { !$0.isKeepOut }
             default: return false
@@ -260,6 +262,9 @@ public struct DeviationTarget: Sendable {
         }
         let designCells = apply(design, surface: surface, reach: reach, stock: stockRect, floor: floor, z: &z, kind: &kind,
                                 cosine: &cosine)
+            + applyModelFlutes(design, surface: surface, stock: stockRect, floor: floor, z: &z, kind: &kind, cosine: &cosine)
+        // Nothing compared at all is a refusal, never a clean result.
+        guard kind.contains(where: { $0 != .none }) else { throw Refusal.nothing }
         return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
                                against: against, excludedCut: excluded, designCells: designCells, hasModel: !ops.isEmpty,
                                tools: ops.map(\.tool), slopeFloor: designCells > 0 ? design.slopeFloor : 0)
