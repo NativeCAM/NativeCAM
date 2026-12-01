@@ -15,6 +15,8 @@ Step-by-step recipes for the common jobs, each with the commands to run and what
 - [8. Read the setup sheet and run-time estimate](#8-read-the-setup-sheet-and-run-time-estimate)
 - [9. Calibration programs and fitting times](#9-calibration-programs-and-fitting-times)
 - [10. A restart after a broken bit or an E-stop](#10-a-restart-after-a-broken-bit-or-an-e-stop)
+- [11. Surface the spoilboard](#11-surface-the-spoilboard)
+- [Two-sided jobs](#two-sided-jobs)
 - [Every recipe: the hand-over](#every-recipe-the-hand-over)
 
 ## Setup: a scratch folder and a small helper
@@ -486,6 +488,36 @@ The human asks for a spoilboard surfacing program. It's a standalone file, not a
 
 3. Read every line. `Not written: …` (exit 1) is a refusal: change the settings (a shallower pass, a smaller area, `--clamp-overshoot` if they accept a bit that doesn't clear the ends) or tell the human why. Never get around one with a different bit's made-up dimensions.
 4. Hand over the program and its air cut (`surface (air cut).tap`, beside it) with the header's instructions: Z zero on the top of the spoilboard with the touch plate on the board, XY zero at the area's front-left corner, every clamp off and every screw head at least 1/8 in below the cut, the air cut first. **The human runs it.** Say that it hasn't been run on a real machine yet.
+
+## Two-sided jobs
+
+The human wants work on both faces of a board: shelf-pin holes on one face and a hinge cup on the other, a recess behind a sign. One project holds both sides; `post` writes a file per side and one setup sheet (see [Project format](project-format.md#two-sides-flip) and [Command line](cli.md#flip)).
+
+1. **Ask** how the board turns over (top to bottom, about X, or left to right, about Y), and whether there's at least 1" of waste along the edges the holes go along. Holes go 1/4" into the spoilboard by default, and the error limit stays at 1/4" until the human says how thick the spoilboard is: never raise `--limit` on a guess. Don't make up the dowels' length either; side B's links cross the dowels at safe Z until it's known.
+2. Turn two sides on in a copy:
+
+   ```bash
+   $CLI flip shelf.nativecam --axis x -o shelf2.nativecam
+   ```
+
+3. Put side B's work on side B. Copy shapes across with `--copy-to-other-side` rather than mirroring coordinates by hand: it uses the one map between the sides.
+
+   ```bash
+   $CLI flip shelf2.nativecam --copy-to-other-side "Hinge mark" -o shelf3.nativecam
+   ```
+
+   Then in the JSON give each side B toolpath `"side": "b"` and side B shapes only. A toolpath that cuts the other side's shapes is an error. Run `rebind` after: a toolpath that finds its vectors by layer only finds them on its own side.
+4. **Cut-outs go on side B.** A cut through the board on side A that frees a part side B still works on is an error (`cuts its part free, but side B still machines …`); with tabs it's a warning. Move the cut-out to side B, or give it tabs.
+5. Post and read everything:
+
+   ```bash
+   $CLI post shelf3.nativecam -o shelf.tap --sheet shelf.html
+   head -40 "shelf - side B of 2.tap"
+   ```
+
+   Check that side A's first toolpath is `Registration holes`, and that side B starts `M05`, the turn-over message, `M00`, then its first `T#M6`. Read the `Registration holes:` lines: where the 4 holes went and how deep. An error such as `only fit where a board turned the wrong way would also go onto the dowels` means the waste is free only at mirror-image places: widen the waste or change `--offset`, never `--force`.
+6. `sim` covers side A only for now. Say that side B wasn't simulated.
+7. Hand over both files and the setup sheet with the steps on its cover: side A first (it bores the holes), then turn the board over as drawn, dowels in, don't touch X or Y, re-zero Z on the new top at the tool change. Say that two-sided output hasn't been run on a real machine yet: an air cut of both files comes first, and checking that a board turned the wrong way won't seat on the dowels (spindle off) is the human's.
 
 ## Every recipe: the hand-over
 

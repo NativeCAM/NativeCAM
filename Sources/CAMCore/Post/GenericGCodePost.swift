@@ -128,6 +128,24 @@ public struct GenericGCodePost: PostProcessor {
             // A restart's first toolpath: cut down to the restart point, with the full program's turn offset.
             let restarting = index == 0 ? restart : nil
             let toolChanged = currentTool != tp.tool.number
+            // A stop before the tool change (side B's turn-over, #175): the spindle off and the message, then the change.
+            let stopFirst = toolChanged && tp.stopBeforeToolChange == true ? tp.spindleOffStop : nil
+            if let message = stopFirst {
+                if currentRPM != nil {
+                    let safe = round(workZ(stock.clearanceHeight))
+                    if state.z != safe { w.line("G0 Z\(fmt(safe))") }
+                    currentRPM = nil
+                }
+                w.line("M5")
+                // The whole message, however long: on a controller with a line limit, over several comment lines.
+                if dialect.showsMessages {
+                    w.comment("MSG,\(message)")
+                    if let limit = dialect.maxLineLength, message.count + 6 > limit { w.wrappedComment(message) }
+                } else {
+                    w.wrappedComment(message)
+                }
+                w.line("M0")
+            }
             if toolChanged {
                 toolChange(tp, first: currentTool == nil, frame: frame, writer: &w)
                 state = ModalState()
@@ -150,7 +168,7 @@ public struct GenericGCodePost: PostProcessor {
             // A stop the operator works at the material for (an individual tile's dowels): the tool at safe Z and the
             // spindle off, with its message (on screen where the controller reads `(MSG,…)`). The spindle starts again
             // below, with its spin-up dwell.
-            if let message = tp.spindleOffStop {
+            if let message = tp.spindleOffStop, stopFirst == nil {
                 let safe = round(workZ(stock.clearanceHeight))
                 if state.z != safe {
                     w.line("G0 Z\(fmt(safe))")
@@ -421,6 +439,23 @@ public struct GenericGCodePost: PostProcessor {
                 if cleaned.count > room { cleaned = String(cleaned.prefix(max(0, room))) }
             }
             line("(\(cleaned))")
+        }
+
+        /// A comment that may be longer than the controller's line limit, written whole over as many comment lines as
+        /// it needs, broken between words: a message the operator must read in full (side B's turn-over stop).
+        mutating func wrappedComment(_ s: String) {
+            guard let limit else { return comment(s) }
+            let room = max(20, limit - 2 - (lineNumbers ? "N\(n + 1000) ".count : 0))
+            var current = ""
+            for word in s.split(separator: " ") {
+                if !current.isEmpty, current.count + 1 + word.count > room {
+                    comment(current)
+                    current = String(word)
+                } else {
+                    current += (current.isEmpty ? "" : " ") + word
+                }
+            }
+            if !current.isEmpty { comment(current) }
         }
     }
 }

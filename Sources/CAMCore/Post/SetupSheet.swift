@@ -7,14 +7,15 @@ public enum SetupSheet {
     /// already cut, shown under the job's details.
     public static func html(project: Project, job: JobResult, gcodeFile: String? = nil, checks: [GCodeCheck.Issue] = [],
                             date: Date = Date(), part: [String] = []) -> String {
-        var body = job.sheets.map { sheetsCover(project: project, job: job, sheets: $0, gcodeFile: gcodeFile, checks: checks, date: date) }
+        var body = job.sides.map { sidesCover(project: project, job: job, sides: $0, gcodeFile: gcodeFile, checks: checks, date: date) }
+            ?? job.sheets.map { sheetsCover(project: project, job: job, sheets: $0, gcodeFile: gcodeFile, checks: checks, date: date) }
             ?? content(project: project, job: job, gcodeFile: gcodeFile, checks: checks, date: date)
         if !part.isEmpty, let end = body.range(of: "</dl>\n") {
             body.insert(contentsOf: "<h2>Part of the job</h2>\n<ul>\n" + part.map { "<li class=\"warning\">\(esc($0))</li>\n" }.joined() + "</ul>\n",
                         at: end.upperBound)
         }
         // One sheet with parts (#179): their IDs, before the tools. Not on a file that cuts only part of the job.
-        if job.sheets == nil, part.isEmpty, project.stock.rotary == nil {
+        if job.sheets == nil, job.sides == nil, part.isEmpty, project.stock.rotary == nil {
             let report = NestReport(project: project, job: job, gcodeFile: gcodeFile, date: date)
             if report.parts.count >= 2 {
                 let section = report.totalsHTML() + report.sheetHTML(0) + partsMap(project: project, job: job, report: report, sheet: 0)
@@ -43,6 +44,153 @@ public enum SetupSheet {
         </style></head><body>
 
         """
+    }
+
+    /// A two-sided job (#175): a cover page (the turn, drawn; the Z zero of each side; the dowels and where they go; the
+    /// steps at the machine), then a page for each side, as a setup sheet of its own for its files. Side B's page opens
+    /// with the turn-over steps.
+    static func sidesCover(project: Project, job: JobResult, sides: [SideJob], gcodeFile: String?,
+                           checks: [GCodeCheck.Issue], date: Date) -> String {
+        guard let flip = project.flip else { return content(project: project, job: job, gcodeFile: gcodeFile, checks: checks, date: date) }
+        let u = project.displayUnits, stock = project.stock, machine = project.machine
+        func len(_ mm: Double) -> String { "\(u.format(mm, decimals: u == .inch ? 3 : 1)) \(u.symbol)" }
+        func at(_ p: Vec2) -> String { "X \(u.format(p.x, decimals: u == .inch ? 3 : 1)), Y \(len(p.y))" }
+        func time(_ s: Double) -> String {
+            let t = Int(s.rounded())
+            return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+        }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyy-MM-dd HH:mm"
+        let export = JobExport.files(project, job: job, date: date)
+        let base = gcodeFile ?? ((project.name.isEmpty ? "Untitled" : project.name) + "." + (export?.post.fileExtension ?? "tap"))
+        let names = export.map { JobExport.fileNames($0.files, base: base, fileExtension: $0.post.fileExtension) } ?? []
+        func files(ofSide side: FlipSide) -> [String] {
+            guard let export else { return [] }
+            return zip(export.files, names).filter { $0.0.side == side }.map(\.1)
+        }
+        let dowels = sides.count == 2 ? sides[1].project.shapes.filter { FlipRegistration.isDowel($0.id) }.map(\.position) : []
+        let zB = stock.zZero == .materialTop
+            ? "Top of side B, the face that was on the spoilboard: re-zero Z with the touch plate on the new top at side B's first tool change"
+            : "Spoilboard: no re-zero needed for side B"
+        var h = """
+        <h1>\(esc(project.name))</h1>
+        <div class="sub">Setup sheet · \(esc(df.string(from: date)))\(gcodeFile.map { " · " + esc($0) } ?? "")</div>
+
+        <h2>Job</h2>
+        <dl>
+        <dt>Machine</dt><dd>\(esc(machine.displayName)), \(esc(machine.controllerLabel)), \(esc(machine.spindle.label)), \(esc(machine.toolChange.label))</dd>
+        <dt>Material</dt><dd>\(esc(stock.materialName)): \(len(stock.width)) × \(len(stock.height)) × \(len(stock.thickness)), cut on two sides: side A, then the board turned over \(esc(flip.axis.turn)) and side B. A page for each follows.</dd>
+        <dt>XY zero</dt><dd>\(esc(stock.xyOrigin.label)) of the material, the same for both sides: don't re-zero X or Y for side B</dd>
+        <dt>Z zero, side A</dt><dd>\(esc(stock.zZero.label))</dd>
+        <dt>Z zero, side B</dt><dd>\(esc(zB))</dd>
+        <dt>Safe Z</dt><dd>\(len(stock.clearanceHeight)) above the material</dd>
+        <dt>G-code units</dt><dd>\(machine.outputUnits == .inch ? "Inches (G20)" : "Millimetres (G21)")</dd>
+        <dt>Run time</dt><dd>About \(time(job.estimatedSeconds)), both sides</dd>
+        </dl>
+
+        """
+        h += "<h2>Turning the board over</h2>\n" + turnDrawing(stock: stock, flip: flip, dowels: dowels)
+        if !dowels.isEmpty {
+            h += "<h2>Dowels</h2>\n<p>\(dowels.count) holes of \(len(flip.dowels.diameter)), bored first on side A through the board and "
+                + "\(len(flip.dowels.spoilboardDepth)) into the spoilboard. Fit \(len(flip.dowels.diameter)) dowels through the board into "
+                + "the spoilboard for side B. A board turned the wrong way won't go onto them: if they don't seat, stop.</p>\n<table><tr><th>#</th><th>Where</th></tr>\n"
+            for (i, p) in dowels.enumerated() { h += "<tr><td>\(i + 1)</td><td>\(at(p))</td></tr>\n" }
+            h += "</table>\n<p>The spoilboard holes stay after the job: keep clear of them, or use them again, in later jobs.</p>\n"
+        }
+        h += "<h2>Sides</h2>\n<table><tr><th>Side</th><th>File</th><th class=\"num\">Time</th></tr>\n"
+        for s in sides {
+            let file = s.cutsAnything ? files(ofSide: s.side).map(esc).joined(separator: "<br>") : "Nothing to cut: no file"
+            h += "<tr><td>\(s.side.label)\(s.side == .a ? " (top)" : " (turned over)")</td><td>\(file)</td><td class=\"num\">\(time(s.job.estimatedSeconds))</td></tr>\n"
+        }
+        h += "</table>\n"
+        h += "<h2>At the machine</h2>\n<ol>\n" + steps(flip: flip, stock: stock).map { "<li>\(esc($0))</li>\n" }.joined() + "</ol>\n"
+        var order: [Tool] = []
+        for tp in job.toolpaths where !tp.isEmpty && !order.contains(where: { $0.number == tp.tool.number && $0.isSameBit(as: tp.tool) }) {
+            order.append(tp.tool)
+        }
+        h += "<h2>Tools</h2>\n<table><tr><th>#</th><th>Tool</th><th>Type</th><th class=\"num\">Diameter</th><th class=\"num\">Cutting length</th><th class=\"num\">Stick-out</th><th class=\"num\">Min stick-out</th><th>Holder</th></tr>\n"
+        for (i, t) in order.enumerated() {
+            var type = t.shape.label
+            if t.shape.usesAngle { type += " \(Int(t.includedAngle.rounded()))°" }
+            h += "<tr><td>\(i + 1)</td><td>T\(t.number) \(esc(t.name))</td><td>\(esc(type))</td><td class=\"num\">\(len(t.diameter))</td>"
+                + "<td class=\"num\">\(len(t.fluteLength))</td><td class=\"num\">\(len(t.stickout))</td>\(stickoutCells(t, job: job, len: len))</tr>\n"
+        }
+        h += "</table>\n"
+        h += unmeasuredNote(project)
+        let open = job.issues.filter { $0.severity != .info }
+        let fileChecks = checks.filter { $0.severity != .info }
+        if !open.isEmpty || !fileChecks.isEmpty {
+            h += "<h2>Checks</h2>\n<ul>\n"
+            for i in open {
+                h += "<li class=\"\(i.severity.rawValue)\">\(i.operation.map { esc($0) + ": " } ?? "")\(esc(i.message))</li>\n"
+            }
+            for i in fileChecks { h += "<li class=\"\(i.severity.rawValue)\">G-code: \(esc(i.text))</li>\n" }
+            h += "</ul>\n"
+        }
+        for s in sides where s.cutsAnything {
+            let mine = files(ofSide: s.side)
+            h += "<section class=\"tile\">\n"
+            if s.side == .b {
+                h += "<h2>Before side B: turn the board over</h2>\n<ol>\n" + steps(flip: flip, stock: stock).dropFirst(2).prefix(5)
+                    .map { "<li>\(esc($0))</li>\n" }.joined() + "</ol>\n"
+            }
+            h += content(project: s.project, job: s.job, gcodeFile: mine.isEmpty ? nil : mine.joined(separator: ", "), checks: [],
+                         date: date, listChecks: false)
+            h += sheetPreview(project: s.project, job: s.job)
+            h += "</section>\n"
+        }
+        return h
+    }
+
+    /// What the operator does at the machine for a two-sided job, in order.
+    static func steps(flip: FlipSetup, stock: Stock) -> [String] {
+        let z = stock.zZero == .materialTop
+            ? "The tool change asks for Z: re-zero Z with the touch plate on the new top."
+            : "Z zero stays on the spoilboard: don't re-zero Z."
+        return ["Clamp the board, with the clamps in the waste.",
+                "Zero X, Y and Z as usual and run side A. It bores the 4 registration holes first.",
+                "When side A ends, unclamp and blow the chips out of the holes.",
+                "Load side B. It stops with the spindle off and shows the turn-over message.",
+                "Turn the board over \(flip.axis.turn), the side A face down. Fit dowels through the board into the spoilboard. "
+                    + "If they don't seat, the board is the wrong way round: stop.",
+                "Clamp the board again. Don't touch X or Y. Resume.",
+                z,
+                "Side B runs. Pull the dowels afterwards."]
+    }
+
+    /// The board from above with the line it turns over about, an arrow for the turn, and the dowel holes.
+    static func turnDrawing(stock: Stock, flip: FlipSetup, dowels: [Vec2]) -> String {
+        let w = stock.width, hgt = stock.height
+        let pad = max(w, hgt) * 0.12
+        let stroke = max(w, hgt) / 300
+        func fy(_ y: Double) -> Double { hgt - y }
+        func n(_ v: Double) -> String { String(format: "%.1f", v) }
+        var svg = "<svg class=\"preview\" viewBox=\"\(n(-pad)) \(n(-pad)) \(n(w + 2 * pad)) \(n(hgt + 2 * pad))\" xmlns=\"http://www.w3.org/2000/svg\">\n"
+        svg += "<rect x=\"0\" y=\"0\" width=\"\(n(w))\" height=\"\(n(hgt))\" fill=\"#f3e6cf\" stroke=\"#555\" stroke-width=\"\(n(stroke))\"/>\n"
+        let line = flip.mirrorLine(stock: stock)
+        let arrow: String
+        if line.direction == .horizontal {
+            let y = fy(line.at)
+            svg += "<line x1=\"\(n(-pad / 2))\" y1=\"\(n(y))\" x2=\"\(n(w + pad / 2))\" y2=\"\(n(y))\" stroke=\"#0057b8\" stroke-width=\"\(n(stroke))\" stroke-dasharray=\"\(n(stroke * 6)) \(n(stroke * 4))\"/>\n"
+            let x = w + pad / 3
+            arrow = "M \(n(x)) \(n(fy(hgt * 0.85))) Q \(n(x + pad / 2)) \(n(y)) \(n(x)) \(n(fy(hgt * 0.15)))"
+        } else {
+            let x = line.at
+            svg += "<line x1=\"\(n(x))\" y1=\"\(n(-pad / 2))\" x2=\"\(n(x))\" y2=\"\(n(hgt + pad / 2))\" stroke=\"#0057b8\" stroke-width=\"\(n(stroke))\" stroke-dasharray=\"\(n(stroke * 6)) \(n(stroke * 4))\"/>\n"
+            let y = -pad / 3
+            arrow = "M \(n(w * 0.15)) \(n(y)) Q \(n(x)) \(n(y - pad / 2)) \(n(w * 0.85)) \(n(y))"
+        }
+        svg += "<defs><marker id=\"turn\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#0057b8\"/></marker></defs>\n"
+        svg += "<path d=\"\(arrow)\" fill=\"none\" stroke=\"#0057b8\" stroke-width=\"\(n(stroke * 1.5))\" marker-end=\"url(#turn)\"/>\n"
+        for (i, p) in dowels.enumerated() {
+            svg += "<circle cx=\"\(n(p.x))\" cy=\"\(n(fy(p.y)))\" r=\"\(n(max(flip.dowels.radius, stroke * 3)))\" fill=\"#222\"/>\n"
+            svg += "<text x=\"\(n(p.x + stroke * 6))\" y=\"\(n(fy(p.y) - stroke * 6))\" font-size=\"\(n(max(w, hgt) / 30))\">\(i + 1)</text>\n"
+        }
+        svg += "<text x=\"\(n(w / 2))\" y=\"\(n(hgt / 2))\" font-size=\"\(n(max(w, hgt) / 18))\" text-anchor=\"middle\" fill=\"#555\">Side A up</text>\n"
+        svg += "</svg>\n<p>Turn the board over \(esc(flip.axis.turn)): about the dashed line, as the arrow shows. Side B is then up, "
+            + "and the board lies on its own footprint.</p>\n"
+        return svg
     }
 
     /// A job nested onto several sheets: the job as a whole (the sheets, the bits, the checks), then a page for each

@@ -59,11 +59,15 @@ public struct NestJob: Sendable {
     public enum Refusal: Error, LocalizedError, Equatable {
         case rotary
         case nothingToNest
+        /// A two-sided job (#175): nesting would move side B's parts away from their side A work.
+        case twoSided
 
         public var errorDescription: String? {
             switch self {
             case .rotary: "Nesting lays parts out on a flat sheet, and this job's material is a rotary blank."
             case .nothingToNest: "There are no closed shapes to nest. Draw or import the parts' outlines first."
+            case .twoSided: "Nesting isn't available for two-sided jobs yet: it would move side B's parts away from their side A work. "
+                + "Nest the parts first, then turn two sides on."
             }
         }
     }
@@ -109,6 +113,7 @@ public struct NestJob: Sendable {
     /// `selection` is the selected shapes (empty = nest every part).
     public static func prepare(_ project: Project, selection: Set<UUID>) throws(Refusal) -> NestJob {
         if project.stock.rotary != nil { throw .rotary }
+        if project.flip != nil || project.usesSideB { throw .twoSided }
         return try prepare(project, selection: selection, toolpaths: reachToolpaths(project))
     }
 
@@ -133,6 +138,7 @@ public struct NestJob: Sendable {
     /// each toolpath cuts outside its shapes.
     public static func prepare(_ project: Project, selection: Set<UUID>, toolpaths: [Toolpath]) throws(Refusal) -> NestJob {
         if project.stock.rotary != nil { throw .rotary }
+        if project.flip != nil || project.usesSideB { throw .twoSided }
         let sheet = Rect2(x: 0, y: 0, width: project.stock.width, height: project.stock.height)
         // A part nested in another's hole before is a part of its own again.
         var all = separateParts(of: project, toolpaths: toolpaths)

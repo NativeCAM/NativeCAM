@@ -20,6 +20,7 @@
 - [import](#import)
 - [rebind](#rebind)
 - [save](#save)
+- [flip](#flip)
 - [What the CLI can't do](#what-the-cli-cant-do)
 
 ## Building and running it
@@ -86,6 +87,7 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 | `--csv out.csv` | none | Also writes the parts list: `sheet,id,name,width_in,height_in,area_in2,inside_of,file,status` (`width_mm,height_mm,area_m2` in a metric project), one row per part, then the shapes not counted with no ID and `not cut out`, `off the sheet` or `partly cut free`. Written and refused as `--report` is |
 | `--labels out.html` | none | Also writes a page of part labels to print at 100 %, one per part cut free: its ID, name, size, sheet, material, the part's outline and where it was on the sheet, and, when the project's `labelSettings.qrCode` is true, a QR code of `NativeCAM · <project> · sheet k of n · <id> · <name>`. Written and refused as `--report` is. Prints `Part labels -> <path> (<n> on <template> labels)` |
 | `--label-template t` | the project's, else `2x4` | The label stock: `2x4` (2" × 4", 10 per Letter sheet), `1x2-5/8` (30 per Letter sheet) or `4x6` (a roll). Only with `--labels`; anything else exits 1 |
+| `--side A\|B` | both | A two-sided job only: writes that side's file(s). The job's checks still cover both sides, and an error on either side refuses it. Refused (exit 1) on a one-sided job and with `--restart-*`, `--group` or `--toolpaths` |
 | `--force` | off | Writes the file in spite of errors. **An agent never passes it** (see [AGENTS.md](../../AGENTS.md#hard-safety-rules)) |
 
 **Files.** Usually one: `<stem>.<ext>`. More when the job needs them, named after the stem:
@@ -93,6 +95,7 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 - One per tool when the controller can't stop for a tool change (Grbl without a sender that pauses, RichAuto, ShopBot without a tool changer): `<stem> 1 of 2 - T5.nc`, `<stem> 2 of 2 - T1.nc`
 - One per sheet on a job nested onto several: `<stem> - sheet 1 of 2.tap`
 - One per tile on a tiled job
+- One per side on a two-sided job: `<stem> - side A of 2.tap`, `<stem> - side B of 2.tap` (see [flip](#flip))
 
 **Stdout.** The job's issues, then the export checks' issues, then `Setup sheet -> <path>` when asked, then with `--report` or `--csv` the parts summary and `Nest report -> <path>`, `Parts list -> <path>`, then a summary line and the run-time estimate. The parts summary counts only parts cut free, and names what isn't counted:
 
@@ -726,6 +729,50 @@ Wrote saved.nativecam (format 28)
 ```
 
 None of `import`, `rebind` and `save` writes G-code, sends anything to a machine or takes `--force`.
+
+## flip
+
+```text
+nativecam-cli flip <project.nativecam> (-o out.nativecam | --in-place) [--axis x|y] [--dowel d] [--depth d] [--offset e] [--limit l]
+                   [--copy-to-other-side <shape id or name>… [--mirrored-text]]
+```
+
+Two-sided machining: the board is cut on side A, turned over onto dowels, and cut on side B (see [Project format](project-format.md#two-sides-flip) and [Workflows](workflows.md#two-sided-jobs)). It writes a new project; `-o` or `--in-place` is required.
+
+| Argument | Meaning |
+|---|---|
+| `--axis x` | Turns two sides on, the board turned over top to bottom (about a line along X). Copies side A's clamps and keep-outs to side B at the same machine place |
+| `--axis y` | The same, turned over left to right (about a line along Y). On a job that's already two-sided it changes the turn |
+| `--dowel d` | The dowel holes' diameter (default 1/4") |
+| `--depth d` | How far the holes go into the spoilboard (default 1/4") |
+| `--offset e` | How far in from the edges the holes go (default 1") |
+| `--limit l` | How deep into the spoilboard before it's an error (default 1/4"). Don't raise it without the human's spoilboard thickness |
+| `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored and is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
+
+Lengths are in the project's units, or with `in` or `mm` after them (`--dowel 6mm`). Without `--axis`, a one-sided job is refused.
+
+```text
+$ nativecam-cli flip sign.nativecam --axis x --offset 0.5 -o flip.nativecam
+Two sides on, turned over top to bottom, about X.
+Dowels: 0.2500 in, 0.2500 in into the spoilboard (limit 0.2500 in), 0.5000 in in from the edges.
+Wrote flip.nativecam (format 33)
+$ nativecam-cli flip flip.nativecam --copy-to-other-side "Plaque pocket" -o copied.nativecam
+Dowels: 0.2500 in, 0.2500 in into the spoilboard (limit 0.2500 in), 0.5000 in in from the edges.
+Copied “Plaque pocket” (side A) to side B as <id>, at X 12.0000, Y 13.0000.
+Wrote copied.nativecam (format 33)
+```
+
+`post` on a two-sided job writes a file per side and prints the registration holes:
+
+```text
+[info] Registration holes: Side A bores 4 holes of 0.2500 in first, 0.2500 in into the spoilboard, at X 0.5000, Y 0.5000; …
+[info] Two sides: side A, then the board turned over top to bottom, about X, then side B. Export saves 2 files, one per side, and a setup sheet with a cover page and a page for each side.
+Generated 6 toolpaths in 0.36s, 1277 lines -> job - side A of 2.tap, job - side B of 2.tap
+```
+
+Side B's file starts with `M05`, a stop whose message names the turn (`Side B of 2, spindle off: turn the board over top to bottom, about X, the side A face down. Fit dowels in the 4 holes. Don't zero X or Y. Re-zero Z on the new top. Then resume.`), `M00`, then its first `T#M6`.
+
+`sim` on a two-sided job simulates side A only for now, and says so.
 
 ## What the CLI can't do
 

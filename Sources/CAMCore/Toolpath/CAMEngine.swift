@@ -93,6 +93,9 @@ public struct JobResult: Sendable {
     public var sheets: [SheetJob]?
     /// Each bit's stickout and the shortest the collision checks found clears (`CollisionCheck`), for the setup sheet.
     public var stickouts: [ToolStickout] = []
+    /// On a two-sided job (`Project.flip`), each side's own job, side A first; `toolpaths` is then side A's, then side
+    /// B's, each in its side's own frame.
+    public var sides: [SideJob]?
 
     public var hasErrors: Bool { issues.contains { $0.severity == .error } }
 
@@ -119,11 +122,25 @@ public struct SheetJob: Sendable {
     public var cutsAnything: Bool { job.toolpaths.contains { !$0.isEmpty } }
 }
 
+/// One side of a two-sided job: the side as a job of its own (`Project.sideProject`) and what it cuts.
+public struct SideJob: Sendable {
+    public var side: FlipSide
+    public var project: Project
+    public var job: JobResult
+
+    /// Whether any toolpath cuts on this side: one with nothing to cut gets no file.
+    public var cutsAnything: Bool { job.toolpaths.contains { !$0.isEmpty } }
+}
+
 /// Turns a project into ordered toolpaths and checks them against the material and machine.
 public enum CAMEngine {
     public static func generate(_ project: Project, operationIDs: Set<UUID>? = nil) -> JobResult {
         var job: JobResult
-        if project.sheetCount > 1 {
+        // Two sides combined with what they can't be (#175): refused, and the job generated as it would be without them.
+        let refused = FlipChecks.refusals(project)
+        if project.flip != nil && refused.isEmpty {
+            job = generateSides(project, operationIDs: operationIDs)
+        } else if project.sheetCount > 1 {
             job = generateSheets(project, operationIDs: operationIDs)
         } else {
             job = generateSheet(project, operationIDs: operationIDs)
@@ -133,8 +150,110 @@ public enum CAMEngine {
                 job.reorder = reorder
             }
         }
+        job.issues += refused
         if operationIDs == nil, let note = offMaterialNote(project) { job.issues.append(note) }
         return job
+    }
+
+    /// The clamps and keep-out areas of `project`, as the links and checks see them.
+    static func keepOuts(_ project: Project) -> [KeepOut] {
+        project.shapes.compactMap { s -> [KeepOut]? in
+            guard let h = s.keepOutHeight else { return nil }
+            return s.polylines(tolerance: 0.1).filter(\.isClosed).map { KeepOut(outline: $0, height: h) }
+        }.flatMap { $0 }
+    }
+
+    /// A two-sided job (#175): side A generated as a job of its own with the registration holes bored first, then side B
+    /// against fresh stock (side A's floors are underneath it now), with a keep-out over each dowel and a stop before its
+    /// first tool change to turn the board over. Checks both sides have are listed once; the others say which side. Then
+    /// the checks that look across the sides (`FlipChecks`).
+    static func generateSides(_ project: Project, operationIDs: Set<UUID>?) -> JobResult {
+        guard let flip = project.flip else { return generateSheet(project, operationIDs: operationIDs) }
+        let stock = project.stock
+        let pA = project.sideProject(.a)
+        var jobA = generateSheet(pA, operationIDs: operationIDs)
+        var issues: [JobIssue] = []
+        var holes: [Vec2] = []
+        var bore: Toolpath?
+        if flip.dowels.enabled {
+            let placement = FlipRegistration.place(project, sideA: pA, sideB: project.sideProject(.b), toolpathsA: jobA.toolpaths)
+            issues += placement.issues
+            holes = placement.holes
+            if operationIDs == nil || operationIDs?.contains(FlipRegistration.operation) == true {
+                bore = FlipRegistration.bore(holes, flip: flip, project: pA, job: project, issues: &issues)
+            }
+        }
+        if let bore {
+            jobA.toolpaths.insert(bore, at: 0)
+            jobA.estimate = CycleTimeEstimator.estimate(jobA.toolpaths, project: pA)
+        }
+        let pB = project.sideProject(.b, dowels: holes, dowelRadius: flip.dowels.radius)
+        var jobB = generateSheet(pB, operationIDs: operationIDs)
+        if let i = jobB.toolpaths.firstIndex(where: { !$0.isEmpty }) {
+            jobB.toolpaths[i].spindleOffStop = FlipRegistration.turnMessage(flip, stock: stock)
+            jobB.toolpaths[i].stopBeforeToolChange = true
+        }
+        if operationIDs == nil {
+            // The run order is checked side by side: each side's toolpaths run in their own file.
+            jobA.issues += schedulingIssues(pA).issues
+            jobB.issues += schedulingIssues(pB).issues
+        }
+        let sides = [SideJob(side: .a, project: pA, job: jobA), SideJob(side: .b, project: pB, job: jobB)]
+        var both: [String: Int] = [:]
+        for s in sides { for id in Set(s.job.issues.map(\.id)) { both[id, default: 0] += 1 } }
+        var listed = Set<String>()
+        var combined: [JobIssue] = []
+        for s in sides {
+            for issue in s.job.issues {
+                if both[issue.id] == 2 {
+                    if listed.insert(issue.id).inserted { combined.append(issue) }
+                } else {
+                    var i = issue
+                    i.message = "Side \(s.side.label): " + issue.message
+                    combined.append(i)
+                }
+            }
+        }
+        combined += issues
+        combined += FlipChecks.issues(project, sides: sides, holes: holes, bore: bore)
+        if !jobA.toolpaths.contains(where: { !$0.isEmpty && $0.sourceOperationID != FlipRegistration.operation }) && operationIDs == nil {
+            combined.append(JobIssue(.warning, "Side A has nothing to cut but the registration holes. Put side A's toolpaths on side A."))
+        }
+        if !sides[1].cutsAnything && operationIDs == nil {
+            combined.append(JobIssue(.warning, "Side B has nothing to cut, so Export skips it. Put toolpaths on side B, or turn two sides off."))
+        }
+        let cutting = sides.filter(\.cutsAnything)
+        let files = cutting.reduce(0) { $0 + (JobExport.files($1.project, job: $1.job)?.files.count ?? 1) }
+        combined.append(JobIssue(.info, "Two sides: side A, then the board turned over \(flip.axis.turn), then side B. Export saves "
+            + "\(files) file\(files == 1 ? "" : "s")\(files > cutting.count ? ", one per tool on each side," : cutting.count > 1 ? ", one per side," : "") "
+            + "and a setup sheet with a cover page and a page for each side."))
+        var job = JobResult(toolpaths: jobA.toolpaths + jobB.toolpaths, issues: combined, estimate: combinedEstimate(sides.map(\.job)))
+        job.sides = sides
+        for s in sides {
+            for t in s.job.stickouts {
+                if let i = job.stickouts.firstIndex(where: { $0.toolID == t.toolID && $0.number == t.number }) {
+                    job.stickouts[i].needed = max(job.stickouts[i].needed, t.needed)
+                } else {
+                    job.stickouts.append(t)
+                }
+            }
+        }
+        return job
+    }
+
+    /// The jobs' estimates added together, one after another; nil unless every job has one.
+    static func combinedEstimate(_ jobs: [JobResult]) -> CycleTimeEstimate? {
+        let estimates = jobs.compactMap(\.estimate)
+        guard estimates.count == jobs.count, !estimates.isEmpty else { return nil }
+        return CycleTimeEstimate(total: estimates.reduce(0) { $0 + $1.total },
+                                 feedSeconds: estimates.reduce(0) { $0 + $1.feedSeconds },
+                                 rapidSeconds: estimates.reduce(0) { $0 + $1.rapidSeconds },
+                                 overheadSeconds: estimates.reduce(0) { $0 + $1.overheadSeconds },
+                                 toolpathSeconds: estimates.flatMap(\.toolpathSeconds),
+                                 motionSeconds: estimates.flatMap(\.motionSeconds),
+                                 constantVelocity: estimates.reduce(0) { $0 + $1.constantVelocity },
+                                 leadInSeconds: estimates.flatMap(\.leadInSeconds),
+                                 endSeconds: estimates.reduce(0) { $0 + $1.endSeconds })
     }
 
     /// On a flat job, a note when shapes a toolpath cuts lie wholly off the material (or off their sheet): their

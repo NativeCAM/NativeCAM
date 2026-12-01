@@ -78,6 +78,9 @@ public struct DesignShape: Identifiable, Hashable, Codable, Sendable {
     /// On a job nested onto several sheets, the sheet the shape is on (from 0; see `Project.additionalSheets`); nil =
     /// the first. Keep-outs are on every sheet.
     public var sheet: Int?
+    /// On a two-sided job (`Project.flip`), the side the shape is on, in that side's own frame (#175); nil = side A.
+    /// Written only when set: a one-sided project saves as before.
+    public var side: FlipSide?
 
     public var isKeepOut: Bool { keepOutHeight != nil }
 

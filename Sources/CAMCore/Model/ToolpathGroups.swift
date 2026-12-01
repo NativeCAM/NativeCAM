@@ -47,6 +47,8 @@ public extension Project {
     /// pulls each group's members together at its first member's place, and lists the groups in run order. Every edit
     /// that adds, removes or moves toolpaths or groups ends with it (template apply, import, Recalculate All, loading).
     mutating func normalizeGroups() {
+        // A group's members share a side, and side A's toolpaths run before side B's (#175).
+        keepSidesApart()
         var seen = Set<UUID>()
         var groups = toolpathGroups.filter { seen.insert($0.id).inserted }
         let known = Set(groups.map(\.id))

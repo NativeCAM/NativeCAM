@@ -16,11 +16,43 @@ public enum JobExport {
         public var tile: Int?
         /// The sheet the file is for, from 0; nil on a job of one sheet.
         public var sheet: Int?
+        /// The side the file is for, on a two-sided job (#175); nil otherwise.
+        public var side: FlipSide?
     }
 
     /// The files for `job`, raised for an air cut when `airCut` (mm) is set; nil when the machine has no post.
     public static func files(_ project: Project, job: JobResult, airCut: Double? = nil, date: Date = Date())
         -> (files: [File], post: any PostProcessor)? {
+        if let sides = job.sides, let flip = project.flip {
+            // Each side as a job of its own (`Project.sideProject`): its files, named for the side, each with lines at the
+            // top saying which side it is and what comes before or after. A side with nothing to cut gets none.
+            var out: [File] = []
+            var anyPost: (any PostProcessor)?
+            for s in sides where s.cutsAnything {
+                guard let own = files(s.project, job: s.job, airCut: airCut, date: date) else { return nil }
+                anyPost = anyPost ?? own.post
+                let dialect = own.post.dialect
+                let header = FlipRegistration.header(s.side, flip: flip, stock: project.stock)
+                    .compactMap { Restart.comment($0, dialect: dialect) }.map { $0 + dialect.lineEnding }.joined()
+                for f in own.files {
+                    var rest = f.suffix ?? ""
+                    if airCut != nil, rest.hasPrefix(" (air cut)") { rest = String(rest.dropFirst(" (air cut)".count)) }
+                    if !rest.isEmpty && !rest.hasPrefix(" - ") { rest = " -" + rest }
+                    var file = f
+                    file.suffix = (airCut == nil ? "" : " (air cut)") + Project.sideSuffix(s.side) + rest
+                    file.side = s.side
+                    // An air cut keeps its "AIR CUT" line first (`AirCut.files`).
+                    if airCut != nil, let end = file.gcode.range(of: dialect.lineEnding) {
+                        file.gcode.insert(contentsOf: header, at: end.upperBound)
+                    } else {
+                        file.gcode = header + file.gcode
+                    }
+                    out.append(file)
+                }
+            }
+            guard let post = anyPost else { return nil }
+            return (out, post)
+        }
         if let sheets = job.sheets {
             // Each sheet as a job of its own (`Project.sheetProject`): its files, named for the sheet. A sheet with nothing
             // to cut gets none (the others keep their numbers).
@@ -96,7 +128,7 @@ public enum JobExport {
     /// The name of each file `files` saves, from the name chosen for the job's file (`base`, e.g. "Sign.tap").
     public static func fileNames(_ files: [File], base: String, fileExtension: String) -> [String] {
         let stem = (base as NSString).deletingPathExtension
-        guard files.count > 1 else { return [stem + "." + fileExtension] }
+        guard files.count > 1 || files.first?.side != nil else { return [stem + "." + fileExtension] }
         return files.map { stem + ($0.suffix ?? "") + "." + fileExtension }
     }
 }

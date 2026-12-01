@@ -42,6 +42,7 @@ Don't write a project from nothing. `nativecam-cli new` writes an empty project 
 | `additionalSheets` | array of `{"width", "height"}` | no | Sheets after the first on a job nested onto several. Written only when there are some. `nest` writes it for you |
 | `layers` | array of strings | no | Layers made by name with no shapes on them yet (`template apply --create-layers` writes them) |
 | `toolpathGroups` | array | no | Toolpath groups, in run order: [Toolpath groups and hiding](#toolpath-groups-and-hiding). Written only when there are some |
+| `flip` | object | no | Two-sided machining: the board is turned over between side A and side B. See [Two sides](#two-sides-flip). Written only when set |
 | `labelSettings` | object | no | How part labels are printed (**File ▸ Export Part Labels…**, `post --labels`): `{"template": "2x4", "qrCode": false}`. `template` is `"2x4"` (2" × 4", 10 per Letter sheet, the default), `"1x2-5/8"` (30 per Letter sheet) or `"4x6"` (a roll, one per label); an unknown one reads as `"2x4"`. `qrCode` adds a QR code of the label's plain text (no web address). Written only once labels have been exported with it set; it changes no cut, so it doesn't raise `formatVersion` |
 
 Toolpaths and G-code are never stored. They're generated from the project every time.
@@ -59,7 +60,7 @@ The demo files show binary rounding (`19.049999999999997` for 0.75 in). That's n
 
 ## Format versions
 
-`Project.currentFormatVersion` (32 on `main`) is the newest format this build reads. Reading a file:
+`Project.currentFormatVersion` (33 on `main`) is the newest format this build reads. Reading a file:
 
 - a `formatVersion` above it is refused: `This project was saved by a newer version of NativeCAM (format 99).`
 - a `formatVersion` at or below it is read. **The number isn't otherwise used on reading.** A file marked `1` that holds an adaptive pocket loads and posts like one marked `13`.
@@ -100,6 +101,7 @@ What raises it, from the code:
 | 30 | A flat 3D roughing or finishing that leaves strips under a tabbed cut-out's tabs (saved with `"holdsTabs": true`, below) |
 | 31 | A drill's `helix` (Drill ▸ Method ▸ Helical bore) |
 | 32 | A machine `layout` (spindle, clearances, gantry and Z heights), the rotary's `fixtures`, or a tool's `holder`, `overallLength` or `minimumGrip` (the collision checks) |
+| 33 | Two sides: a `flip` setup, or any shape or toolpath with `"side": "b"` |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -172,6 +174,7 @@ Each shape is placed on the material:
 | `layer` | yes | Layer name (`"Default"` in the demos) |
 | `keepOutHeight` | no | Marks a clamp or fixture: its height above the material top, mm. Nothing cuts inside it, and links go over it |
 | `sheet` | no | On a job nested onto several sheets, which one (from 0; absent = the first) |
+| `side` | no | On a two-sided job, `"b"` puts the shape on side B, in side B's own frame; absent = side A. See [Two sides](#two-sides-flip) |
 
 Shape kinds, in local coordinates (mm, centred on the origin):
 
@@ -248,6 +251,37 @@ A group names a run of consecutive toolpaths in `operations`, one level deep (no
 
 See `Tests/CAMCoreTests/Fixtures/projects/toolpath-groups-v1.nativecam` and [`Fixtures/toolpath-groups/`](../../Tests/CAMCoreTests/Fixtures/toolpath-groups/).
 
+## Two sides (flip)
+
+A two-sided job is one project cut on both faces of the board: side A first, then the board is turned over onto dowels and side B is cut. `post` writes `<name> - side A of 2.tap` and `<name> - side B of 2.tap` and one setup sheet.
+
+```json
+"flip": {
+  "axis": "aboutX",
+  "dowels": {"enabled": true, "diameter": 6.35, "edgeOffset": 25.4, "spoilboardDepth": 6.35}
+}
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `axis` | yes | How the board turns over: `"aboutX"` (top to bottom, about a line along X through the middle: a point (x, y) of one side is (x, H − y) of the other) or `"aboutY"` (left to right: (W − x, y)) |
+| `dowels` | yes | The registration holes, the same object as tiling's: `diameter`, `edgeOffset` (in from the edges the holes go along), `spoilboardDepth` (how far into the spoilboard), and optionally the `tool` that bores them (absent = the job's largest straight bit that fits) |
+| `holes` | no | Two points in side A's coordinates, one hole of each pair, placed by hand; the other hole of each pair is its mirror image across the turn. Absent = placed automatically |
+| `spoilboardLimit` | no | How deep the holes may go into the spoilboard before it's an error, mm. Absent = 6.35 (1/4"). Raise it only once the spoilboard's thickness is known |
+
+**Side B is in its own frame.** Its shapes are stored as the machine sees the board once it's turned over, and its toolpaths are generated from them; nothing is mirrored at post time. Don't mirror coordinates by hand: put a copy on the other side with `nativecam-cli flip --copy-to-other-side`, which uses the one map between the sides. A shape is on side B with `"side": "b"`; a toolpath cuts side B with `"side": "b"`. A toolpath that cuts a shape on the other side is an error.
+
+**Clamps are per side and never mirrored.** `flip --axis` copies side A's keep-outs to side B at the same machine place; move them there if the clamps move.
+
+**What side A and side B cut:**
+- Side A bores 4 holes first (`Registration holes`), through the board and `spoilboardDepth` into the spoilboard: two pairs, each mirrored across the turn, off the middle so a board turned the wrong way or turned round won't go onto the dowels.
+- Side B is generated against fresh stock (side A's floors are underneath it now), with a keep-out over each dowel: links cross the dowels at safe Z, since the dowels' length isn't known. Its file starts with the spindle off and a stop naming the turn, then the normal first tool change, so the M6 macro asks for Z on the new top.
+- `XY zero` doesn't change between the sides (no G55). Z zero is the job's on each side: on the material top, side B's is the face that was on the spoilboard.
+
+**Refused:** two sides with a rotary blank, tiling, or a job nested onto several sheets; side B shapes or toolpaths with no `flip`. Groups keep to one side: loading splits a group with toolpaths on both sides, and side A's toolpaths run before side B's.
+
+See `Tests/CAMCoreTests/Fixtures/projects/flip-shelf-v33.nativecam`, `flip-sign-back-v33.nativecam` and [`Fixtures/flip/`](../../Tests/CAMCoreTests/Fixtures/flip/).
+
 ## Layers
 
 A layer is just the `layer` string on each shape. The app lists the shapes' layers in the order they first appear, then the names in the top-level `layers` list. Imports name layers after the file's own: DXF layers, Inkscape layers or the named groups under an SVG's root, and PDF and Illustrator layers.
@@ -270,6 +304,7 @@ Each operation is one toolpath. They run in array order.
 | `spindleSpeed` | no | `tool` (the tool's RPM, the default) or `automatic` |
 | `groupID` | no | The toolpath group it's in (a `toolpathGroups` id); absent = ungrouped. See [below](#toolpath-groups-and-hiding) |
 | `hidden` | no | `true` hides it in the app's 3D view. Display only: it's still generated, simulated, checked and exported |
+| `side` | no | On a two-sided job, `"b"` cuts it on side B; absent = side A. It may only cut shapes on its own side |
 
 ### machine.layout
 
