@@ -102,6 +102,10 @@ final class Workspace {
     @ObservationIgnored var deviationTask: Task<Void, Never>?
     @ObservationIgnored var deviationCache: DeviationCache?
     @ObservationIgnored var deviationVersion = 0
+    /// The deviation probe under the pointer, and the one a click pinned (#172).
+    var hoveredProbe: DeviationProbe?
+    var pinnedProbe: DeviationProbe?
+    @ObservationIgnored var probeTask: Task<Void, Never>?
     /// A request to move the camera to a point (a worst spot): the viewport takes it once per `id`.
     var focusRequest: FocusRequest?
 

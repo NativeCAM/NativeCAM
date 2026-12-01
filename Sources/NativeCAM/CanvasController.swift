@@ -25,6 +25,10 @@ protocol ViewportInteractionDelegate: AnyObject {
     func viewportKeyDown(_ event: NSEvent) -> Bool
     func viewportPerform(_ command: CanvasCommand)
     func viewportCanPerform(_ command: CanvasCommand) -> Bool
+    /// While Compare is on: the point on the carved stock under the pointer, nil when it's off the stock.
+    func viewportHover(_ point: SIMD3<Float>?)
+    /// While Compare is on: a click on the carved stock, without a drag.
+    func viewportProbeClick(_ point: SIMD3<Float>)
 }
 
 /// Mac-style direct manipulation of design shapes: click/shift-click selection, marquee, drag to move,
@@ -163,6 +167,14 @@ final class CanvasController: ViewportInteractionDelegate {
             let extend = modifiers.contains(.shift) || modifiers.contains(.command)
             if !extend, dragIDs.count > 1, let hit = downHit { select([hit]) }
         }
+    }
+
+    func viewportHover(_ point: SIMD3<Float>?) {
+        workspace.hoverProbe(at: point.map { Vec2(Double($0.x), Double($0.y)) })
+    }
+
+    func viewportProbeClick(_ point: SIMD3<Float>) {
+        workspace.pinProbe(at: Vec2(Double(point.x), Double(point.y)))
     }
 
     func viewportClickedEmpty(modifiers: NSEvent.ModifierFlags) {

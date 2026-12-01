@@ -51,4 +51,37 @@ struct DeviationViewTests {
         // The planted gouge reads the same through the packed target.
         #expect(c.map.values.contains { $0 < -0.4 })
     }
+
+    /// The probe's reading at every cell centre is the map's own value there, and it's nil where nothing is compared.
+    @Test func theProbeReadsTheMapsOwnValueAtEachCell() throws {
+        let p = MaterialCornerTests.sunkCross(MaterialCornerTests.ball)
+        let clean = try DeviationTests.compare(p)
+        let (toolpaths, _) = DeviationTests.planted(clean.toolpaths, index: 0, at: Vec2(96, 96), z: -0.5)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        var mismatched = 0, read = 0, deepest: DeviationTarget.Reading?
+        for r in 0..<c.grid.rows {
+            for col in 0..<c.grid.columns {
+                let i = c.target.index(col, r)
+                // A hair off the centre still reads that cell.
+                let at = c.target.center(col, r) + Vec2(0.3 * c.grid.cellSize, -0.3 * c.grid.cellSize)
+                let reading = c.target.reading(at: at, grid: c.grid)
+                if let reading {
+                    read += 1
+                    if reading.column != col || reading.row != r || reading.value != c.map.values[i] || reading.steep != c.map.steep[i] {
+                        mismatched += 1
+                    }
+                    if reading.value < deepest?.value ?? 0 { deepest = reading }
+                } else if !c.map.values[i].isNaN {
+                    mismatched += 1
+                }
+            }
+        }
+        #expect(mismatched == 0)
+        #expect(read == c.summary.compared)
+        let worst = try #require(deepest)
+        #expect(worst.kind == .surround)
+        #expect(worst.vertical == worst.height - worst.target)
+        #expect(worst.value < -0.4)
+        #expect(c.target.reading(at: Vec2(-50, -50), grid: c.grid) == nil)
+    }
 }
