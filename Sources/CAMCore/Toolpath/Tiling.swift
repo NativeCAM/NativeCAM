@@ -455,29 +455,9 @@ enum TileSplitter {
     static func registrationToolpaths(_ project: Project, layout: TileLayout, issues: inout [JobIssue]) -> [Toolpath?] {
         let none = [Toolpath?](repeating: nil, count: layout.count)
         guard let reg = layout.registration, let settings = project.tiling?.registration else { return none }
-        let u = project.displayUnits
-        func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
-        let name = "Registration holes"
-        guard let tool = settings.resolvedTool(in: project) else {
-            issues.append(JobIssue(.error, "No bit in the job fits a \(fmt(settings.diameter)) registration hole. Choose the bit that "
-                + "drills them in Job Setup ▸ Tiling.", operation: name))
-            return none
-        }
-        guard RegistrationHoles.canDrill(tool) else {
-            issues.append(JobIssue(.error, "\(tool.name) is tapered and can't bore a straight registration hole. Choose an end "
-                + "mill or drill.", operation: name))
-            return none
-        }
-        guard tool.diameter <= settings.diameter + 0.01 else {
-            issues.append(JobIssue(.error, "\(tool.name) (\(fmt(tool.diameter))) is wider than the \(fmt(settings.diameter)) "
-                + "registration holes.", operation: name))
-            return none
-        }
-        if reg.depth > tool.fluteLength + 1e-6 {
-            issues.append(JobIssue(.warning, "The holes are \(fmt(reg.depth)) deep (through the material and "
-                + "\(fmt(settings.spoilboardDepth)) into the spoilboard), more than \(tool.name)'s cutting length "
-                + "(\(fmt(tool.fluteLength))).", operation: name))
-        }
+        let name = Registration.name
+        guard let tool = Registration.tool(settings, depth: reg.depth, project: project, setup: "Job Setup ▸ Tiling", issues: &issues)
+        else { return none }
         return layout.tiles.map { tile in
             let points = reg.drilled[tile.index].map { $0 + tile.offset }
             guard !points.isEmpty else { return nil }
@@ -502,43 +482,13 @@ enum TileSplitter {
     /// toolpath cuts, or a clamp. For moving individual tiles' holes before they're drilled.
     static func registrationBlocker(_ project: Project, sources: [Source], layout: TileLayout, radius r: Double,
                                     keepOuts: [KeepOut]) -> RegistrationLayout.Blocker {
-        let stock = project.stock
-        let used = Set(project.operations.filter(\.enabled).flatMap(\.shapeIDs))
-        let outlines = project.shapes.filter { used.contains($0.id) && !$0.isKeepOut }
-            .map { s in (name: s.name, loops: s.polylines(tolerance: 0.1)) }
-            .map { s in (name: s.name, loops: s.loops, bounds: s.loops.reduce(Rect2.empty) { $0.union($1.bounds) }.insetBy(-r - 1)) }
-        let parts = ProtectedRegions(project, flattenTolerance: 0.05, arcTolerance: 0.02)
-        let reach = Rect2(min: Vec2(-r, -r), max: Vec2(stock.width + r, stock.height + r))
-        let zones = parts.zones(toolRadius: r, cut: [], walls: [], near: reach, arcTolerance: 0.02)
-        // The cuts near the tile lines, where the holes go.
+        // Only the cuts near the tile lines, where the holes go.
         let band = layout.overlap + RegistrationHoles.edgeGap + 2 * r + TileLayout.largestToolRadius(project) + 1
         func nearSeam(_ a: Vec2, _ b: Vec2) -> Bool {
             layout.seamsX.contains { x in min(a.x, b.x) < x + band && max(a.x, b.x) > x - band }
                 || layout.seamsY.contains { y in min(a.y, b.y) < y + band && max(a.y, b.y) > y - band }
         }
-        var cuts: [(a: Vec2, b: Vec2, reach: Double, name: String)] = []
-        for s in sources {
-            let tp = s.toolpath
-            tp.forEachMotion { start, m in
-                guard m.kind != .rapid, m.kind != .dwell, min(start.z, m.end.z) < 0, nearSeam(start.xy, m.end.xy) else { return }
-                cuts.append((start.xy, m.end.xy, r + tp.tool.radius + 0.25, tp.name))
-            }
-        }
-        return { p in
-            if keepOuts.contains(where: { $0.outline.contains(p) || $0.outline.closestPoint(to: p).distance < r + 0.5 }) {
-                return "a clamp or keep-out area"
-            }
-            guard stock.bounds.insetBy(-r).contains(p) else { return nil }
-            for o in outlines where o.bounds.contains(p) {
-                let inside = o.loops.contains { $0.isClosed && $0.count >= 3 && $0.contains(p) }
-                if inside || o.loops.contains(where: { $0.count >= 2 && $0.closestPoint(to: p).distance < r + 0.5 }) {
-                    return "the design (“\(o.name)”)"
-                }
-            }
-            if let zone = zones.first(where: { $0.contains(p) }) { return "the part “\(zone.name)” leaves" }
-            if let cut = cuts.first(where: { distancePointSegment(p, $0.a, $0.b) < $0.reach }) { return "where “\(cut.name)” cuts" }
-            return nil
-        }
+        return Registration.blocker(project, toolpaths: sources.map(\.toolpath), radius: r, keepOuts: keepOuts, near: nearSeam)
     }
 
     /// Holes of `radius` to `depth` below the material top at `points`, in order (`BoreHelix.registrationHoles`).
@@ -576,59 +526,24 @@ enum TileSplitter {
         let u = project.displayUnits, stock = project.stock
         func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         func at(_ p: Vec2) -> String { "X \(u.format(p.x)), Y \(u.format(p.y))" }
-        let name = "Registration holes"
         var issues: [JobIssue] = []
-        func add(_ severity: Severity, _ message: String) { issues.append(JobIssue(severity, message, operation: name)) }
+        func add(_ severity: Severity, _ message: String) { issues.append(JobIssue(severity, message, operation: Registration.name)) }
         let r = reg.radius
         let holes = reg.materialHoles(layout.tiles, stock: stock)
         let cuts = tiles.flatMap { $0 }.filter { $0.sourceOperationID != registrationOperation }
-        // The shapes the job's toolpaths cut, and the parts they leave.
-        let used = Set(project.operations.filter(\.enabled).flatMap(\.shapeIDs))
-        let shapes = project.shapes.filter { used.contains($0.id) && !$0.isKeepOut }
-        let outlines = shapes.map { ($0.name, $0.polylines(tolerance: 0.1)) }
-        let parts = ProtectedRegions(project, flattenTolerance: 0.05, arcTolerance: 0.02)
-        let reach = Rect2(min: Vec2(-r, -r), max: Vec2(stock.width + r, stock.height + r))
-        let zones = parts.zones(toolRadius: r, cut: [], walls: [], near: reach, arcTolerance: 0.02)
-        for (p, tile) in holes {
+        let drilled = holes.map { p, tile in
             let numbered = reg.holes.first { $0.point.distance(to: p) < 1e-6 }
             let place = numbered.map { "Registration hole \($0.number), which tile \(tile + 1) drills at \(at(p))," }
                 ?? "The registration hole tile \(tile + 1) drills at \(at(p))"
             let pinnedBy = numbered.map { $0.pinnedFor } ?? (tile + 1 < layout.count ? tile + 1 : nil)
-            let edge = min(p.x, p.y, stock.width - p.x, stock.height - p.y)
-            if edge < r + 1.5 {
-                add(.warning, "\(place) is \(fmt(max(0, edge - r))) from the material's edge, too close to hold a dowel. Increase "
-                    + "the edge offset.")
-            }
-            for tp in cuts {
-                var near = false
-                tp.forEachMotion { s, m in
-                    guard !near, m.kind != .rapid, m.kind != .dwell, min(s.z, m.end.z) < 0 else { return }
-                    if distancePointSegment(p, s.xy, m.end.xy) < r + tp.tool.radius + 0.25 { near = true }
-                }
-                if near {
-                    add(.error, "\(place) is where “\(tp.name)” cuts\(pinnedBy.map { ", and a dowel stands in it while tile \($0 + 1) cuts" } ?? ""). "
-                        + "Change the edge offset or the tile size so the holes land in waste.")
-                }
-            }
-            for (shape, loops) in outlines {
-                let inside = loops.contains { $0.isClosed && $0.count >= 3 && $0.contains(p) }
-                let touching = loops.contains { $0.count >= 2 && $0.closestPoint(to: p).distance < r + 0.5 }
-                if inside || touching {
-                    add(.error, "\(place) drills through the design (“\(shape)”). Change the edge offset or the tile size so the "
-                        + "holes land in waste.")
-                }
-            }
-            for zone in zones where zone.contains(p) {
-                add(.error, "\(place) cuts into the part “\(zone.name)” leaves.")
-            }
+            return Registration.Hole(point: p, place: place,
+                                     dowel: pinnedBy.map { ", and a dowel stands in it while tile \($0 + 1) cuts" } ?? "")
         }
+        issues += Registration.holeIssues(drilled, radius: r, cuts: cuts, project: project,
+                                          fix: "Change the edge offset or the tile size so the holes land in waste.")
         // The spoilboard holes in front of the material, and the material holes, against clamps.
         let spoilboard = reg.spoilboard.map { $0 + layout.tiles[0].offset }
-        for p in spoilboard + holes.map(\.point) {
-            for k in keepOuts where k.outline.contains(p) || k.outline.closestPoint(to: p).distance < r + 0.5 {
-                add(.error, "A registration hole at \(at(p)) is under a clamp or keep-out area. Move the clamp or change the edge offset.")
-            }
-        }
+        issues += Registration.keepOutIssues(spoilboard + holes.map(\.point), radius: r, keepOuts: keepOuts, project: project)
         if reg.holes.isEmpty {
             add(.info, "Holes go \(fmt(reg.depth - stock.thickness)) into the spoilboard. After each move, drop a "
                 + "\(fmt(2 * r)) dowel through each hole the last tile drilled into the spoilboard hole under it (see the setup sheet).")
