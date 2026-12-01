@@ -32,10 +32,11 @@ public struct CalibrationExport: Sendable {
         self.init(programs: programs, refusals: refusals)
     }
 
-    /// The checks, for `ExportChecks`: each program's `GCodeCheck` and verification issues under its file, and each
-    /// refusal as an error of the job.
+    /// The checks, for `ExportChecks`: each program's `GCodeCheck` and verification issues under its file, each refusal
+    /// as an error of the job, and how each program was fitted to the machine as information (#259).
     public var review: ExportReview {
-        ExportReview(jobIssues: refusals.map { JobIssue(.error, "Not made: \($0)") },
+        ExportReview(jobIssues: refusals.map { JobIssue(.error, "Not made: \($0)") }
+                         + programs.flatMap { p in p.fit.map { JobIssue(.info, "\(p.kind.label): \($0)") } },
                      fileIssues: programs.flatMap { p in p.issues.map { (file: "\(p.kind.label) - \(p.fileName)", issue: $0) } },
                      operations: [])
     }

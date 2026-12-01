@@ -72,4 +72,38 @@ import Testing
         #expect(Self.fitted(program))
         #expect(program.toolpaths.allSatisfy { $0.tool.stickout >= 26 - 1e-9 })
     }
+
+    /// `calibrate ladder` says how it fitted the ladder (#259): the stickout to set, the park and clearance, as an info
+    /// line on the command line, not only in the file's header. A machine the ladder fits already gets no such line.
+    @Test func theCommandLineNamesTheStickoutToSet() throws {
+        let dir = try CommandLineTests.folder()
+        let short = CalibrationTests.fixtures.appendingPathComponent("short-z-ladder.nativecam").path
+        let fitted = try CommandLineTests.run(["calibrate", "ladder", short, "-o", dir.appendingPathComponent("short").path])
+        #expect(fitted.status == 0, "\(fitted.output)")
+        #expect(fitted.output.contains("[info] Fitted to the machine's Z travel: set the bit to stick out 32 mm from the collet. "
+            + "The program parks and clears 5 mm above the scrap."), "\(fitted.output)")
+        let full = try CommandLineTests.run(["calibrate", "ladder", "-o", dir.appendingPathComponent("full").path])
+        #expect(full.status == 0, "\(full.output)")
+        #expect(!full.output.contains("Fitted to the machine"), "\(full.output)")
+    }
+
+    /// Thinner scrap is named too, where the fit needs it.
+    @Test func theFitNamesThinnerScrap() throws {
+        var machine = MachineProfile(model: .custom, outputUnits: .mm)
+        machine.travel = Vec3(600, 600, 40)
+        let program = try Calibration.ladder(machine: machine, options: Self.options)
+        #expect(program.fit.count == 1)
+        #expect(program.fit.first?.contains("stick out 20 mm") == true, "\(program.fit)")
+        #expect(program.fit.first?.hasSuffix("and the scrap must be no more than 15 mm thick.") == true, "\(program.fit)")
+        #expect(try Calibration.ladder(machine: MachineProfile(), options: Self.options).fit.isEmpty)
+    }
+
+    /// The app's review lists the fit as information, which neither blocks the save nor needs acknowledging.
+    @Test func theReviewListsTheFitAsInformation() throws {
+        let machine = try Project.decode(Data(contentsOf: CalibrationTests.fixtures.appendingPathComponent("short-z-ladder.nativecam"))).machine
+        let review = CalibrationExport(machine: machine, timing: nil, rotary: false, ladder: Self.options).review
+        let notes = review.information.flatMap(\.items).map(\.message)
+        #expect(notes.contains { $0.hasPrefix("Chip-load ladder: Fitted to the machine's Z travel: set the bit to stick out 32 mm") }, "\(notes)")
+        #expect(review.decision != .blocked)
+    }
 }
