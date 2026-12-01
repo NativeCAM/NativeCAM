@@ -345,31 +345,37 @@ enum CollisionCheck {
             for (i, m) in tp.motions.enumerated() {
                 defer { p = m.end }
                 guard m.kind != .dwell else { continue }
-                let g = sim.grid
-                if check {
-                    g.heights.withUnsafeBufferPointer { heights in
-                        forEachSample(m, from: p, step: step) { q in
-                            for (k, probe) in probes.enumerated() where !probe.bit {
-                                let base = q.z + probe.bottom
-                                let t = tally.threshold(k, base: base)
-                                let reach = probe.radius + g.cellSize * 0.7072
-                                let reach2 = reach * reach
-                                let cs = Self.column(g, q.x - reach)...(Self.column(g, q.x + reach) + 1)
-                                let rs = Self.row(g, q.y - reach)...(Self.row(g, q.y + reach) + 1)
-                                let h = bound.highest(columns: cs, rows: rs, above: Float(t), values: heights) { c, r in
-                                    let dx = g.origin.x + Double(c) * g.cellSize - q.x, dy = g.origin.y + Double(r) * g.cellSize - q.y
-                                    return dx * dx + dy * dy <= reach2
+                // The grid is read in this scope and let go before `sim` cuts: a copy of it still held then would make
+                // every move copy the whole grid (#246).
+                let dirtyColumns: ClosedRange<Int>, dirtyRows: ClosedRange<Int>
+                do {
+                    let g = sim.grid
+                    if check {
+                        g.heights.withUnsafeBufferPointer { heights in
+                            forEachSample(m, from: p, step: step) { q in
+                                for (k, probe) in probes.enumerated() where !probe.bit {
+                                    let base = q.z + probe.bottom
+                                    let t = tally.threshold(k, base: base)
+                                    let reach = probe.radius + g.cellSize * 0.7072
+                                    let reach2 = reach * reach
+                                    let cs = Self.column(g, q.x - reach)...(Self.column(g, q.x + reach) + 1)
+                                    let rs = Self.row(g, q.y - reach)...(Self.row(g, q.y + reach) + 1)
+                                    let h = bound.highest(columns: cs, rows: rs, above: Float(t), values: heights) { c, r in
+                                        let dx = g.origin.x + Double(c) * g.cellSize - q.x, dy = g.origin.y + Double(r) * g.cellSize - q.y
+                                        return dx * dx + dy * dy <= reach2
+                                    }
+                                    if let h { tally.record(k, .stock, depth: Double(h) - base, at: q, move: i) }
                                 }
-                                if let h { tally.record(k, .stock, depth: Double(h) - base, at: q, move: i) }
                             }
                         }
                     }
+                    let lo = Vec2(min(p.x, m.end.x), min(p.y, m.end.y)), hi = Vec2(max(p.x, m.end.x), max(p.y, m.end.y))
+                    let r = tp.tool.radius + (m.kind.isArc ? p.xy.distance(to: m.end.xy) : 0) + g.cellSize
+                    dirtyColumns = Self.column(g, lo.x - r)...(Self.column(g, hi.x + r) + 1)
+                    dirtyRows = Self.row(g, lo.y - r)...(Self.row(g, hi.y + r) + 1)
                 }
                 sim.apply(m, from: p, tool: tp.tool)
-                let lo = Vec2(min(p.x, m.end.x), min(p.y, m.end.y)), hi = Vec2(max(p.x, m.end.x), max(p.y, m.end.y))
-                let r = tp.tool.radius + (m.kind.isArc ? p.xy.distance(to: m.end.xy) : 0) + g.cellSize
-                bound.markDirty(columns: Self.column(g, lo.x - r)...(Self.column(g, hi.x + r) + 1),
-                                rows: Self.row(g, lo.y - r)...(Self.row(g, hi.y + r) + 1))
+                bound.markDirty(columns: dirtyColumns, rows: dirtyRows)
             }
         }
     }
@@ -393,28 +399,34 @@ enum CollisionCheck {
             for (i, m) in tp.motions.enumerated() {
                 defer { p = m.end }
                 guard m.kind != .dwell else { continue }
-                let g = sim.grid
-                if check {
-                    g.radii.withUnsafeBufferPointer { radii in
-                        forEachSample(m, from: p, step: step, yScale: outer / max(g.radius, 1e-6)) { q in
-                            let rho = g.radius + q.z, a = (q.y - g.centerY) / max(g.radius, 1e-6)
-                            for (k, probe) in probes.enumerated() where !probe.bit {
-                                let base = rho + probe.bottom
-                                let t = tally.threshold(k, base: base)
-                                guard t < outer,
-                                      let h = Self.highest(g, bound: bound, radii: radii, x: q.x, angle: a, radius: probe.radius,
-                                                           above: t, outer: outer)
-                                else { continue }
-                                tally.record(k, .stock, depth: h - base, at: q, move: i)
+                // As in `FlatStock.replay`: the grid is let go before `sim` cuts (#246).
+                let dirtyColumns: ClosedRange<Int>, allRows: ClosedRange<Int>
+                do {
+                    let g = sim.grid
+                    if check {
+                        g.radii.withUnsafeBufferPointer { radii in
+                            forEachSample(m, from: p, step: step, yScale: outer / max(g.radius, 1e-6)) { q in
+                                let rho = g.radius + q.z, a = (q.y - g.centerY) / max(g.radius, 1e-6)
+                                for (k, probe) in probes.enumerated() where !probe.bit {
+                                    let base = rho + probe.bottom
+                                    let t = tally.threshold(k, base: base)
+                                    guard t < outer,
+                                          let h = Self.highest(g, bound: bound, radii: radii, x: q.x, angle: a, radius: probe.radius,
+                                                               above: t, outer: outer)
+                                    else { continue }
+                                    tally.record(k, .stock, depth: h - base, at: q, move: i)
+                                }
                             }
                         }
                     }
+                    let r = tp.tool.radius + g.cellSize
+                    let c0 = Int(((min(p.x, m.end.x) - r - g.originX) / g.cellSize).rounded(.down))
+                    let c1 = Int(((max(p.x, m.end.x) + r - g.originX) / g.cellSize).rounded(.up))
+                    dirtyColumns = c0...max(c0, c1)
+                    allRows = 0...(g.rows - 1)
                 }
                 sim.apply(m, from: p, tool: tp.tool)
-                let r = tp.tool.radius + g.cellSize
-                let c0 = Int(((min(p.x, m.end.x) - r - g.originX) / g.cellSize).rounded(.down))
-                let c1 = Int(((max(p.x, m.end.x) + r - g.originX) / g.cellSize).rounded(.up))
-                bound.markDirty(columns: c0...max(c0, c1), rows: 0...(g.rows - 1))
+                bound.markDirty(columns: dirtyColumns, rows: allRows)
             }
         }
 
