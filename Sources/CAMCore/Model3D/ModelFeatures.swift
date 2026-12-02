@@ -447,7 +447,7 @@ public extension ModelFeatures {
 
     /// The analysis as lines of text, in `u`: each level, each hole candidate and what was decided, and what's left.
     func report(units u: LengthUnit) -> [String] {
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" } // + 0: no "-0.000"
+        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         func area(_ mm2: Double) -> String {
             String(format: u == .inch ? "%.3f in²" : "%.1f mm²", mm2 / (u.mmPerUnit * u.mmPerUnit))
         }
