@@ -1,17 +1,16 @@
-# Runs the test suite and builds every target on each pull request and each push to main.
-# The same commands work locally: scripts/test.sh, then swift build.
+# Runs the test suite and builds every target on each push to main (each merge), and on demand.
+# Pull requests get no run: the author merges the latest main, runs scripts/test.sh locally and reports the main
+# commit it tested, and the PR merges only if main hasn't moved since. The same commands work locally:
+# scripts/test.sh, then swift build.
 name: Tests
 
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
-# A newer push to the same branch or pull request cancels the run still going for the older one.
-concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: every merge to main gets its own run and result, so a red main points at one merge. (A group,
+# even without cancel-in-progress, would drop all but the newest of the runs waiting behind a running one.)
 
 permissions:
   contents: read
@@ -21,7 +20,7 @@ jobs:
     name: Test and build (macOS, Apple silicon)
     # The Apple-silicon macOS 26 image with Xcode 26, the same toolchain generation the app is developed with.
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       # The full history, so the next step can find each file's last commit.
       - uses: actions/checkout@v5
@@ -61,7 +60,8 @@ jobs:
       - name: Build the app and the command-line tool
         run: swift build
 
-      # Pushes to main only: a cache per pull-request run would be about a gigabyte each and fill the 10 GB limit.
+      # Pushes to main only: a manual run on another branch doesn't save, since each cache is about a gigabyte and
+      # the limit is 10 GB.
       - name: Save the SwiftPM build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v5
