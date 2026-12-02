@@ -4,7 +4,7 @@
 (Line 503 of the full file: G01 Z32.119 A42429.685 F56.1164)
 (Load T1 1/4in Upcut End Mill, the same bit)
 (After a power cut or E-stop: re-home, check XY zero on setup sheet)
-(Re-zero Z with the touch plate at the tool change, same bit or not)
+(Re-zero Z on the rotation axis at the tool change, not on the blank {Avid: Rotary tab > Z Axis Touch})
 (Jog Z clear of the work before Cycle Start)
 (A over the restart point: A42339.685 = 117 turns + 219.685 deg)
 (Stops over the restart point at safe Z, spindle off, to check it)
