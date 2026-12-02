@@ -78,7 +78,8 @@ public enum TurningGenerator {
         var warnings: [String] = []
         for span in profile.surfaceSpans {
             notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
-                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
+                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : ""); the bit passes \(fmt(TurnedProfile.aboveStock)) "
+                + "clear of the blank\(blank.shape == .squareBar ? "'s corners" : "") there, so stock that much oversize isn't cut.")
         }
         // A thin neck or a slender part flexes away from the cut or snaps: heuristics, to be tuned on real turnings.
         let neck = 3.0
