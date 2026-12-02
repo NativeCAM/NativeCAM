@@ -215,6 +215,26 @@ enum DebugSnapshot {
         if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .iso) {
             write(img, to: out.appendingPathComponent("toolpaths-iso.png"))
         }
+        // A Turned Profile selected (#176): from above, its centreline, mirrored profile, jaw and clearance zones
+        // (turning-top.png), and the turned surface on the blank before cutting (turning-preview.png).
+        if project.stock.rotary != nil, let t = ws.zonedTurning(project) {
+            ws.selection = [.operation(t.op.id)]
+            ws.rebuildLines(project)
+            if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .top) {
+                write(img, to: out.appendingPathComponent("turning-top.png"))
+            }
+            ws.showToolpaths = false
+            ws.rebuildLines(project)
+            if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .iso) {
+                write(img, to: out.appendingPathComponent("turning-preview.png"))
+            }
+            ws.showToolpaths = true
+            ws.selection = []
+            ws.rebuildLines(project)
+            let refused = ws.job?.toolpaths.first { $0.sourceOperationID == t.op.id }?.errors ?? []
+            log("turning \(t.op.name): \(refused.isEmpty ? "turns" : "refused: " + refused.joined(separator: " "))")
+            log("turning preview: \(ws.rotaryModelPreview.map { "\($0.columns)×\($0.rows) radii" } ?? "none")")
+        }
         // A tiled job from above, with its tile lines, overlaps and registration holes, and its setup sheet.
         if let job = ws.job, job.tiling != nil {
             if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: .top) {

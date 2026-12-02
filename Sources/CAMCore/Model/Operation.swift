@@ -2095,6 +2095,10 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         return detail
     }
 
+    /// The bits this operation cuts with, in the order they cut: its clearance tool, its own, then a V-carve's detail
+    /// V-bit. What the toolpath list and the job's bit lists show.
+    public var toolsInCutOrder: [Tool] { [clearanceTool, tool, detailTool].compactMap { $0 } }
+
     /// The project file format this operation needs. Index angles are format 3: a build that reads format 2 would
     /// drop them and cut every face's shapes at one angle. Rounding is format 5 (older builds can't read it). A V-carve
     /// start depth or inlay plug is format 6 (see `VCarveParams.requiredFormatVersion`). 3D rotary finishing is format 7.

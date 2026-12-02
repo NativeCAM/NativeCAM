@@ -1,5 +1,5 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-error: Shoulder round slice: Refused: the cut round “Block slice
-warning: Cut out Block: A contour is too short for
-warning: Cut out Block: Chip load
-warning: Shoulder round slice: Chip load
+# The fixture is the refusal (#291 re-test A): the shoulder reaches into the small part cut in the outline's cut-out.
+error: Shoulder round slice: Refused: the cut round
+warning: Cut out Block: A contour is too short for 4 tabs [#307]
+warning: Chip load

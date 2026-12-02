@@ -283,7 +283,9 @@ enum ProfileGenerator {
         // A cut whose bit reaches the part another toolpath cuts (a pocket, a hole, another cut-out, a part nested in an
         // inside cut's hole) gouges that part: refused, naming both and the gap (#186, #190). An outside or inside cut
         // reaches its bit's width (and allowance) from its wall, an on-line cut a bit radius either side of its line.
-        // Not checked: what lies on its own walls, and toolpaths on the same shapes (a rough and its finish, a chamfer).
+        // Not checked: what lies on its own walls, and other toolpaths along the same shapes (a rough and its finish, a
+        // chamfer). Another toolpath's band along a shared shape is a part of its own (`ProtectedRegions`, #310), so only that
+        // part is skipped; its parts along other shapes are still checked.
         if let parts = context.protectedRegions {
             // The cut's tool-centre paths, each with what it's named for and the walls its reach is measured from.
             var paths: [(name: String, path: Polyline, walls: [Polyline])] = []

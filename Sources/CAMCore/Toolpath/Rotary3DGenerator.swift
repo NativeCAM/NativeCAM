@@ -751,16 +751,26 @@ enum Rotary3DGenerator {
 /// The rotary blank with its 3D models on it, for showing before anything is cut: a radial grid like the
 /// simulation's (`RadialGrid`), each ray out to the farthest the models reach along it, or the blank's own surface
 /// where no model is.
+///
+/// Turned Profiles' surfaces (`Project.turnedSurfaces`, #176) are shown too, each ray held to the blank's own surface:
+/// their stubs are taken out past the blank's corners so the cutter never touches them, which on a square bar would
+/// otherwise show as a round collar bigger than the bar.
 public enum RotaryModelPreview {
     public static func surface(_ project: Project, maxCells: Int = 400_000) -> RadialGrid? {
         guard project.stock.rotary != nil else { return nil }
         let models = project.shapes.filter { $0.modelSpec?.rotary != nil && !$0.isKeepOut }
-        guard !models.isEmpty else { return nil }
-        var triangles: [Double] = []
-        for m in models {
-            m.forEachBlankTriangle { a, b, c in triangles.append(contentsOf: [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]) }
+        let turned = project.turnedSurfaces
+        guard !models.isEmpty || !turned.isEmpty else { return nil }
+        func probe(_ shapes: [DesignShape]) -> RotaryDropCutter? {
+            guard !shapes.isEmpty else { return nil }
+            var triangles: [Double] = []
+            for m in shapes {
+                m.forEachBlankTriangle { a, b, c in triangles.append(contentsOf: [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]) }
+            }
+            return RotaryDropCutter(probe: triangles, angleBins: 360)
         }
-        guard let probe = RotaryDropCutter(probe: triangles, angleBins: 360) else { return nil }
+        let modelProbe = probe(models), turnedProbe = probe(turned)
+        guard modelProbe != nil || turnedProbe != nil else { return nil }
         var g = RadialGrid(stock: project.stock, cellSize: nil, maxCells: maxCells)
         let cols = g.columns, rows = g.rows
         let out = ParallelResults<Float>(count: cols * rows, initial: .nan)
@@ -768,7 +778,14 @@ public enum RotaryModelPreview {
         RotaryDropCutter.concurrently(cols * rows, chunk: 512) { range in
             for i in range {
                 let x = grid.originX + Double(i % cols) * grid.cellSize
-                guard x >= probe.minX, x <= probe.maxX, let r = probe.crossings(x: x, angle: grid.angle(row: i / cols)).outer else { continue }
+                let row = i / cols, angle = grid.angle(row: row)
+                func hit(_ p: RotaryDropCutter?) -> Double? {
+                    guard let p, x >= p.minX, x <= p.maxX else { return nil }
+                    return p.crossings(x: x, angle: angle).outer
+                }
+                let model = hit(modelProbe)
+                let surface = hit(turnedProbe).map { min($0, Double(grid.initial[row])) }
+                guard let r = [model, surface].compactMap({ $0 }).max() else { continue }
                 out[i] = Float(r)
             }
         }

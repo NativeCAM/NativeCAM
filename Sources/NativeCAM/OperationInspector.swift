@@ -16,7 +16,8 @@ struct OperationInspector: View {
             Section(op.kind.label) {
                 TextField("Name", text: $op.name)
                 Toggle("Include in output", isOn: $op.enabled)
-                if op.kind.needsShapes {
+                // A Turned Profile picks its one profile in its own section, which keeps the profile and the shapes together.
+                if op.kind.needsShapes, !{ if case .turning = op.kind { true } else { false } }() {
                     VectorRows(op: $op, project: project, selected: workspace.selectedShapeIDs)
                 }
             }
@@ -302,10 +303,14 @@ struct OperationInspector: View {
                     }
                     Picker("Clear flat area with", selection: Binding(get: { p.clearanceTool?.id }, set: { id in
                         var q = p
-                        q.clearanceTool = id.flatMap { library.tool(id: $0) }
+                        q.clearanceTool = id.flatMap { id in library.tool(id: id) ?? (p.clearanceTool?.id == id ? p.clearanceTool : nil) }
                         set(q)
                     })) {
                         Text("None (V-bit only)").tag(UUID?.none)
+                        // A project's end mill that isn't in this library still shows (it showed blank before).
+                        if let c = p.clearanceTool, library.tool(id: c.id) == nil {
+                            Text("T\(c.number) \(c.name) (project copy)").tag(Optional(c.id))
+                        }
                         ForEach(library.tools.filter { !$0.shape.isTapered }) { t in
                             Text("T\(t.number) \(t.name)").tag(Optional(t.id))
                         }
@@ -313,6 +318,9 @@ struct OperationInspector: View {
                     if p.vBitClearsFlats, op.tool.shape.isTapered {
                         FlatClearingRows(params: p, tool: op.tool, units: units, set: set)
                     }
+                }
+                if (op.tool.shape.isTapered && p.inlay == nil) || p.detailTool != nil {
+                    DetailBitRows(params: p, tool: op.tool, rotary: project.stock.rotary != nil, units: units, set: set)
                 }
                 Toggle("Multiple passes", isOn: Binding(get: { p.passDepth != nil }, set: { var q = p; q.passDepth = $0 ? op.tool.cutting.stepdown : nil; set(q) }))
                 if let pd = p.passDepth {
@@ -329,15 +337,7 @@ struct OperationInspector: View {
         case let .rotaryRough(p):
             RotaryRoughSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryRough($0) }
         case let .turning(p):
-            // The full Turned Profile inspector (the roughing bit, the canvas zones) comes with #176's app work.
-            Section("Turned Profile") {
-                LengthField(title: "Chuck clearance", mm: Binding(get: { p.chuckGap }, set: { var q = p; q.chuckClearance = max(0, $0); op.kind = .turning(q) }),
-                            units: units, help: "Gap between the chuck's jaw face and the nearest edge of the cutter")
-                LengthField(title: "Tailstock clearance", mm: Binding(get: { p.tailstockGap }, set: { var q = p; q.tailstockClearance = max(0, $0); op.kind = .turning(q) }),
-                            units: units, help: "Gap between the blank's tailstock end and the nearest edge of the cutter")
-                LabeledContent("Roughing", value: p.roughing.map { "T\($0.tool.number) \($0.tool.name)" } ?? "None")
-            }
-            RotaryFinishSection(params: p.finish, op: op, project: project, units: units) { f in var q = p; q.finish = f; op.kind = .turning(q) }
+            TurningSection(params: p, op: $op, project: project, units: units)
         case let .chamfer(p):
             ChamferSection(params: p, tool: op.tool, units: units, thickness: project.stock.thickness) { op.kind = .chamfer($0) }
         case let .fluting(p):
@@ -1047,6 +1047,10 @@ struct RotaryFinishSection: View {
     let op: CAMOperation
     let project: Project
     let units: LengthUnit
+    /// A Turned Profile's finish: its range is the turning's own, so there's no Start or End.
+    var turning = false
+    /// The turned part's widest radius, for the angle step's default.
+    var turnedRadius: Double? = nil
     let set: (RotaryFinishParams) -> Void
 
     private func len(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
@@ -1054,6 +1058,7 @@ struct RotaryFinishSection: View {
 
     /// Where the models selected for it start and end along the blank, and the farthest they reach from the axis.
     private var extent: (minX: Double, maxX: Double, radius: Double)? {
+        if turning { return turnedRadius.map { (0, 0, $0) } }
         let e = project.shapes(for: op).compactMap(\.rotaryExtent)
         guard !e.isEmpty else { return nil }
         return (e.map(\.minX).min()!, e.map(\.maxX).max()!, e.map(\.radius).max()!)
@@ -1063,7 +1068,7 @@ struct RotaryFinishSection: View {
         let p = params
         let tool = op.tool
         let blank = project.stock.rotary
-        Section("3D Rotary Finishing") {
+        Section(turning ? "Finish" : "3D Rotary Finishing") {
             Picker("Pattern", selection: Binding(get: { p.pattern }, set: { var q = p; q.pattern = $0; set(q) })) {
                 ForEach(RotaryFinishParams.Pattern.allCases) { Text($0.label).tag($0) }
             }
@@ -1073,13 +1078,15 @@ struct RotaryFinishSection: View {
                            value: len(p.stepover(tool)))
             LabeledContent("Scallop height", value: "\(units.format(scallop(tool: tool, stepover: p.stepover(tool)), decimals: 4)) \(units.symbol)")
             LengthField(title: "Allowance", mm: Binding(get: { p.allowance }, set: { var q = p; q.allowance = max(0, $0); set(q) }), units: units,
-                        help: "Material left on the model's surface")
-            OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
-                                help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
-            OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
-                                prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
-                                help: "Where along the blank the finish ends; empty ends at the model's end, with the cutter inside the blank")
+                        help: turning ? "Material left on the turned surface" : "Material left on the model's surface")
+            if !turning {
+                OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
+                                    prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                    help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
+                OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
+                                    prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
+                                    help: "Where along the blank the finish ends; empty ends at the model's end, with the cutter inside the blank")
+            }
         }
         Section("Sampling") {
             LengthField(title: "Sample spacing", mm: Binding(get: { p.sampleSpacing }, set: { var q = p; q.sampleSpacing = max(0.02, $0); set(q) }),
@@ -1096,8 +1103,83 @@ struct RotaryFinishSection: View {
         } header: {
             Text("Layers")
         } footer: {
-            Text("A ball nose follows the model all the way round as the blank turns, never closer than the model allows. Where it's deeper than the pass depth below the stock, layers no closer to the axis than each layer's radius cut down to it first. Run a Rounding first on a square bar.")
+            Text(turning
+                 ? "The bit follows the turned surface all the way round as the blank turns, never closer than the profile allows. Where the part is deeper than the pass depth below what's left, layers cut down to it first."
+                 : "A ball nose follows the model all the way round as the blank turns, never closer than the model allows. Where it's deeper than the pass depth below the stock, layers no closer to the axis than each layer's radius cut down to it first. Run a Rounding first on a square bar.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A V-carve's detail V-bit (#177): a finer V-bit cut after the main one, following its walls. The picker offers the
+/// library's V-bits and engraving bits no blunter than the main bit (`ToolLibrary.detailCandidates(for:)`), and the line
+/// under it says what it sharpens or why it can't (`VCarveDetailHelp`). An inlay or rotary stock can't have one: the
+/// rows then show only a chosen bit, with the reason and a way to remove it.
+struct DetailBitRows: View {
+    let params: VCarveParams
+    let tool: Tool
+    let rotary: Bool
+    let units: LengthUnit
+    let set: (VCarveParams) -> Void
+    @Environment(ToolLibraryStore.self) private var library
+
+    private var candidates: [Tool] { ToolLibrary(tools: library.tools).detailCandidates(for: tool) }
+
+    private func choose(_ id: UUID?) {
+        var q = params
+        q.detailTool = id.flatMap { id in library.tool(id: id) ?? (params.detailTool?.id == id ? params.detailTool : nil) }
+        set(q)
+    }
+
+    var body: some View {
+        let detail = params.detailTool
+        let refusal: String? = params.inlay != nil
+            ? "An inlay can't have a detail bit: its plug and pocket are cut with the same bit so their walls meet."
+            : rotary ? "A detail V-bit can't be used on rotary stock yet (#281)." : nil
+        if let refusal {
+            if let detail {
+                LabeledContent("Detail V-bit") {
+                    HStack {
+                        Text("T\(detail.number) \(detail.name)")
+                        Button("Remove") { choose(nil) }.controlSize(.small)
+                    }
+                }
+                Label(refusal + " Remove it.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+            } else if params.inlay == nil {
+                Picker("Detail V-bit", selection: .constant(UUID?.none)) { Text("None").tag(UUID?.none) }
+                    .disabled(true)
+                Text(refusal)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Picker("Detail V-bit", selection: Binding(get: { detail?.id }, set: { choose($0) })) {
+                Text("None").tag(UUID?.none)
+                if let detail, !candidates.contains(where: { $0.id == detail.id }) {
+                    let copy = library.tool(id: detail.id) == nil ? " (project copy)" : ""
+                    Text("T\(detail.number) \(detail.name)\(copy)").tag(Optional(detail.id))
+                }
+                ForEach(candidates) { t in Text("T\(t.number) \(t.name)").tag(Optional(t.id)) }
+            }
+            .help("A finer V-bit cut after this one, that sharpens the corners and groove bottoms its tip leaves")
+            if tool.shape.isTapered {
+                let help = VCarveDetailHelp.line(main: tool, detail: detail, units: units)
+                if help.isProblem {
+                    Label(help.text, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(help.text)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if detail == nil, candidates.isEmpty {
+                    Text("The library has no V-bit or engraving bit as sharp as \(tool.name); add one in the Tool Library.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if detail != nil {
+                Label("The detail bit is only used with a V-bit or engraving bit as the main bit; \(tool.name) is \(tool.shape.withArticle).",
+                      systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -1179,9 +1261,13 @@ struct InlaySection: View {
         case .none:
             q.inlay = nil
         case .pocket:
+            // An inlay is cut with one V-bit on each side, so their walls meet: no detail bit (the engine refuses one).
+            q.detailTool = nil
             q.inlay = VCarveInlay(role: .pocket)
             q.flatDepth = q.flatDepth ?? VCarveInlay.defaultPocketDepth
         case .plug:
+            // A plug and its pocket are cut with the same bit only: no detail bit (the engine refuses one).
+            q.detailTool = nil
             var inlay = params.inlay ?? VCarveInlay(role: .plug)
             inlay.role = .plug
             // Start from settings that seat in this project's pocket, cut with its bit.
@@ -1989,6 +2075,9 @@ struct RotaryRoughSection: View {
     let op: CAMOperation
     let project: Project
     let units: LengthUnit
+    /// A Turned Profile's roughing: its own end mill, the profile's narrowest radius, and the turning's own range (no Start
+    /// or End).
+    var turning: (bit: Tool, narrowest: Double?)? = nil
     let set: (RotaryRoughParams) -> Void
 
     private func len(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
@@ -1996,6 +2085,7 @@ struct RotaryRoughSection: View {
 
     /// Where the models selected for it start and end along the blank, and the least they come to the axis.
     private var extent: (minX: Double, maxX: Double, narrowest: Double)? {
+        if let turning { return turning.narrowest.map { (0, 0, $0) } }
         let models = project.shapes(for: op).filter { $0.modelSpec != nil }
         let e = models.compactMap(\.rotaryExtent)
         guard !e.isEmpty else { return nil }
@@ -2005,9 +2095,9 @@ struct RotaryRoughSection: View {
 
     var body: some View {
         let p = params
-        let tool = op.tool
+        let tool = turning?.bit ?? op.tool
         let blank = project.stock.rotary
-        Section("3D Rotary Roughing") {
+        Section(turning == nil ? "3D Rotary Roughing" : "Roughing Layers") {
             Picker("Pattern", selection: Binding(get: { p.pattern }, set: { var q = p; q.pattern = $0; set(q) })) {
                 ForEach(RotaryRoughParams.Pattern.allCases) { Text($0.label).tag($0) }
             }
@@ -2025,12 +2115,14 @@ struct RotaryRoughSection: View {
                 LabeledContent("Ridges at its narrowest", value: len(RotaryRoughParams.cusp(tool, radius: max(r, tool.radius))))
                     .help("The most a flat bottom leaves standing across the round \(len(r)) from the axis, on top of the allowance; keep the allowance at least this")
             }
-            OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
-                                help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
-            OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
-                                prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
-                                help: "Where along the blank the roughing ends; empty ends at the model's end, with the cutter inside the blank")
+            if turning == nil {
+                OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
+                                    prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                    help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
+                OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
+                                    prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
+                                    help: "Where along the blank the roughing ends; empty ends at the model's end, with the cutter inside the blank")
+            }
         }
         Section {
             LengthField(title: "Sample spacing", mm: Binding(get: { p.sampleSpacing }, set: { var q = p; q.sampleSpacing = max(0.05, $0); set(q) }),
@@ -2038,7 +2130,9 @@ struct RotaryRoughSection: View {
         } header: {
             Text("Sampling")
         } footer: {
-            Text("A flat or bull-nose end mill clears the stock round the model in layers, each a stepdown nearer the axis, from a square bar or a round blank. Each layer clears only where there's material left: over a square bar's faces it skips the air, and after a Rounding it starts from the rounded size. Near the model it rides on it, no closer than the allowance. Finish with 3D Rotary Finishing.")
+            Text(turning != nil
+                 ? "The end mill clears the stock round the turned surface in layers, each a stepdown nearer the axis, leaving the allowance for the finish. Its range is the turning's own, between the clearances."
+                 : "A flat or bull-nose end mill clears the stock round the model in layers, each a stepdown nearer the axis, from a square bar or a round blank. Each layer clears only where there's material left: over a square bar's faces it skips the air, and after a Rounding it starts from the rounded size. Near the model it rides on it, no closer than the allowance. Finish with 3D Rotary Finishing.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
