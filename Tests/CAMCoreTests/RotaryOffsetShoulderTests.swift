@@ -7,8 +7,8 @@ import Testing
 /// 1/4" ball nose whose stepdown is 0.125 in. Offset now clears only the floor of each layer with rings and the ground
 /// where the tool rides over the model with lines along the blank, so the finish takes no more than its stepdown.
 struct RotaryOffsetShoulderTests {
-    /// Both of #293's moved-leg fixtures (an inch held in the chuck, and none), and the demo leg itself, roughed in Offset
-    /// and in Along.
+    /// Both of #293's moved-leg fixtures (an inch held in the chuck, and none), and the demo leg itself, roughed in each
+    /// pattern.
     static func cases() throws -> [(name: String, project: Project)] {
         var out: [(name: String, project: Project)] = []
         for name in ["table-leg-moved-offset", "table-leg-moved-offset-held"] {
@@ -16,7 +16,10 @@ struct RotaryOffsetShoulderTests {
             out.append((name, try Project.decode(Data(contentsOf: url))))
         }
         out.append(("demo table leg, offset", Self.pattern(.offset, Project.demoTableLeg().heldAtJawFace())))
-        return out + out.map { ($0.name + ", along", Self.pattern(.along, $0.project)) }
+        // (Every other pattern too: the same shoulder, met by lines rather than rings, #295's search for the same bug.)
+        return out + [RotaryRoughParams.Pattern.along, .around, .auto].flatMap { pattern in
+            out.map { ($0.name + ", \(pattern.rawValue)", Self.pattern(pattern, $0.project)) }
+        }
     }
 
     static func pattern(_ pattern: RotaryRoughParams.Pattern, _ p: Project) -> Project {
