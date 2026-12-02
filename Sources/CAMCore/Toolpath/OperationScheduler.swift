@@ -147,7 +147,8 @@ public enum OperationScheduler {
                 }
             }
         }
-        let tools = enabled.map { Tools(clearance: ops[$0].clearanceTool?.number, own: ops[$0].tool.number) }
+        let tools = enabled.map { Tools(clearance: ops[$0].clearanceTool?.number, own: ops[$0].tool.number,
+                                        detail: ops[$0].detailTool?.number) }
         let original = Array(0..<m)
         let scheduled = m <= exactLimit ? exact(before: before, tools: tools) : greedy(before: before, tools: tools)
         let changesBefore = changes(original, tools)
@@ -194,35 +195,70 @@ public enum OperationScheduler {
         var rect: Rect2
     }
 
-    /// The tool numbers an operation cuts with: its clearance tool's (if any), then its own.
+    /// The tool numbers an operation cuts with: its clearance tool's (if any), its own, then a V-carve's detail V-bit's
+    /// (if any).
     struct Tools: Hashable {
         var clearance: Int?
         var own: Int
+        var detail: Int? = nil
+
+        /// The block this operation joins its neighbours in: nil when it cuts on its own.
+        var block: BlockKey? { BlockKey(clearance: clearance, detail: detail) }
     }
 
-    /// Where a run order stands: the tool in the spindle at the end (-1 before the first), and the clearance tool
-    /// of the block the last operation is in (nil when it has none).
+    /// What neighbours share to cut as one block (`blocks`): the clearance tool and the detail V-bit, by number. nil
+    /// (from the initialisers) when an operation has neither and cuts on its own.
+    public struct BlockKey: Hashable, Sendable {
+        public var clearance: Int?
+        public var detail: Int?
+
+        public init?(clearance: Int?, detail: Int?) {
+            guard clearance != nil || detail != nil else { return nil }
+            self.clearance = clearance
+            self.detail = detail
+        }
+
+        public init?(_ op: CAMOperation) { self.init(clearance: op.clearanceTool?.number, detail: op.detailTool?.number) }
+    }
+
+    /// Where a run order stands: the tool in the spindle once the open block's own tools are cut (-1 before the first),
+    /// and the open block (nil when the last operation has none). The block's detail V-bit comes after all its own tools,
+    /// when the block closes.
     struct State: Hashable {
         var tool = -1
-        var block: Int?
+        var block: BlockKey?
     }
 
-    /// Tool changes for cutting an operation with `t` next, and the state after it. Joining the open block (same
-    /// clearance tool) slips its clearing in with the block's others, so only its own tool can add a change.
+    /// Tool changes for cutting an operation with `t` next, and the state after it. Joining the open block (the same
+    /// clearance tool and detail V-bit) slips its clearing in with the block's others, and its detail pass with theirs,
+    /// so only its own tool can add a change. Starting another closes the open block, cutting its detail passes.
     static func step(_ s: State, _ t: Tools) -> (changes: Int, state: State) {
         func change(_ a: Int, _ b: Int) -> Int { a >= 0 && a != b ? 1 : 0 }
-        guard let c = t.clearance else { return (change(s.tool, t.own), State(tool: t.own)) }
-        if s.block == c { return (change(s.tool, t.own), State(tool: t.own, block: c)) }
-        return (change(s.tool, c) + change(c, t.own), State(tool: t.own, block: c))
+        let key = t.block
+        if let key, s.block == key { return (change(s.tool, t.own), State(tool: t.own, block: key)) }
+        var (total, tool) = close(s)
+        if let c = t.clearance { total += change(tool, c); tool = c }
+        return (total + change(tool, t.own), State(tool: t.own, block: key))
     }
 
-    /// The order operations cut in, given each one's clearance tool number (nil for none), in run order: runs of
-    /// neighbours sharing a clearance tool form a block that cuts all its clearing first; each other operation is a
+    /// Tool changes to close the open block (its detail passes), and the tool in the spindle after.
+    static func close(_ s: State) -> (changes: Int, tool: Int) {
+        guard let d = s.block?.detail else { return (0, s.tool) }
+        return (s.tool >= 0 && s.tool != d ? 1 : 0, d)
+    }
+
+    /// The order operations cut in, given each one's block key (nil for none), in run order: runs of neighbours sharing
+    /// a key form a block that cuts all its clearing first and all its detail passes last; each other operation is a
     /// block of its own.
-    public static func blocks(_ clearance: [Int?]) -> [[Int]] {
+    public static func blocks<Key: Equatable>(_ keys: [Key?]) -> [[Int]] { group(keys) }
+
+    /// `blocks` by clearance tool number alone.
+    public static func blocks(_ clearance: [Int?]) -> [[Int]] { group(clearance) }
+
+    private static func group<Key: Equatable>(_ keys: [Key?]) -> [[Int]] {
         var out: [[Int]] = []
-        for (k, c) in clearance.enumerated() {
-            if let c, let last = out.last?.last, clearance[last] == c { out[out.count - 1].append(k) } else { out.append([k]) }
+        for (k, c) in keys.enumerated() {
+            if let c, let last = out.last?.last, keys[last] == c { out[out.count - 1].append(k) } else { out.append([k]) }
         }
         return out
     }
@@ -234,7 +270,7 @@ public enum OperationScheduler {
             total += c
             state = next
         }
-        return total
+        return total + close(state).changes
     }
 
     /// Fewest tool changes over all orders that respect `before`; among those, the one closest to the user's order
@@ -246,7 +282,7 @@ public enum OperationScheduler {
         struct Key: Hashable { var done: UInt64; var state: State }
         var memo: [Key: Int] = [:]
         func cost(_ done: UInt64, _ state: State) -> Int {
-            if done == full { return 0 }
+            if done == full { return close(state).changes }
             let key = Key(done: done, state: state)
             if let c = memo[key] { return c }
             var best = Int.max
@@ -315,5 +351,18 @@ public extension Project {
         let rank = Dictionary(ids.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let indexed = operations.enumerated().map { (rank[$1.id] ?? ids.count + $0, $1) }
         operations = indexed.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+}
+
+/// When an operation's toolpath is cut within its block (`OperationScheduler.blocks`): clearing with a larger tool
+/// first, then the operation's own tool, then a V-carve's detail V-bit (#177), which must follow its main bit's walls.
+enum CutPhase: Hashable, Sendable {
+    case clearing, own, detail
+
+    /// The phase of a toolpath `operation` generated: its own ID is its own tool's, the detail toolpath's is
+    /// `VCarveGenerator.deterministicID(_, salt: 2)`, and any other is clearing.
+    static func of(_ tp: Toolpath, operation: UUID) -> CutPhase {
+        if tp.id == operation { return .own }
+        return tp.id == VCarveGenerator.deterministicID(operation, salt: 2) ? .detail : .clearing
     }
 }

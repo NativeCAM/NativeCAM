@@ -60,7 +60,7 @@ The demo files show binary rounding (`19.049999999999997` for 0.75 in). That's n
 
 ## Format versions
 
-`Project.currentFormatVersion` (33 on `main`) is the newest format this build reads. Reading a file:
+`Project.currentFormatVersion` (34 on `main`) is the newest format this build reads. Reading a file:
 
 - a `formatVersion` above it is refused: `This project was saved by a newer version of NativeCAM (format 99).`
 - a `formatVersion` at or below it is read. **The number isn't otherwise used on reading.** A file marked `1` that holds an adaptive pocket loads and posts like one marked `13`.
@@ -102,6 +102,7 @@ What raises it, from the code:
 | 31 | A drill's `helix` (Drill ▸ Method ▸ Helical bore) |
 | 32 | A machine `layout` (spindle, clearances, gantry and Z heights), the rotary's `fixtures`, or a tool's `holder`, `overallLength` or `minimumGrip` (the collision checks) |
 | 33 | Two sides: a `flip` setup, or any shape or toolpath with `"side": "b"` |
+| 34 | A V-carve's `detailTool` |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -408,6 +409,7 @@ V-carves inside closed vectors. Only `sampleSpacing` (0.25) is required.
 | `flatRaster` | none (rings) | The V-bit clears flats in raster lines: `{"angle": 0, "stepover": …}` (`angle` required) |
 | `inlay` | none | One side of an inlay pair; see below |
 | `cutDirection` | `climb` (`both` with raster flats) | |
+| `detailTool` | none | A second, finer V-bit (a full [tool](#tool)) cut after the main bit, at the main bit's angle, to sharpen what the main bit's flat tip leaves (format 34). It must be a V-bit or engraving bit no blunter than the main bit; not on an inlay or rotary stock. See [Workflows](workflows.md#2-v-carve-a-sign) |
 
 `inlay` holds `role` (`pocket` or `plug`), `pocketDepth` (P), `glueGap` (G), `surfaceClearance` (C), `boundary` (`margin`, `vector`, `board`) and `boundaryMargin`, all required. `boardSize` (`{"x", "y"}`) is optional, for a `board` boundary. The app's defaults are 5.08, 0.508, 1.5875, `margin` and 6.35. Both sides use the same V-bit and the same shapes; the pocket's `flatDepth` is P. See [Workflows](workflows.md#3-an-inlay-pair).
 

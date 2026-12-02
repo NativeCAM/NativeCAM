@@ -161,8 +161,173 @@ enum VCarveGenerator {
                 if issue.severity == .error { own.errors = (own.errors ?? []) + [issue.message] } else { own.warnings.append(issue.message) }
             }
         }
+        // A detail V-bit (#177): cut after the main bit, following its walls.
+        var detailToolpath: Toolpath?
+        if let detail = params.detailTool, tool.shape.isTapered {
+            let pass = detailPass(op: op, params: params, detail: detail, regions: regions, start: start, depthCap: depthCap,
+                                  spacing: spacing, walls: walls, context: context)
+            if !pass.errors.isEmpty { own.errors = (own.errors ?? []) + pass.errors }
+            if !pass.notes.isEmpty { own.notes = (own.notes ?? []) + pass.notes }
+            detailToolpath = pass.toolpath
+        }
         toolpaths.append(own)
+        if let detailToolpath { toolpaths.append(detailToolpath) }
         return toolpaths
+    }
+
+    /// The note the posts write at the detail bit's tool change (`Toolpath.toolChangeNote`).
+    static let detailToolChangeNote = "Detail V-bit: zero Z on the uncut material top, not in the carving."
+
+    /// Detail passes whose gain over the main bit is less than this are left out, mm.
+    static let detailMinimumGain = 0.02
+    /// A stretch with too little gain shorter than this is cut through (following the main bit's surface) rather than
+    /// retracting over it, mm.
+    static let detailBridge = 2.0
+
+    /// The detail V-bit's pass (#177), or why there's none: errors refuse the job, notes are information.
+    ///
+    /// It runs the main pass's inscribed circles again with the detail bit's tip t₂ but **the main bit's angle**, its
+    /// widest circle t₂ + C·tan α₁ (C the main pass's depth cap), so its tip at depth h = S + max(0, (min(R, that) − t₂)
+    /// / tan α₁) is never below the main bit's pointed surface: signed distance changes no faster than either cone widens,
+    /// and the detail cone (no blunter than the main bit's) rises from its tip at least as fast as that surface does
+    /// (`VCarveSurfaceCheck` checks every position of it). Where the main bit's flat tip left nothing for it (the gain
+    /// under `detailMinimumGain`) it's left out, so it cuts only the ribbon along the groove bottoms, the last of the
+    /// corners and serif points, and the band short of the flat depth. No pass goes deeper than the main bit's cut by
+    /// more than (t₁ − t₂) / tan α₁, so it's cut in one pass.
+    static func detailPass(op: CAMOperation, params: VCarveParams, detail: Tool, regions: [Region], start: Double,
+                           depthCap: Double, spacing: Double, walls: CutDirection,
+                           context: GenerationContext) -> (toolpath: Toolpath?, errors: [String], notes: [String]) {
+        let main = op.tool, u = context.units
+        func bit(_ t: Tool) -> String { "T\(t.number) “\(t.name)”" }
+        func angle(_ t: Tool) -> String {
+            let a = t.includedAngle
+            return (abs(a - a.rounded()) < 0.05 ? "\(Int(a.rounded()))" : String(format: "%.1f", a)) + "°"
+        }
+        var errors: [String] = []
+        if !detail.shape.isTapered {
+            errors.append("The detail bit \(bit(detail)) is a \(detail.shape.label.lowercased()); a detail bit must be a V-bit or "
+                + "engraving bit.")
+        } else if detail.includedAngle > main.includedAngle + 0.01 {
+            errors.append("The detail bit \(bit(detail)) (\(angle(detail))) is blunter than the main bit \(bit(main)) "
+                + "(\(angle(main))): its cone would cut past the main bit's walls. Use a detail bit of \(angle(main)) or less.")
+        }
+        if params.inlay != nil {
+            errors.append("An inlay can't have a detail bit: its plug and pocket are cut with the same bit so their walls meet. "
+                + "Remove the detail bit.")
+        }
+        if context.stock.rotary != nil {
+            errors.append("A detail V-bit can't be used on rotary stock yet (#281). Remove the detail bit.")
+        }
+        guard errors.isEmpty else { return (nil, errors, []) }
+
+        let t = main.halfAngleTangent
+        let mainTip = main.tipDiameter / 2, tip = detail.tipDiameter / 2
+        guard mainTip > tip + 1e-9 else {
+            let entered = mainTip <= 1e-9 ? "is entered as pointed"
+                : "is entered with a \(u.format(main.tipDiameter)) \(u.symbol) tip, no wider than the detail bit's"
+            return (nil, [], ["\(bit(main)) \(entered), so the detail bit \(bit(detail)) has nothing to cut and no detail pass "
+                + "is written. If the main bit's tip is flat, measure it and enter it."])
+        }
+        // The detail bit's V reaches this far below the material top.
+        let detailReach = min(detail.taperHeight, detail.fluteLength)
+        guard detailReach > start + 1e-6 else {
+            return (nil, ["The detail bit \(bit(detail))'s V is \(u.format(detailReach)) \(u.symbol) tall, no deeper than the start "
+                + "depth, so it can't reach the carving. Use a longer detail bit."], [])
+        }
+        let rCapMain = mainTip + depthCap * t
+        let rCap = tip + depthCap * t
+
+        var runs: [[Vec3]] = []
+        var clamped = 0
+        for region in regions {
+            let segs = region.loops.flatMap { loop in (0..<loop.segmentCount).map { loop.segment($0) } }
+            let grid = SegmentGrid(segments: segs, cell: max(rCapMain * 2, spacing * 4, 0.5))
+            for loop in region.loops {
+                var (pts, gains) = carveSamples(loop: loop, segments: segs, grid: grid, spacing: spacing, rCap: rCap, tip: tip,
+                                                t: t, main: (mainTip, rCapMain))
+                guard pts.count > 1 else { continue }
+                // Below the detail bit's V it's held at the V's height: higher, so still on or above the walls.
+                var held = [Bool](repeating: false, count: pts.count)
+                for i in pts.indices {
+                    let depth = start - pts[i].z
+                    if depth > detailReach { pts[i].z = -detailReach; held[i] = true; gains[i] -= depth - detailReach }
+                    else { pts[i].z -= start }
+                }
+                if walls == .conventional { pts.reverse(); gains.reverse(); held.reverse() }
+                for run in detailRuns(pts, gains: gains) {
+                    runs.append(Array(pts[run]))
+                    var inside = false
+                    for i in run { if held[i] && !inside { clamped += 1 }; inside = held[i] }
+                }
+            }
+        }
+        guard !runs.isEmpty else {
+            return (nil, [], ["The main bit \(bit(main))'s tip leaves nothing the detail bit \(bit(detail)) can sharpen here, so no "
+                + "detail pass is written."])
+        }
+
+        var warnings: [String] = []
+        if detail.includedAngle > main.includedAngle - 5 {
+            warnings.append("The detail bit (\(angle(detail))) is within 5° of the main bit (\(angle(main))). A real bit's angle can be "
+                + "a degree or two off, so its cone may rub the main bit's walls; a sharper detail bit follows them with room to spare.")
+        }
+        if tip <= 1e-9 {
+            warnings.append("The detail bit \(bit(detail)) is entered as pointed, but a real V-bit's tip never is. Measure it and "
+                + "enter it: where the real tip is wider than entered, the detail pass cuts below the main bit's walls.")
+        }
+        var notes: [String] = []
+        if clamped > 0 {
+            notes.append("The detail bit's V is \(u.format(detailReach)) \(u.symbol) tall, so the detail pass is held at that depth in "
+                + "\(clamped) place\(clamped == 1 ? "" : "s"), which stay as the main bit left them.")
+        }
+
+        let ordered = TourOptimizer.order(count: runs.count, from: context.stock.homePosition.xy,
+                                          start: { runs[$0][0].xy }, end: { runs[$0][runs[$0].count - 1].xy }).map { runs[$0] }
+        var b = ToolpathBuilder(stock: context.stock, tool: detail, startXY: ordered.first?.first?.xy)
+        let simplifyTol = min(0.01, context.arcTolerance * 2)
+        for run in ordered {
+            let simplified = simplify3D(run, tolerance: simplifyTol)
+            b.enter(at: simplified[0])
+            b.follow(Array(simplified.dropFirst()))
+            b.retract()
+        }
+        var tp = b.build(id: deterministicID(op.id, salt: 2), name: "\(op.name) – detail", tool: detail,
+                         rpm: detail.cutting.spindleRPM, warnings: warnings)
+        tp.operationID = op.id
+        tp.toolChangeNote = detailToolChangeNote
+        if !notes.isEmpty { tp.notes = notes }
+        // On or above the main bit's walls everywhere (the bound holds for a bit no blunter than the main bit's angle).
+        let found = VCarveSurfaceCheck.violations(tp, regions: regions, start: start, tip: tip, tanHalfAngle: t, rCap: rCap,
+                                                  step: min(spacing, max(tip, 0.05)) / 2)
+        if let issue = VCarveSurfaceCheck.issue(found, units: u, spacing: spacing) {
+            if issue.severity == .error { tp.errors = (tp.errors ?? []) + [issue.message] } else { tp.warnings.append(issue.message) }
+        }
+        return (tp, [], [])
+    }
+
+    /// The stretches of a detail path worth cutting: its points with at least `detailMinimumGain` to cut, joined across a
+    /// stretch with less shorter than `detailBridge`, and one point either side so each starts and ends on the main bit's
+    /// surface.
+    static func detailRuns(_ pts: [Vec3], gains: [Double]) -> [ClosedRange<Int>] {
+        let keep = gains.map { $0 >= detailMinimumGain }
+        guard let first = keep.firstIndex(of: true) else { return [] }
+        var runs: [ClosedRange<Int>] = []
+        var lo = first, hi = first, i = first + 1
+        while i < pts.count {
+            if keep[i] { hi = i; i += 1; continue }
+            // A gap: how long until the next point worth cutting?
+            var j = i, length = pts[hi].xy.distance(to: pts[i].xy)
+            while j < pts.count, !keep[j] {
+                if j + 1 < pts.count { length += pts[j].xy.distance(to: pts[j + 1].xy) }
+                j += 1
+            }
+            if j < pts.count, length < detailBridge { hi = j; i = j + 1; continue }
+            runs.append(max(0, lo - 1)...min(pts.count - 1, hi + 1))
+            guard j < pts.count else { lo = -1; break }
+            lo = j; hi = j; i = j + 1
+        }
+        if lo >= 0 { runs.append(max(0, lo - 1)...min(pts.count - 1, hi + 1)) }
+        return runs.filter { $0.count > 1 }
     }
 
     /// Clears `regions` (beyond the carve's flat-depth line) at the flat depth with the V-bit itself: offset rings
@@ -390,17 +555,38 @@ enum VCarveGenerator {
     /// Medial-axis path for one loop of a region (loop oriented with the region interior on its left).
     static func carvePath(loop: Polyline, segments: [(Vec2, Vec2)], grid: SegmentGrid?, spacing: Double, rCap: Double,
                           tip: Double, t: Double) -> [Vec3] {
+        carveSamples(loop: loop, segments: segments, grid: grid, spacing: spacing, rCap: rCap, tip: tip, t: t).points
+    }
+
+    /// `carvePath`'s points, and with `main` (a main bit's tip radius and widest circle, at the same angle `t`) how much
+    /// deeper each point goes than the main bit's cut there, mm (+∞ without `main`): the detail pass's gain (#177).
+    /// The main bit's cut is judged from its own position on the same inscribed circle's normal, which can only
+    /// underestimate it (another of its positions may cut deeper), so a gain may be air but is never missed.
+    static func carveSamples(loop: Polyline, segments: [(Vec2, Vec2)], grid: SegmentGrid?, spacing: Double, rCap: Double,
+                             tip: Double, t: Double, main: (tip: Double, rCap: Double)? = nil) -> (points: [Vec3], gains: [Double]) {
         var out: [Vec3] = []
+        var gains: [Double] = []
         let n = loop.count
-        guard n >= 3 else { return [] }
+        guard n >= 3 else { return ([], []) }
         var scratch = SegmentGrid.Scratch(count: segments.count)
+        let reachCap = max(rCap, main?.rCap ?? 0)
         func emit(_ p: Vec2, _ normal: Vec2, exclude: Set<Int>) {
             // Only segments within 2·rCap of p can limit a circle of radius <= rCap that touches p.
-            let candidates = grid.map { $0.query(p, radius: 2 * rCap + 1e-6, scratch: &scratch) }
-            let r = min(maxInscribedRadius(p: p, n: normal, segments: segments, candidates: candidates, exclude: exclude), rCap)
+            let candidates = grid.map { $0.query(p, radius: 2 * reachCap + 1e-6, scratch: &scratch) }
+            let inscribed = maxInscribedRadius(p: p, n: normal, segments: segments, candidates: candidates, exclude: exclude)
+            let r = min(inscribed, rCap)
             let c = p + normal * r
             let depth = max(0, (r - tip) / t)
             out.append(Vec3(c, -depth))
+            if let main {
+                // The main bit on the same normal: its tip's centre `along` further in, its flat at `h`. Within its flat
+                // of c it cut c to `h`; past that its cone is above r/t there, deeper than this point anyway.
+                let rMain = min(inscribed, main.rCap)
+                let h = max(0, (rMain - main.tip) / t), along = rMain - r
+                gains.append(depth - (along <= main.tip + 1e-12 ? h : min(h, r / t)))
+            } else {
+                gains.append(.infinity)
+            }
         }
         // Global segment index of this loop's edge i is found by matching endpoints.
         let edgeIndex: [Int] = (0..<n).map { i in
@@ -428,6 +614,7 @@ enum VCarveGenerator {
                 // Real convex corner: the carve rises to the surface at the corner tip. Gentle turns are just a
                 // flattened curve; rising there would send the bit up and down along every curve (air cutting).
                 out.append(Vec3(b, 0))
+                gains.append(gains.last ?? 0)
             } else if turn < -1e-9 {
                 // Reflex corner: sweep the normal around the corner, circles all touch at the vertex.
                 let a0 = normal.angle
@@ -442,8 +629,8 @@ enum VCarveGenerator {
                 }
             }
         }
-        if let first = out.first { out.append(first) }
-        guard tip > 1e-9 else { return out }
+        if let first = out.first { out.append(first); gains.append(gains[0]) }
+        guard tip > 1e-9 else { return (out, gains) }
 
         // #279: a flat-tipped bit's safe depth at a centre whose nearest outline is D away is max(0, (D − tip)/t), which
         // has a knee at D = tip. A straight move from a point below the top to one at the top (rising into a convex
@@ -466,9 +653,12 @@ enum VCarveGenerator {
         }
         let step = max(0.005, min(spacing, tip) / 4)
         var refined: [Vec3] = [out[0]]
+        var refinedGains: [Double] = [gains[0]]
         for j in 1..<out.count {
             let p = out[j - 1], q = out[j]
-            guard (p.z < 0) != (q.z < 0) else { refined.append(q); continue }
+            guard (p.z < 0) != (q.z < 0) else { refined.append(q); refinedGains.append(gains[j]); continue }
+            // The points put in between are in the stretch both ends are: judged by the larger gain.
+            let between = max(gains[j - 1], gains[j])
             let count = max(1, Int((p.xy.distance(to: q.xy) / step).rounded(.up)))
             func point(_ u: Double) -> (Vec3, Bool) {
                 let xy = p.xy + (q.xy - p.xy) * u
@@ -490,13 +680,15 @@ enum VCarveGenerator {
                     }
                     let knee = (p.xy + (q.xy - p.xy) * ((lo + hi) / 2))
                     refined.append(Vec3(knee, 0))
+                    refinedGains.append(between)
                 }
                 refined.append(k == count ? q : pt)
+                refinedGains.append(k == count ? gains[j] : between)
                 prevAtKnee = atKnee
                 prevU = u
             }
         }
-        return refined
+        return (refined, refinedGains)
     }
 
     /// Radius of the largest circle centred on p + r·n (|n| = 1) that touches the boundary at p and no closer.

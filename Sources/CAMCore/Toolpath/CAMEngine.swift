@@ -397,13 +397,13 @@ public enum CAMEngine {
         // Wrapped rotary jobs cut each operation once on the unrolled sheet; the posts wrap it around the blank.
         let wrap = stock.rotary.flatMap { $0.isWrapped ? $0.wrapDiameterOrBlank : nil }
         func faceKey(_ angle: Double?) -> Double { angle.map(RotaryIndex.normalized) ?? 0 }
-        /// One operation's toolpaths at each of its angles, each marked clearing (cut before the operation's own
-        /// tool) or not.
+        /// One operation's toolpaths at each of its angles, each with the phase it's cut in: clearing before the
+        /// operation's own tool, a V-carve's detail V-bit after it.
         struct Generated {
             var op: CAMOperation
             var wrap: Double?
             var angles: [Double?]
-            var perAngle: [[(tp: Toolpath, clearing: Bool)]]
+            var perAngle: [[(tp: Toolpath, phase: CutPhase)]]
             /// A toolpath cut one way: the same cut both ways, as it has always been, to time it against
             /// (`Toolpath.directionTime`), by angle and index as `perAngle`.
             var bothWays: [[Toolpath?]] = []
@@ -431,7 +431,7 @@ public enum CAMEngine {
             // unrolled sheet). Every angle is generated first, then cut toolpath by toolpath: a V-carve's flat clearing
             // at every angle, then its V-bit at every angle, so the job changes tools once rather than at every face.
             let angles: [Double?] = stock.rotary == nil || wrap != nil ? [nil] : op.rotaryAngles
-            var perAngle: [[(tp: Toolpath, clearing: Bool)]] = []
+            var perAngle: [[(tp: Toolpath, phase: CutPhase)]] = []
             var bothWays: [[Toolpath?]] = []
             for (position, angle) in angles.enumerated() {
                 let face = faceKey(angle)
@@ -523,8 +523,10 @@ public enum CAMEngine {
                 twins = generated.indices.map { i in
                     i < twins.count && twins[i].map { $0.motions != generated[i].motions } == true ? twins[i] : nil
                 }
-                let clearing = generated.map { $0.id != op.id }
+                let phases = generated.map { CutPhase.of($0, operation: op.id) }
                 if let angle {
+                    // v1 refuses a detail V-bit on rotary stock (#281), so it has no role here.
+                    precondition(!phases.contains(.detail), "A detail V-bit's toolpath on rotary stock")
                     for (index, tp) in generated.enumerated() {
                         // Role 0 is the toolpath that carries the operation's own ID; the others (a V-carve's flat
                         // clearing) count from 1, so a toolpath keeps its IDs whether or not the others exist.
@@ -535,16 +537,16 @@ public enum CAMEngine {
                         if position > 0 { generated[index].id = RotaryIndex.toolpathID(operation: op.id, role: role, position: position) }
                     }
                 }
-                perAngle.append(Array(zip(generated, clearing)).map { (tp: $0.0, clearing: $0.1) })
+                perAngle.append(Array(zip(generated, phases)).map { (tp: $0.0, phase: $0.1) })
                 bothWays.append(twins)
             }
             return Generated(op: op, wrap: wrap, angles: angles, perAngle: perAngle, bothWays: bothWays)
         }
-        func emit(_ g: Generated, clearing: Bool) {
+        func emit(_ g: Generated, phase: CutPhase) {
             let op = g.op, wrap = g.wrap
             for index in 0..<(g.perAngle.map(\.count).max() ?? 0) {
                 for (position, angle) in g.angles.enumerated() where index < g.perAngle[position].count {
-                    guard g.perAngle[position][index].clearing == clearing else { continue }
+                    guard g.perAngle[position][index].phase == phase else { continue }
                     var tp = g.perAngle[position][index].tp
                     var twin = position < g.bothWays.count && index < g.bothWays[position].count ? g.bothWays[position][index] : nil
                     if layout != nil {
@@ -628,18 +630,20 @@ public enum CAMEngine {
                 }
             }
         }
-        // Operations next to each other that share a clearance tool cut all their clearing, then each its own tool
-        // (see `OperationScheduler.blocks`); every other operation cuts on its own, clearing first.
+        // Operations next to each other that share a clearance tool and a detail V-bit cut all their clearing, then each
+        // its own tool, then all their detail passes (see `OperationScheduler.blocks`); every other operation cuts on its
+        // own, clearing first and detail last. A detail pass is never cut before its main bit's.
         let ops = project.operations.filter { $0.enabled && (operationIDs?.contains($0.id) ?? true) }
         let stockRadii = rotaryStockRadii(project)
-        for block in OperationScheduler.blocks(ops.map { $0.clearanceTool?.number }) {
+        for block in OperationScheduler.blocks(ops.map { OperationScheduler.BlockKey($0) }) {
             var generated: [Generated] = []
             for k in block {
                 guard let g = generateAll(ops[k], stockRadius: stockRadii[ops[k].id] ?? nil) else { continue }
-                emit(g, clearing: true)
+                emit(g, phase: .clearing)
                 generated.append(g)
             }
-            for g in generated { emit(g, clearing: false) }
+            for g in generated { emit(g, phase: .own) }
+            for g in generated { emit(g, phase: .detail) }
         }
         issues.append(contentsOf: tilingIssues(project, layout: layout))
         var tiled: TiledJob?
@@ -655,6 +659,7 @@ public enum CAMEngine {
         issues.append(contentsOf: chamferIssues(project))
         issues.append(contentsOf: edgeProfileIssues(project))
         issues.append(contentsOf: sharedToolNumberIssues(toolpaths, machine: project.machine))
+        issues.append(contentsOf: detailOrderIssues(toolpaths, project: project))
         if let reason = PostProcessors.unavailableReason(for: project.machine) { issues.append(JobIssue(.error, reason)) }
         issues.append(contentsOf: RotaryIndex.issues(project, toolpaths: toolpaths))
         if let tiled {
@@ -1045,6 +1050,25 @@ public enum CAMEngine {
         case let .moulding(p):
             return MouldingGenerator.generate(op: op, params: p, shapes: shapes, context: context)
         }
+    }
+
+    /// A V-carve's detail V-bit (#177) cut before its main bit in the same file (side, tile or sheet) would bury its fine
+    /// tip in solid wood: an error. The engine's run order never does it; this is a guard behind it.
+    static func detailOrderIssues(_ toolpaths: [Toolpath], project: Project) -> [JobIssue] {
+        let ops = Dictionary(project.operations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var issues: [JobIssue] = []
+        for (k, tp) in toolpaths.enumerated() where tp.toolChangeNote == VCarveGenerator.detailToolChangeNote && !tp.isEmpty {
+            guard let op = ops[tp.sourceOperationID] else { continue }
+            let before = toolpaths[..<k].contains { m in
+                m.sourceOperationID == op.id && m.tool.number == op.tool.number && m.tool.isSameBit(as: op.tool)
+                    && m.tile == tp.tile && m.sheet == tp.sheet
+            }
+            if !before {
+                issues.append(JobIssue(.error, "The detail V-bit's pass comes before the main V-bit's in the run order, so its fine tip "
+                    + "would cut into solid wood. This is a NativeCAM bug: please report it with the project.", operation: tp.name))
+            }
+        }
+        return issues
     }
 
     /// Different bits under one T number. The post writes a tool change only when the number changes (and Mach4's

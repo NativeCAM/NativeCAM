@@ -469,6 +469,19 @@ public enum SetupSheet {
         }
         if !rest.isEmpty { h += "<h2>Rest machining</h2>\n<ul>\n" + rest.joined() + "</ul>\n" }
 
+        // V-carves with a detail V-bit (#177): what it does, and the two things only the operator can get right.
+        var details: [String] = []
+        for op in project.operations {
+            guard case .vcarve = op.kind,
+                  let tp = job.toolpaths.first(where: { $0.sourceOperationID == op.id && !$0.isEmpty
+                      && $0.toolChangeNote == VCarveGenerator.detailToolChangeNote }) else { continue }
+            let d = tp.tool, main = op.tool
+            details.append("<li>\(esc(op.name)): detail V-bit T\(d.number) \(esc(d.name)) (\(Int(d.includedAngle.rounded()))°, tip "
+                + "\(len(d.tipDiameter)) as entered) follows T\(main.number)'s walls, sharpening what its \(len(main.tipDiameter)) tip "
+                + "leaves. Measure its tip. Re-zero Z on the uncut top, not in the carving.</li>\n")
+        }
+        if !details.isEmpty { h += "<h2>Detail V-bits</h2>\n<ul>\n" + details.joined() + "</ul>\n" }
+
         h += "<h2>Run order</h2>\n<table><tr><th>#</th><th>Toolpath</th><th>Tool</th>\(angleColumn ? "<th class=\"num\">Angle</th>" : "")<th class=\"num\">RPM</th><th class=\"num\">Feed</th><th class=\"num\">Depth</th><th class=\"num\">Time</th></tr>\n"
         var current: Int?
         var step = 0
@@ -503,7 +516,8 @@ public enum SetupSheet {
                         ? "Load T\(tp.tool.number) \(esc(tp.tool.name)) and \(zeroZ) before starting."
                         : "Change to T\(tp.tool.number) \(esc(tp.tool.name)) and \(rezeroZ), then press Cycle Start."
                 }
-                h += "<tr class=\"change\"><td></td><td colspan=\"\(angleColumn ? 7 : 6)\">\(what)</td></tr>\n"
+                let note = tp.toolChangeNote.map { " " + esc($0) } ?? ""
+                h += "<tr class=\"change\"><td></td><td colspan=\"\(angleColumn ? 7 : 6)\">\(what)\(note)</td></tr>\n"
                 current = tp.tool.number
             }
             if let rotary, rotary.manual, let angle = tp.indexAngle, dial != rotary.position(angle) {

@@ -153,15 +153,18 @@ public struct OpenSBPPost: PostProcessor {
                 }
                 if machine.toolChange == .atc {
                     comment("Change to T\(tp.tool.number) \(tp.tool.name)")
+                    if let note = tp.toolChangeNote { comment(note) }
                     line("&Tool = \(tp.tool.number)")
                     line("C9")
                 } else if currentTool == nil {
                     comment("Load T\(tp.tool.number) \(tp.tool.name) and zero Z before starting")
+                    if let note = tp.toolChangeNote { comment(note) }
                 } else {
                     let park = stock.toWork(stock.parkPosition)
                     jog(Vec3(units.toMM(state?.x ?? 0), units.toMM(state?.y ?? 0), park.z))
                     jog(park)
                     comment("Change to T\(tp.tool.number) \(tp.tool.name), re-zero Z, then click OK")
+                    if let note = tp.toolChangeNote { comment(note) }
                     line("PAUSE")
                 }
                 currentTool = tp.tool.number
