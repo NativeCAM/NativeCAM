@@ -1,2 +1,0 @@
-# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-error: G-code: Nothing to cut, so there's no G-code to save.

@@ -340,8 +340,9 @@ struct NestReportTests {
         let failed = dir.appendingPathComponent("failed.html").path
         #expect(try CommandLineTests.run(["post", demo, "--report", failed]).status == 1)
         #expect(!FileManager.default.fileExists(atPath: failed))
-        // A rotary job: says so, writes nothing.
-        let rotary = L.folder.appendingPathComponent("rotary-no-report.nativecam").path
+        // A rotary job: says so, and writes its G-code but no report. (A rotary job that cuts: one with nothing to cut
+        // writes no G-code either since #305.)
+        let rotary = L.folder.appendingPathComponent("rotary-cuts-no-report.nativecam").path
         let turned = try CommandLineTests.run(["post", rotary, "-o", dir.appendingPathComponent("rot.tap").path, "--report", html + ".rot"])
         #expect(turned.status == 0, "\(turned.output)")
         #expect(!FileManager.default.fileExists(atPath: html + ".rot"))

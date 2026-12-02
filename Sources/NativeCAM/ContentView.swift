@@ -578,7 +578,8 @@ struct ContentView: View {
     private func export(airCut height: Double?) {
         guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
         guard let output = JobExport.files(project, job: job, airCut: height) else { return noPost() }
-        guard !output.files.isEmpty else {
+        // Nothing to cut anywhere (#305): said plainly, unless the job's errors (shown by the review below) are why.
+        if output.files.isEmpty, !job.hasErrors {
             alert = AlertInfo(title: "Can't export G-code", message: JobExport.nothingToCut(job))
             return
         }
@@ -596,7 +597,7 @@ struct ContentView: View {
         let files = output.files.count
         let what = (height == nil ? "" : "the air cut, ") + (files > 1 ? "these \(files) files" : "this file")
             + (job.tiling != nil || job.sheets != nil || job.sides != nil ? " and their setup sheet" : "")
-        guard ExportChecks.confirm(review, what: what) else { return }
+        guard ExportChecks.confirm(review, what: what), !output.files.isEmpty else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: post.fileExtension, conformingTo: .plainText) ?? .plainText]
         let base = project.name.isEmpty ? "Untitled" : project.name

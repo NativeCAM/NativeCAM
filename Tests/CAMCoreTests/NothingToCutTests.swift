@@ -61,6 +61,24 @@ struct NothingToCutTests {
         }
     }
 
+    /// `post` on the command line: a job with nothing to cut is refused with that reason and writes nothing; one whose
+    /// errors left it nothing to cut is refused for its errors, never for a missing post.
+    @Test func postSaysThereIsNothingToCut() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nothing-to-cut-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let empty = InvariantSweep.fixturesRoot.appendingPathComponent("nothing-to-cut/nothing-enabled.nativecam").path
+        let run = try CommandLineTests.run(["post", empty, "-o", dir.appendingPathComponent("e.tap").path])
+        #expect(run.status == 1)
+        #expect(run.output.contains("Nothing to cut, so there's no G-code to save."), "\(run.output)")
+        let flip = InvariantSweep.fixturesRoot.appendingPathComponent("flip/keepouts-not-mirrored.nativecam").path
+        let two = try CommandLineTests.run(["post", flip, "-o", dir.appendingPathComponent("f.tap").path])
+        #expect(two.status == 1)
+        #expect(two.output.contains("Not written: the job has 1 error."), "\(two.output)")
+        #expect(!two.output.contains("No post processor"), "\(two.output)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
+    }
+
     /// The control: every tile cuts, so every tile has its file and nothing is said about empty tiles.
     @Test func everyTileThatCutsGetsAFile() throws {
         let p = try InvariantSweep.project("nothing-to-cut/tiled-every-tile-cuts.nativecam")

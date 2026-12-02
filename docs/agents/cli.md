@@ -115,7 +115,7 @@ Estimated run time: H:MM:SS (cutting …, rapids …, tool changes/pauses …; d
 
 There's one line per toolpath. On an indexed rotary job, each angle is its own toolpath (`Mortise @ 90°`).
 
-**Exit status.** 0 when the file was written. 1 when the project can't be read, the machine has no post (`NativeCAM can't write G-code for Mach3 yet…`), the job has nothing to cut anywhere (`Nothing to cut on either side, so there's no G-code to save.`; no file, not even a header), or the job's checks or the export checks found an **error**. It then writes no G-code and ends with:
+**Exit status.** 0 when the file was written. 1 when the project can't be read, the machine has no post (`NativeCAM can't write G-code for Mach3 yet…`), a job with no errors has nothing to cut anywhere (`Nothing to cut, so there's no G-code to save.`, or `… on either side`, `… on any sheet`, `… in any tile`; no file, not even a header), or the job's checks or the export checks found an **error**. It then writes no G-code and ends with:
 
 ```text
 Not written: the job has 1 error. Fix the errors above, or pass --force to write it anyway.
