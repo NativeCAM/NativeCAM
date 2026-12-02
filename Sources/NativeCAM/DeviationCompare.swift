@@ -394,7 +394,8 @@ struct DeviationProbeView: View {
                     Text(verbatim: "Steep: estimated across the surface; \(len(r.vertical)) straight down").foregroundStyle(.secondary)
                 }
                 Text(verbatim: "\(r.kind == .part ? "Design" : "Model") \(len(r.target)), stock \(len(r.height))"
-                     + (r.kind == .surround ? " (outside the model: gouges only)" : r.kind == .part ? " (2.5D design: gouges only)" : ""))
+                     + (r.kind == .surround ? " (outside the model: gouges only)" : r.kind == .part ? " (2.5D design: gouges only)"
+                        : r.kind == .derived ? " (model under 2.5D toolpaths: gouges only)" : ""))
                     .monospacedDigit().foregroundStyle(.secondary)
                 if let hit = probe.hit, let name = workspace.toolpathName(hit) {
                     Text(verbatim: "Cut deepest in the job by \"\(name)\" move \(hit.move)").foregroundStyle(.secondary).lineLimit(2)

@@ -488,6 +488,21 @@ public enum SetupSheet {
         }
         if !details.isEmpty { h += "<h2>Detail V-bits</h2>\n<ul>\n" + details.joined() + "</ul>\n" }
 
+        // Toolpaths on shapes derived from a 3D model (#180): what they follow, what's checked, and the over-size.
+        var derived: [String] = []
+        let allowance = DerivedFeature.toolpathAllowance(project.machine)
+        func fine(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
+        for op in project.operations {
+            let made = project.shapes(for: op).compactMap { s in project.sourceModel(of: s).map { (s, $0) } }
+            guard let (shape, model) = made.first, let f = shape.derived, job.toolpaths.contains(where: { $0.sourceOperationID == op.id }) else { continue }
+            let check = DerivedModelCheck.coverage(op) == .edge ? "Not checked against the model: it shapes the part's edge."
+                : "Checked against the model for gouges."
+            derived.append("<li>\(esc(op.name)): follows the 3D model “\(esc(model.name))”; its vectors are worked out from the model each"
+                + " time, and the cut keeps \(fine(f.clearance)) clear of it, so a part cut round it comes out up to"
+                + " \(fine(f.clearance + allowance)) over-size. \(check)</li>\n")
+        }
+        if !derived.isEmpty { h += "<h2>Made from a 3D model</h2>\n<ul>\n" + derived.joined() + "</ul>\n" }
+
         h += "<h2>Run order</h2>\n<table><tr><th>#</th><th>Toolpath</th><th>Tool</th>\(angleColumn ? "<th class=\"num\">Angle</th>" : "")<th class=\"num\">RPM</th><th class=\"num\">Feed</th><th class=\"num\">Depth</th><th class=\"num\">Time</th></tr>\n"
         var current: Int?
         var step = 0
@@ -611,9 +626,9 @@ public enum SetupSheet {
                     let how: String
                     switch p.pattern {
                     case .auto: how = "lines each area's longer way"
-                    case .around: how = "lines round the blank"
+                    case .around: how = "lines round the blank on each layer's floor and lines along it where it rides over the model,"
                     case .along: how = "lines along the blank"
-                    case .offset: how = "rings in from each area's edge"
+                    case .offset: how = "rings on each layer's floor and lines along the blank where it rides over the model,"
                     }
                     h += "<li><b>\(esc(op.name))</b> roughs \(placed) with T\(op.tool.number) in layers \(len(p.stepdown(op.tool))) apart, "
                         + "as \(how) \(len(p.stepover(op.tool))) apart, leaving \(len(max(0, p.allowance))) for the finish. It clears only "

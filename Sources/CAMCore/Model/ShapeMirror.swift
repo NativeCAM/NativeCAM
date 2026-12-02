@@ -58,8 +58,10 @@ extension DesignShape {
     /// `.readable`, which is moved to the mirrored place and reads the right way. A shape symmetric about its own axes
     /// (rectangle, circle, ellipse, regular polygon, star) keeps its kind and gets the opposite rotation; vectors are
     /// reflected point by point, with each loop's order reversed so it keeps its winding. nil for a shape that can't be
-    /// mirrored: a 3D model (a mirror image would be a model of the other hand) or a rotary spiral.
+    /// mirrored: a 3D model (a mirror image would be a model of the other hand), a rotary spiral, or a shape derived from a
+    /// model (#180), which is worked out again from its model and would land back where it was.
     public func mirrored(across line: MirrorLine, text: MirroredText = .readable, id: UUID = UUID()) -> Mirrored? {
+        guard derived == nil else { return nil }
         var s = self
         s.id = id
         s.position = line.reflect(position)
