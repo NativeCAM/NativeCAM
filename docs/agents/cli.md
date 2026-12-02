@@ -706,6 +706,36 @@ Not written: cli-off-material.dxf doesn't fit on the material in the file's coor
 
 These files are the test fixtures in `Tests/CAMCoreTests/Fixtures/import`, imported into `projects/cli-import-target.nativecam`; their full output is in `Fixtures/golden/cli-*.txt`. A toolpath whose rule finds nothing still has no vectors (`0 → 0` isn't printed: nothing changed), and `post` then warns about it, so check each toolpath you expected to pick up the import is in the list.
 
+## from-model
+
+```text
+nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]
+    [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+```
+
+2.5D from a 3D model (#180), first part: vectors that **follow a flat 3D model**, so a profile on them can't cut into it. Flat floors and holes come next.
+
+- **Outline** (the default, or `--outline`): the model's outline from above, exact, kept `--clearance` clear (0.01 mm, or 0.0004 in, by default; in display units). Unless `--vectors-only`, an outside profile through the material round it (0.02 in into the spoilboard, tabs on) with `--bit n` (a tool in the project, or the starter library; T1 by default). Through holes in the outline are cut out too.
+- **Slices** (`--slices d1,d2,…`, depths below the material top in display units): at each depth, the area with nothing of the model above it, kept the same clearance clear. Cut round a slice to its depth for a part thicker than the bit. No toolpaths are made for slices.
+- `--section` adds the true cross-section at each slice depth, as a reference vector. Where the model overhangs it (an undercut), it warns with the area: cut round the slice, not the section.
+
+The shapes go on layers `From model · Outline`, `From model · Slice <depth>` and `From model · Section <depth>`. They follow the model: move, turn, scale it or change its depth and they're worked out again (on reading, saving and generating), and so are the toolpaths on them. Running `from-model` again keeps the features already made, with their IDs and toolpaths, and adds the new ones.
+
+It prints the model's size as placed against its true size and the material, with a warning when it's scaled, carved shallower than its true height or a different thickness from the material (import it with `import --true-size` for a part's real dimensions), then each shape added or kept, and each toolpath added. Refused (exit 1, nothing written): no 3D model, several and no `--model`, a model on the rotary blank, a slice outside the model, `--section` without `--slices`.
+
+```text
+$ nativecam-cli from-model block.nativecam --outline --slices 0.25 --section -o derived.nativecam
+“test-block” is 7.8740 × 3.1496 × 0.7480 in as placed; its true size is 7.8740 × 3.1496 × 0.7480 in; the material is 0.7500 in thick
+Added “test-block outline” on layer “From model · Outline”: 2 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242), 0.0004 in clear of the model
+Added “test-block slice 0.2500 in down” on layer “From model · Slice 0.2500 in”: 4 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242), 0.0004 in clear of the model
+Added “test-block section 0.2500 in down” on layer “From model · Section 0.2500 in”: 4 loops, 7.8740 × 3.1496 in from (8.0630, 7.4252)
+Added toolpath “Cut out test-block”: an outside profile through the material with T1 1/4" Upcut End Mill, tabs on
+…
+Wrote derived.nativecam (format 36)
+```
+
+**Every toolpath on derived vectors is checked against the model** when it's generated: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). Cutting more than 0.01 mm into the model is an error (`Cuts more than 0.010 mm into the 3D model …`), and `post` refuses the file; more than 0.002 mm is a warning. `sim --deviation` compares such a job with the model, gouges only. A project with derived shapes is format 36.
+
 ## rebind
 
 ```text

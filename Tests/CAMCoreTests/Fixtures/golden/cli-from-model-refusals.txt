@@ -1,0 +1,13 @@
+$ nativecam-cli from-model projects/cli-import-target.nativecam -o <out>/x.nativecam
+Not written: the project has no 3D model to make 2.5D vectors from. Import one first (import --true-size).
+exit 1
+$ nativecam-cli from-model <out>/two.nativecam -o <out>/x.nativecam
+Not written: the project has 2 3D models; pass --model with one of “test-block”, “draft-pocket”.
+exit 1
+$ nativecam-cli from-model <out>/block.nativecam --slices 1 -o <out>/x.nativecam
+Not written: a slice 1.0000 in down is outside “test-block”, which runs from 0.0000 in to 0.7480 in down.
+exit 1
+$ nativecam-cli from-model <out>/block.nativecam --section -o <out>/x.nativecam
+--section draws the cross-section at each slice: pass --slices too.
+usage: nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline] [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+exit 1

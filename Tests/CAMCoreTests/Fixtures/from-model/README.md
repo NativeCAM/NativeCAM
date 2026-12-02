@@ -36,3 +36,16 @@ Binary STL in mm unless said otherwise:
 
 Goldens: `golden/from-model-sections-*.txt` (the analysis of each, in the project's units) and
 `golden/cli-import-true-size*.txt` (`nativecam-cli import --true-size`).
+
+Part 2 (`FromModelLiveTests`), shapes derived from a model that follow it (format 36):
+
+- `projects/t16-outline-v36.nativecam`: the test block in inches with its derived outline, a slice 6 mm down and its
+  section, the outline's cut-out and a profile round the slice. It must keep loading and posting the same bytes
+  (`golden/decoded-t16-outline-v36.tap`).
+- `golden/t16-apron-outline-mm.tap`: the apron's derived outline cut out, in mm.
+- `golden/cli-from-model-test-block.txt` and `golden/cli-from-model-refusals.txt`: `nativecam-cli from-model`, and each
+  refusal (no model, two models and no `--model`, a slice below the model, `--section` without `--slices`).
+- Planted gouges, built by the test: an inside profile on the outline, a pocket of a slice deeper than the slice, the
+  cut-out with a −0.3 mm allowance, and a straight move passing a corner 0.001 mm inside the bit's radius exactly between
+  two samples. The gouge gate finds each, and the job's errors block posting. The inside profile is also posted from the
+  command line (refused, exit 1), and `sim --deviation --fail-on-gouge` flags it (exit 1).

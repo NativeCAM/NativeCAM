@@ -130,6 +130,14 @@ import Foundation
 //                                                      the material, unless --center or --at x,y (the drawing's
 //                                                      lower-left corner, project units) places them; models are always
 //                                                      centred and fitted. A refusal exits 1 and writes nothing
+//   nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]
+//                     [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+//                                                      2.5D from a 3D model (#180): vectors that follow the model, its
+//                                                      outline (with an outside profile through the material round it
+//                                                      unless --vectors-only) and slices at depths below the material
+//                                                      top (--section: the true cross-section beside each). Prints the
+//                                                      model's size against its true size and the material, and each
+//                                                      shape made or kept. A rotary model, or none, is refused
 //   nativecam-cli rebind <project.nativecam> (-o out.nativecam | --in-place)
 //                                                      Recalculate All's vector binding: toolpaths that find vectors by
 //                                                      layer or kind look again; prints every toolpath whose vectors
@@ -1234,6 +1242,98 @@ case "import":
             print("[warning] \(name): the drawing is \(size(b)), larger than the material (\(u.format(sheet.width)) × \(u.format(sheet.height))"
                   + " \(u.symbol)).\(hint)")
         }
+    }
+    printBinding(project.bindVectorChanges(), project: project)
+    write(project, to: out)
+
+case "from-model":
+    let usage = "usage: nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]"
+        + " [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]"
+    let files = positionals(from: 1, valued: ["-o", "--model", "--slices", "--clearance", "--bit"],
+                            flags: ["--in-place", "--outline", "--section", "--vectors-only"], usage: usage)
+    guard files.count == 1 else { fail(usage) }
+    let projectPath = files[0]
+    let out = requiredOutput(project: projectPath, usage: usage)
+    var project = loadProject(projectPath)
+    let u = project.displayUnits
+    func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+    let models = project.shapes.filter { $0.modelSpec != nil }
+    let model: DesignShape
+    if let name = option("--model", in: args) {
+        let key = name.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let m = models.first(where: { $0.name.lowercased() == key || $0.id.uuidString.lowercased() == key }) else {
+            fail("Not written: no 3D model named “\(name)” in the project" + (models.isEmpty ? "." : " (it has " + models.map { "“\($0.name)”" }.joined(separator: ", ") + ")."))
+        }
+        model = m
+    } else {
+        guard let m = models.first else { fail("Not written: the project has no 3D model to make 2.5D vectors from. Import one first (import --true-size).") }
+        guard models.count == 1 else {
+            fail("Not written: the project has \(models.count) 3D models; pass --model with one of " + models.map { "“\($0.name)”" }.joined(separator: ", ") + ".")
+        }
+        model = m
+    }
+    guard let spec = model.modelSpec, spec.rotary == nil, let features = ModelFeatures.analyse(model) else {
+        fail("Not written: “\(model.name)” is on the rotary blank. 2.5D from a model works on flat jobs.")
+    }
+    var tool = ToolLibrary.starter.tool(number: 1)!
+    if let text = option("--bit", in: args) {
+        let number = Int(text.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: "T"))) ?? -1
+        guard let t = project.operations.map(\.tool).first(where: { $0.number == number }) ?? ToolLibrary.starter.tool(number: number) else {
+            fail("--bit \(text): no such tool in the project or the starter library")
+        }
+        tool = t
+    }
+    var request = DeriveRequest(outline: args.contains("--outline"), tool: tool)
+    if let text = option("--clearance", in: args) {
+        guard let v = Double(text), v >= 0, v <= 1 else { fail("--clearance takes a length from 0 to 1 \(u.symbol)") }
+        request.clearance = u.toMM(v)
+    }
+    if let text = option("--slices", in: args) {
+        var depths: [Double] = []
+        for part in text.split(separator: ",") {
+            guard let d = Double(part.trimmingCharacters(in: .whitespaces)), d > 0 else {
+                fail("--slices takes depths below the material top in \(u.symbol), above zero, e.g. --slices 0.25,0.5")
+            }
+            let z = -u.toMM(d)
+            guard z < features.top - 1e-6, z >= features.bottom - 1e-6 else {
+                fail("Not written: a slice \(len(-z)) down is outside “\(model.name)”, which runs from \(len(-features.top)) to \(len(-features.bottom)) down.")
+            }
+            depths.append(-z)
+        }
+        request.sliceDepths = depths
+    }
+    request.sections = args.contains("--section")
+    if request.sections && request.sliceDepths.isEmpty { fail("--section draws the cross-section at each slice: pass --slices too.\n" + usage) }
+    if !request.outline && request.sliceDepths.isEmpty { request.outline = true }
+    request.toolpaths = !args.contains("--vectors-only")
+    if let notes = ModelFeatures.sizeNotes(model, stock: project.stock, units: u) {
+        print(notes.info)
+        for w in notes.warnings { print("[warning] \(w)") }
+    }
+    let result = project.deriveFromModel(model.id, request)
+    for id in result.added + result.kept {
+        guard let s = project.shape(id: id), let feature = s.derived else { continue }
+        let loops = s.polylines(tolerance: 0.05)
+        let b = loops.bounds
+        let what = result.kept.contains(id) ? "Kept" : "Added"
+        var line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")),"
+            + " \(u.format(b.width)) × \(u.format(b.height)) \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y)))"
+        switch feature.feature {
+        case .outline, .slice: line += ", \(len(feature.clearance)) clear of the model"
+        case let .section(h):
+            let slice = features.slice(at: spec.designZ(height: h))
+            if slice.openChains > 0 { line += ", \(counted(slice.openChains, "chain")) that don't close (an open mesh)" }
+            if slice.undercutArea > 0.01 {
+                print(line)
+                line = String(format: "[warning] The model overhangs this section by %@ %@²: cut round the slice, not the section, or it's cut away",
+                              u == .inch ? String(format: "%.3f", slice.undercutArea / 645.16) : String(format: "%.1f", slice.undercutArea), u.symbol)
+            }
+        }
+        print(line)
+    }
+    for id in result.operations {
+        guard let op = project.operations.first(where: { $0.id == id }) else { continue }
+        print("Added toolpath “\(op.name)”: an outside profile through the material with T\(op.tool.number) \(op.tool.name), tabs on")
     }
     printBinding(project.bindVectorChanges(), project: project)
     write(project, to: out)

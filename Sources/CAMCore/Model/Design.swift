@@ -81,6 +81,10 @@ public struct DesignShape: Identifiable, Hashable, Codable, Sendable {
     /// On a two-sided job (`Project.flip`), the side the shape is on, in that side's own frame (#175); nil = side A.
     /// Written only when set: a one-sided project saves as before.
     public var side: FlipSide?
+    /// Set on a shape made from a 3D model's features (#180): the model it follows and which feature it is. Its `kind`
+    /// then holds the feature as the model stands now, in design coordinates, refreshed whenever the model changes
+    /// (`Project.refreshDerived()`). Written only when set (format 36).
+    public var derived: DerivedFeature?
 
     public var isKeepOut: Bool { keepOutHeight != nil }
 

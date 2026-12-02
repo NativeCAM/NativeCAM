@@ -46,8 +46,10 @@ public struct Project: Hashable, Sendable {
     /// blank held in the chuck (`RotaryStock.chuckGrip`, #284), which an older build would ignore, putting X zero and every
     /// cut that much toward the chuck, inside the jaws. A grip of 0 doesn't raise it. Format 35 adds a V-carve's detail
     /// V-bit (`VCarveParams.detailTool`), which an older build would drop and cut the job without the detail pass the setup
-    /// sheet names. A V-carve without one doesn't raise it.
-    public static let currentFormatVersion = 35
+    /// sheet names. A V-carve without one doesn't raise it. Format 36 adds shapes derived from a 3D model
+    /// (`DesignShape.derived`, #180), which follow the model; an older build would cut their stored loops where the model
+    /// was, without checking their toolpaths against it. A project without them doesn't raise it.
+    public static let currentFormatVersion = 36
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.
@@ -64,7 +66,9 @@ public struct Project: Hashable, Sendable {
         let sheets = sheetCount > 1 ? 16 : 1
         let strips = HoldingTabs.Job(self).hasStrips ? CAMOperation.holdsTabsFormatVersion : 1
         let sides = flip != nil || usesSideB ? FlipSetup.formatVersion : 1
-        return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips, sides), max)
+        let derived = shapes.contains { $0.derived != nil } ? DerivedFeature.formatVersion : 1
+        return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips, sides,
+                                derived), max)
     }
 
     /// Keeps every spiral climbing exactly once around the blank per pitch: on a wrapped job, a spiral's turn is the
@@ -231,6 +235,8 @@ extension Project: Codable {
         flip = try c.decodeIfPresent(FlipSetup.self, forKey: .flip)
         fitDepthsToMaterial()
         normalizeGroups()
+        // Shapes derived from a model follow it, whatever loops the file holds.
+        refreshDerived()
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -240,7 +246,8 @@ extension Project: Codable {
         try c.encode(displayUnits, forKey: .displayUnits)
         try c.encode(stock, forKey: .stock)
         try c.encode(machine, forKey: .machine)
-        try c.encode(shapes, forKey: .shapes)
+        // Shapes derived from a model are saved as the model stands, so the loops in the file are what's cut.
+        try c.encode(shapes.contains { $0.derived != nil } ? refreshingDerived().shapes : shapes, forKey: .shapes)
         // Flat 3D toolpaths that leave strips under a cut-out's tabs are marked so (format 30).
         let holding = HoldingTabs.Job(self)
         try c.encode(operations.map { StampedOperation(op: $0, holdsTabs: holding.decisions[$0.id]?.strips != nil) }, forKey: .operations)

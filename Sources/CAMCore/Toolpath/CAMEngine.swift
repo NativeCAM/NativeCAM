@@ -138,6 +138,8 @@ public struct SideJob: Sendable {
 /// Turns a project into ordered toolpaths and checks them against the material and machine.
 public enum CAMEngine {
     public static func generate(_ project: Project, operationIDs: Set<UUID>? = nil) -> JobResult {
+        // Shapes derived from a 3D model are cut where the model is now, whatever loops they hold (#180).
+        let project = project.refreshingDerived()
         var job: JobResult
         // Two sides combined with what they can't be (#175): refused, and the job generated as it would be without them.
         let refused = FlipChecks.refusals(project)
@@ -581,7 +583,16 @@ public enum CAMEngine {
                     if case let .strips(s)? = holding.decisions[op.id], HoldingTabs.intrusions(tp, strips: s.strips) > 0 {
                         tp.errors = (tp.errors ?? []) + [HoldingTabs.intrusionError(s)]
                     }
+                    // A toolpath on vectors derived from a 3D model never cuts into the model (#180).
+                    func checkAgainstModel(_ tp: inout Toolpath) {
+                        guard wrap == nil, DerivedModelCheck.applies(to: op), project.shapes(for: op).contains(where: { $0.derived != nil })
+                        else { return }
+                        let found = DerivedModelCheck.issues(tp, operation: op, project: project)
+                        if !found.errors.isEmpty { tp.errors = (tp.errors ?? []) + found.errors }
+                        tp.warnings += found.warnings
+                    }
                     if layout != nil {
+                        checkAgainstModel(&tp)
                         // Checked and kept tile by tile instead.
                         issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                         issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
@@ -606,6 +617,8 @@ public enum CAMEngine {
                         // 3D finishing keeps only the arcs that stay on its drop-cutter surface.
                         tp = ArcFitter.fit(tp, for: op, project: project)
                     }
+                    // After arc fitting: the arcs are what's posted.
+                    checkAgainstModel(&tp)
                     if let twin {
                         // The planner's times, as the links will be, before arc fitting (which the twin doesn't get).
                         let mine = CycleTimeEstimator.estimate([tp], project: project).toolpathSeconds.first ?? 0
