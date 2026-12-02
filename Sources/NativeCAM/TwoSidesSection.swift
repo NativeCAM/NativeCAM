@@ -108,7 +108,7 @@ struct TwoSidesSection: View {
     private var jobTools: [Tool] {
         var out: [Tool] = []
         for op in project.operations where op.enabled {
-            for t in [op.clearanceTool, op.tool].compactMap({ $0 }) where !out.contains(where: { $0.isSameBit(as: t) && $0.number == t.number }) {
+            for t in op.toolsInCutOrder where !out.contains(where: { $0.isSameBit(as: t) && $0.number == t.number }) {
                 out.append(t)
             }
         }

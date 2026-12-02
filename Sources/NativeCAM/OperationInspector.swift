@@ -302,10 +302,14 @@ struct OperationInspector: View {
                     }
                     Picker("Clear flat area with", selection: Binding(get: { p.clearanceTool?.id }, set: { id in
                         var q = p
-                        q.clearanceTool = id.flatMap { library.tool(id: $0) }
+                        q.clearanceTool = id.flatMap { id in library.tool(id: id) ?? (p.clearanceTool?.id == id ? p.clearanceTool : nil) }
                         set(q)
                     })) {
                         Text("None (V-bit only)").tag(UUID?.none)
+                        // A project's end mill that isn't in this library still shows (it showed blank before).
+                        if let c = p.clearanceTool, library.tool(id: c.id) == nil {
+                            Text("T\(c.number) \(c.name) (project copy)").tag(Optional(c.id))
+                        }
                         ForEach(library.tools.filter { !$0.shape.isTapered }) { t in
                             Text("T\(t.number) \(t.name)").tag(Optional(t.id))
                         }
@@ -313,6 +317,9 @@ struct OperationInspector: View {
                     if p.vBitClearsFlats, op.tool.shape.isTapered {
                         FlatClearingRows(params: p, tool: op.tool, units: units, set: set)
                     }
+                }
+                if (op.tool.shape.isTapered && p.inlay == nil) || p.detailTool != nil {
+                    DetailBitRows(params: p, tool: op.tool, rotary: project.stock.rotary != nil, units: units, set: set)
                 }
                 Toggle("Multiple passes", isOn: Binding(get: { p.passDepth != nil }, set: { var q = p; q.passDepth = $0 ? op.tool.cutting.stepdown : nil; set(q) }))
                 if let pd = p.passDepth {
@@ -1102,6 +1109,79 @@ struct RotaryFinishSection: View {
     }
 }
 
+/// A V-carve's detail V-bit (#177): a finer V-bit cut after the main one, following its walls. The picker offers the
+/// library's V-bits and engraving bits no blunter than the main bit (`ToolLibrary.detailCandidates(for:)`), and the line
+/// under it says what it sharpens or why it can't (`VCarveDetailHelp`). An inlay or rotary stock can't have one: the
+/// rows then show only a chosen bit, with the reason and a way to remove it.
+struct DetailBitRows: View {
+    let params: VCarveParams
+    let tool: Tool
+    let rotary: Bool
+    let units: LengthUnit
+    let set: (VCarveParams) -> Void
+    @Environment(ToolLibraryStore.self) private var library
+
+    private var candidates: [Tool] { ToolLibrary(tools: library.tools).detailCandidates(for: tool) }
+
+    private func choose(_ id: UUID?) {
+        var q = params
+        q.detailTool = id.flatMap { id in library.tool(id: id) ?? (params.detailTool?.id == id ? params.detailTool : nil) }
+        set(q)
+    }
+
+    var body: some View {
+        let detail = params.detailTool
+        let refusal: String? = params.inlay != nil
+            ? "An inlay can't have a detail bit: its plug and pocket are cut with the same bit so their walls meet."
+            : rotary ? "A detail V-bit can't be used on rotary stock yet (#281)." : nil
+        if let refusal {
+            if let detail {
+                LabeledContent("Detail V-bit") {
+                    HStack {
+                        Text("T\(detail.number) \(detail.name)")
+                        Button("Remove") { choose(nil) }.controlSize(.small)
+                    }
+                }
+                Label(refusal + " Remove it.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+            } else if params.inlay == nil {
+                Picker("Detail V-bit", selection: .constant(UUID?.none)) { Text("None").tag(UUID?.none) }
+                    .disabled(true)
+                Text(refusal)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Picker("Detail V-bit", selection: Binding(get: { detail?.id }, set: { choose($0) })) {
+                Text("None").tag(UUID?.none)
+                if let detail, !candidates.contains(where: { $0.id == detail.id }) {
+                    let copy = library.tool(id: detail.id) == nil ? " (project copy)" : ""
+                    Text("T\(detail.number) \(detail.name)\(copy)").tag(Optional(detail.id))
+                }
+                ForEach(candidates) { t in Text("T\(t.number) \(t.name)").tag(Optional(t.id)) }
+            }
+            .help("A finer V-bit cut after this one, that sharpens the corners and groove bottoms its tip leaves")
+            if tool.shape.isTapered {
+                let help = VCarveDetailHelp.line(main: tool, detail: detail, units: units)
+                if help.isProblem {
+                    Label(help.text, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(help.text)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if detail == nil, candidates.isEmpty {
+                    Text("The library has no V-bit or engraving bit as sharp as \(tool.name); add one in the Tool Library.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if detail != nil {
+                Label("The detail bit is only used with a V-bit or engraving bit as the main bit; \(tool.name) is \(tool.shape.withArticle).",
+                      systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).font(.caption).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 /// How a V-bit clears flats itself: rings, or raster lines with a stepover and an angle, and the ridges that leaves.
 struct FlatClearingRows: View {
     let params: VCarveParams
@@ -1179,9 +1259,13 @@ struct InlaySection: View {
         case .none:
             q.inlay = nil
         case .pocket:
+            // An inlay is cut with one V-bit on each side, so their walls meet: no detail bit (the engine refuses one).
+            q.detailTool = nil
             q.inlay = VCarveInlay(role: .pocket)
             q.flatDepth = q.flatDepth ?? VCarveInlay.defaultPocketDepth
         case .plug:
+            // A plug and its pocket are cut with the same bit only: no detail bit (the engine refuses one).
+            q.detailTool = nil
             var inlay = params.inlay ?? VCarveInlay(role: .plug)
             inlay.role = .plug
             // Start from settings that seat in this project's pocket, cut with its bit.
