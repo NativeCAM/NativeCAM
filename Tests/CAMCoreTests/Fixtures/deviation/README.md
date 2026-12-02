@@ -63,6 +63,15 @@ The sloped 2.5D surfaces (#256, `DeviationSlopeTests`):
   cut across it after the finish. Its groove replaces the model's target under it (#256): no gouge, the target along its
   middle well below the model's surface (as a flute measured from the material top, the same simulation gouges the
   model there). The material left is the relief's own, at its steep foot.
+- `form-profile-2d.nativecam` (#269): three parts on a 200 × 100 mm board cut by Profile toolpaths with the catalog's
+  form bits (from `projects/bit-shapes-v15.nativecam`, at the chip-load chart's feed, on a ramp entry): a 40 mm square
+  with the roundover round its outside, a 40 mm square with the ogee round its outside, and a 30 mm hole rounded over
+  from the inside. `post` warns that each form bit ramps into uncut material (it's a check fixture; to cut it, clear
+  the waste first). Clean, with the rims compared down the bits' profiles; measured as vertical walls, as before #269,
+  13% of it read as gouged, up to 7 mm deep. A plunge 0.5 mm below the roundover, on the part, is caught and named.
+  The tests also compare the catalog's `projects/bit-shapes-v15.nativecam`, where #269 was found, clean.
+- `form-profile-overcut-2d.nativecam` (#269): the same with the roundover on a −0.5 mm allowance, cutting into the
+  part: a gouge round its rim, named for "Round over".
 
 The tests also compare the catalog's flutes that follow a model no 3D toolpath cuts (`../flutes-on-model/runs-off-start`,
 `runs-off-end` and `runs-off-edge`): their grooves are a 2.5D target of their own, and clean. The refused job is now the
