@@ -107,7 +107,7 @@ scripts/test.sh --filter GoldenPostTests         # one suite; the filter matches
 NATIVECAM_TEST_DEBUG=1 scripts/test.sh            # unoptimised, for a debugger
 ```
 
-Use `scripts/test.sh`, not plain `swift test`. It adds the flags Swift Testing needs with only the Command Line Tools, and builds optimised, since the geometry and simulation are far slower unoptimised. GitHub Actions runs the same script, plus `swift build` for the app and the CLI, on every push to `main`, not on pull requests: run `scripts/test.sh` yourself, on your branch with the latest `main` merged in, before a pull request merges.
+Use `scripts/test.sh`, not plain `swift test`. It adds the flags Swift Testing needs with only the Command Line Tools, and builds optimised, since the geometry and simulation are far slower unoptimised. GitHub Actions runs the same script, plus `swift build` for the app and the CLI, on every push to `main`; a pull request gets only a build of the app and the CLI: run `scripts/test.sh` yourself, on your branch with the latest `main` merged in, before a pull request merges.
 
 **Golden G-code.** `GoldenPostTests` and one suite per controller compare posted files **byte for byte**, line endings included, with [`Tests/CAMCoreTests/Fixtures/golden/`](../../Tests/CAMCoreTests/Fixtures/golden/): a job reaching every branch of a post, the demos, each controller's acceptance program, and the saved projects in [`Fixtures/projects/`](../../Tests/CAMCoreTests/Fixtures/projects/). Every golden must also pass the export checks.
 
