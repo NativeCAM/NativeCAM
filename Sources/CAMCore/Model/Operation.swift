@@ -1463,11 +1463,13 @@ public struct RotaryRoughParams: Hashable, Codable, Sendable {
         /// Each area as lines its longer way: along the blank on the strips at a square bar's corners, round it on a
         /// short band that goes all the way round.
         case auto
-        /// Lines round the blank (whole or part rings), stepping along it.
+        /// Lines round the blank (whole or part rings), stepping along it, on each layer's floor, and lines along the blank
+        /// where the tool rides over the model or beside a shoulder (#295).
         case around
         /// Lines along the blank, stepping round it.
         case along
-        /// Rings offset in from each area's edge, inside out.
+        /// Rings offset in from the edge of each layer's floor, inside out, and lines along the blank where the tool rides
+        /// over the model or beside a shoulder, as Around does (#295).
         case offset
         public var id: String { rawValue }
         public var label: String {

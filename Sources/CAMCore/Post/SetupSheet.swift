@@ -611,9 +611,9 @@ public enum SetupSheet {
                     let how: String
                     switch p.pattern {
                     case .auto: how = "lines each area's longer way"
-                    case .around: how = "lines round the blank"
+                    case .around: how = "lines round the blank on each layer's floor and lines along it where it rides over the model,"
                     case .along: how = "lines along the blank"
-                    case .offset: how = "rings in from each area's edge"
+                    case .offset: how = "rings on each layer's floor and lines along the blank where it rides over the model,"
                     }
                     h += "<li><b>\(esc(op.name))</b> roughs \(placed) with T\(op.tool.number) in layers \(len(p.stepdown(op.tool))) apart, "
                         + "as \(how) \(len(p.stepover(op.tool))) apart, leaving \(len(max(0, p.allowance))) for the finish. It clears only "
