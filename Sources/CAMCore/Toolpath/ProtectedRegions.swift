@@ -94,6 +94,13 @@ public struct ProtectedRegions: Sendable {
             ? Rect2(x: 0, y: -100_000, width: stock.width, height: 200_000) : stock.bounds
         let clipLoop = Polyline([clip.min, Vec2(clip.max.x, clip.min.y), clip.max, Vec2(clip.min.x, clip.max.y)], closed: true)
         let indexed = stock.rotary.map { !$0.isWrapped } ?? false
+        // Shapes more than one toolpath cuts: a profile skips the parts of another toolpath on the same shape (a rough and
+        // its finish, a chamfer on a cut-out), so the band along each of them is a part of its own (#310). The band along
+        // the other toolpath's other shapes stays a part the profile is checked against.
+        var cutBy: [UUID: Int] = [:]
+        for op in project.operations {
+            for id in Set(project.shapes(for: op).filter { !$0.isKeepOut }.map(\.id)) { cutBy[id, default: 0] += 1 }
+        }
         parts = project.operations.map { op -> [Part] in
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
             guard !shapes.isEmpty else { return [] }
@@ -102,16 +109,22 @@ public struct ProtectedRegions: Sendable {
             let band = Clipper.intersection(raw, [clipLoop])
             guard !band.isEmpty else { return [] }
             let faces = indexed && !op.kind.turnsWholeBlank ? Set(op.rotaryAngles.map(RotaryIndex.normalized)) : nil
-            // The band along shapes derived from a 3D model is a part of its own, tagged with the model, so toolpaths on
-            // the same model's derived shapes can leave just that part out (#180); the band along ordinary shapes in the
-            // same toolpath stays protected. The band is made from all the shapes together (a hole drawn inside a derived
-            // outline is still a hole) and then split along the derived shapes' walls.
+            let shared = shapes.filter { (cutBy[$0.id] ?? 0) > 1 }
+            let derived = shapes.filter { project.sourceModel(of: $0) != nil }
+            guard !derived.isEmpty || (!shared.isEmpty && shapes.count > 1) else {
+                return [Part(operation: op.id, name: op.name, shapeIDs: Set(shapes.map(\.id)), faces: faces, band: band, bounds: band.bounds)]
+            }
+            // The band is made from all the shapes together (a hole drawn as a shape of its own is still a hole), then split:
+            // - along each shared shape's walls, a part of its own, so a profile on that shape skips just it (#310);
+            // - along each 3D model's other derived shapes, a part tagged with the model, so toolpaths on the same model's
+            //   derived shapes skip just it (#180), a shared derived shape's part carrying its model too;
+            // - the rest, along the toolpath's other shapes, stays a part everything is checked against.
             var made: [Part] = []
             var rest = band
-            let derived = Dictionary(grouping: shapes.filter { project.sourceModel(of: $0) != nil }) { project.sourceModel(of: $0)!.id }
-            for (model, own) in derived.sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
+            let reach = Self.bandWidth + Self.wallReach(op) + 0.05
+            func split(_ own: [DesignShape], model: UUID?) {
                 let walls = own.flatMap { $0.polylines(tolerance: flattenTolerance) }
-                let strip = Clipper.offset(walls, delta: Self.bandWidth + Self.allowance(op) + 0.05, end: .joined, arcTolerance: arcTolerance)
+                let strip = Clipper.offset(walls, delta: reach, end: .joined, arcTolerance: arcTolerance)
                 let along = Clipper.intersection(rest, strip)
                 rest = Clipper.difference(rest, minus: strip)
                 if !along.isEmpty {
@@ -119,19 +132,31 @@ public struct ProtectedRegions: Sendable {
                                      bounds: along.bounds))
                 }
             }
-            let ordinary = shapes.filter { project.sourceModel(of: $0) == nil }
-            if !rest.isEmpty, derived.isEmpty || !ordinary.isEmpty {
-                made.append(Part(operation: op.id, name: op.name, shapeIDs: Set((derived.isEmpty ? shapes : ordinary).map(\.id)), faces: faces,
-                                 band: rest, bounds: rest.bounds))
+            for shape in shared.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+                split([shape], model: project.sourceModel(of: shape)?.id)
+            }
+            let sharedIDs = Set(shared.map(\.id))
+            let byModel = Dictionary(grouping: derived.filter { !sharedIDs.contains($0.id) }) { project.sourceModel(of: $0)!.id }
+            for (model, own) in byModel.sorted(by: { $0.key.uuidString < $1.key.uuidString }) { split(own, model: model) }
+            if !rest.isEmpty {
+                // What's left runs along the shapes no other toolpath cuts and that aren't derived. If there are none, it
+                // lies just past the strips along the others: it keeps their shapes, and their model when they share one.
+                let plain = shapes.filter { (cutBy[$0.id] ?? 0) <= 1 && project.sourceModel(of: $0) == nil }
+                let models = Set(derived.compactMap { project.sourceModel(of: $0)?.id })
+                made.append(Part(operation: op.id, name: op.name, shapeIDs: Set((plain.isEmpty ? shapes : plain).map(\.id)),
+                                 model: plain.isEmpty && models.count == 1 && derived.count == shapes.count ? models.first : nil,
+                                 faces: faces, band: rest, bounds: rest.bounds))
             }
             return made
         }.flatMap { $0 }
     }
 
-    /// How far a toolpath's band can sit from its drawn walls: its allowance, mm.
-    static func allowance(_ op: CAMOperation) -> Double {
+    /// How far a toolpath's band can lie from its drawn walls, apart from the band's own width: its allowance, and for a
+    /// cut along the line, the bit's radius, mm.
+    static func wallReach(_ op: CAMOperation) -> Double {
         switch op.kind {
-        case let .profile(p): abs(p.allowance)
+        case let .profile(p):
+            abs(p.allowance) + (p.side == .on ? (op.tool.shape.isTapered ? op.tool.radius(atHeight: p.depth.cutDepth) : op.tool.radius) : 0)
         case let .pocket(p): abs(p.allowance)
         default: 0
         }

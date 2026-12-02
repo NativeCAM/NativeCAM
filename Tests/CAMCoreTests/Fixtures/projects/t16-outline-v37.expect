@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out Block: A contour is too short for 4 tabs [#307]
+warning: Chip load
+warning: Round the top 6 mm: Runs after “Cut out Block” has cut its part free
