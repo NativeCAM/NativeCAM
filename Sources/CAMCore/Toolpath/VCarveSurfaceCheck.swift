@@ -131,9 +131,21 @@ enum VCarveSurfaceCheck {
         return found
     }
 
+    /// Why a carve goes below its walls that's the design's, not NativeCAM's (#321): its flat (a plug's floor, S + C, or
+    /// a flat depth) is deeper than the bit's V reaches, so clearing it, the bit's side cuts the walls.
+    struct DeeperThanV: Sendable {
+        /// How deep the flat is, and how far below the material top the V reaches, mm.
+        var depth: Double
+        var reach: Double
+        /// An inlay plug (its depth is the start depth plus surface clearance).
+        var plug: Bool
+    }
+
     /// The issue a toolpath with `found` gets: an error past `errorTolerance`, a warning short of it, saying where the
-    /// worst one is, how deep, and how many places. `spacing` is the carve's sample spacing, mm.
-    static func issue(_ found: [Violation], units: LengthUnit, spacing: Double) -> (severity: Severity, message: String)? {
+    /// worst one is, how deep, and how many places. `spacing` is the carve's sample spacing, mm. With `deeperThanV` it
+    /// says the flat is deeper than the bit's V and what to change, rather than blaming NativeCAM.
+    static func issue(_ found: [Violation], units: LengthUnit, spacing: Double,
+                      deeperThanV: DeeperThanV? = nil) -> (severity: Severity, message: String)? {
         guard let worst = found.max(by: { $0.excess < $1.excess }) else { return nil }
         // Count places, not samples: a run of samples each within 1 mm of the last is one place, and so is a sample
         // within 1 mm of a place already counted (a later pass over it).
@@ -150,7 +162,13 @@ enum VCarveSurfaceCheck {
         var message = "The V-bit goes \(units.format(worst.excess)) \(units.symbol) below the carving's walls at "
             + "X\(units.format(worst.point.x)) Y\(units.format(worst.point.y))\(more), "
             + (error ? "so it would cut past the outline." : "cutting a little past the outline.")
-        if spacing > 0.5 + 1e-9 {
+        if let deep = deeperThanV {
+            let what = deep.plug ? "The plug is cut" : "The flat bottom is"
+            let change = deep.plug ? "a smaller pocket depth or surface clearance" : "a shallower flat depth"
+            message += " \(what) \(units.format(deep.depth)) \(units.symbol) deep, but the bit's V reaches only "
+                + "\(units.format(deep.reach)) \(units.symbol) below the material top, so clearing it the bit's side cuts into the walls. "
+                + "Use \(change), or a V-bit with a taller V."
+        } else if spacing > 0.5 + 1e-9 {
             message += " The sample spacing (\(units.format(spacing)) \(units.symbol)) is coarse: between samples the bit moves "
                 + "straight where the carve curves. A smaller spacing keeps it on the walls."
         } else if error {

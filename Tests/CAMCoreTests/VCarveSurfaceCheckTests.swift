@@ -129,10 +129,10 @@ struct VCarveSurfaceCheckTests {
     }
 
     /// Every saved project in the fixtures with a V-carve, the catalog's included, posts with no surface-check issue,
-    /// error or warning.
+    /// error or warning. `vcarve-too-deep-321` trips it on purpose (a flat deeper than the V; `VCarveTooDeepTests`).
     @Test func noSavedProjectTripsTheCheck() throws {
         let files = FileManager.default.enumerator(at: GoldenPostTests.fixtures, includingPropertiesForKeys: nil)!
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "nativecam" }
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "nativecam" && !$0.path.contains("/vcarve-too-deep-321/") }
         var checked = 0
         for url in files {
             guard let data = try? Data(contentsOf: url), String(decoding: data, as: UTF8.self).contains("\"vcarve\""),
