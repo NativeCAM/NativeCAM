@@ -1,0 +1,20 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out: Cuts into a clamp / keep-out zone.
+error: Cut out: The collet nut
+warning: Bowl: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Bowl: Chip load
+warning: Cut out: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Cut out: Chip load
+warning: Engrave line: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Finish medallion: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Finish medallion: Chip load
+warning: Finish medallion: Finishing reaches
+warning: Hole: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Hole: Chip load
+warning: Hole: Hole: hole is larger than the tool; choose Drill ▸ Method ▸ Helical bore, or use a pocket or inside profile, to size it.
+warning: Rough medallion: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Rough medallion: Chip load
+warning: Star – flat clearing: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Star – flat clearing: Chip load
+warning: Star: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+broken: units #304 lengths in chip-load (or template size) messages

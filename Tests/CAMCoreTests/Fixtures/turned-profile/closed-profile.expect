@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Closed profile: The profile has to be an open line along the blank; the one chosen is closed. Draw only the half-profile, from one end of the part to the other, above the blank's centreline.
+warning: Closed profile: Toolpath is empty.

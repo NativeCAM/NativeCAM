@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Inlay plug: Overlaps its pocket “Inlay pocket”, and both are included in the output. Cut the plug from a separate board: turn off Include in output for one side before exporting the other.

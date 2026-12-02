@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Bigger than the blank: The profile is bigger than the blank: it reaches
+warning: Bigger than the blank: Toolpath is empty.

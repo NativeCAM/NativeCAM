@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Big cove: '4" Cove' plunges into uncut material at the start of 1 loop.
+warning: Big cove: Chip load
+warning: Big cove: Spindle speed
+warning: Wide mill: Chip load
+broken: units #304 lengths in chip-load (or template size) messages

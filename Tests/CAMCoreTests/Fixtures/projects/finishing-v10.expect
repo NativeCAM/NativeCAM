@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Pencil: The shank of
+warning: Pencil: Depth 21.000 mm exceeds the cutting length of 1/8" Ball Nose (19.050 mm), so the shank rubs below the flutes.
+warning: Steep and shallow: Depth 29.190 mm exceeds the cutting length of 1/4" Ball Nose (19.050 mm), so the shank rubs below the flutes.
+warning: Waterline: Depth 29.230 mm exceeds the cutting length of 1/4" Ball Nose (19.050 mm), so the shank rubs below the flutes.
+broken: units #304 lengths in chip-load (or template size) messages

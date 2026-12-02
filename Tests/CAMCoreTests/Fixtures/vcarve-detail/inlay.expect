@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: V-carve sign: An inlay can't have a detail bit: its plug and pocket are cut with the same bit so their walls meet. Remove the detail bit.

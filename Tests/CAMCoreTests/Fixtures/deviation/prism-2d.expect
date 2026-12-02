@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Star: Cuts 0.0642 in into the spoilboard (material is 0.7500 in thick).
+warning: Star: Depth 0.8142 in exceeds the cutting length of 60° V-Bit 1/2" (0.4330 in), so the shank rubs below the flutes.
+warning: Star: The prism is

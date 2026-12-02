@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out side: Side B: meets through the board at
+error: Pins from B: Is on side B but cuts “Shelf pin”, a shape on side A. A toolpath only cuts shapes on its own side: copy the shape to side B (nativecam-cli flip --copy-to-other-side), or put the toolpath on side A.
+warning: Cut out side: Side B: comes within
+warning: Pins from B: Side B: No shapes selected.

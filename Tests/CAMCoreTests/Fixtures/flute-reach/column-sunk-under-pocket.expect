@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Flutes: Goes 0.9265 in down through the stock over the 3D model it follows (the flutes are 0.1000 in below the model's surface, but the wood above it isn't all cut away first): that exceeds the cutting length

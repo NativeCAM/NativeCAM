@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Dovetail: 'Dovetail' is wider at its tip than above it, so it can't step out to a finishing pass without cutting into the wall: the finishing pass was skipped.
+warning: Dovetail: 'Dovetail' is wider at its tip than above it, so it cuts in one pass at full depth: stepping down would cut into the wall above each pass. Clear the waste with an end mill first.
+warning: Dovetail: 'Dovetail' plunges into uncut material at the start of
+warning: Dovetail: Chip load
+broken: units #304 lengths in chip-load (or template size) messages

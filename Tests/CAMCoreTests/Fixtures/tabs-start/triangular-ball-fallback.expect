@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out: Depth 0.7697 in exceeds the cutting length of 1/4" Ball Nose (0.7500 in), so the shank rubs below the flutes.
+warning: Cut out: Triangular tabs need a flat-bottomed bit (end mill, bull nose or surfacing), and

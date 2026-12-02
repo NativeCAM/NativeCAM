@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out side: Refused: the cut round “Side outline (back)” comes within
+error: Two sides can't be combined with tiling yet: the dowels for the turn and the tiles' registration would fight. Turn tiling or two sides off.

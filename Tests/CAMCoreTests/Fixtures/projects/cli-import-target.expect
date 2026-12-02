@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out part: No vectors on layer “Profile”. Put vectors on it, then choose Toolpaths ▸ Recalculate All, or select vectors and click Use Selected Shapes.
+warning: Drill holes: No vectors on layer “Holes”. Put vectors on it, then choose Toolpaths ▸ Recalculate All, or select vectors and click Use Selected Shapes.
+warning: Pocket: No vectors on layer “Pocket”. Put vectors on it, then choose Toolpaths ▸ Recalculate All, or select vectors and click Use Selected Shapes.

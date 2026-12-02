@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: G-code: The program spans
+warning: Cut out sign: Material + clearance + tool stickout may exceed the Z travel
+warning: Drill mounting holes: Material + clearance + tool stickout may exceed the Z travel
+warning: Pocket plaque: Material + clearance + tool stickout may exceed the Z travel

@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Finish pit: Chip load
+warning: Finish pit: Depth 0.9197 in exceeds the cutting length of 1/4" Ball Nose (0.5000 in), so the shank rubs below the flutes.
+warning: Rough pit: Chip load
+broken: units #304 lengths in chip-load (or template size) messages

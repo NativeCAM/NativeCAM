@@ -1,0 +1,8 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file.
+error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
+warning: Plain Grbl – roughing: Chip load
+warning: Plain Grbl – roughing: The rotary axis turns at most
+warning: Plain Grbl: Chip load comes down to
+warning: Plain Grbl: The rotary axis turns at most
+broken: units #304 lengths in chip-load (or template size) messages

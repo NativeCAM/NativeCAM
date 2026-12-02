@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out: Refused: the cut round “Part” comes within
+warning: Cut out: 1 tab placed by hand is where an earlier toolpath has already cut below the tabs' top, so it's thinner than set there, or gone.

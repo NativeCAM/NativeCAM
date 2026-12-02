@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Registration holes: There's no room in the waste for the registration holes:
+warning: Rough dome: Side A: is bounded to the whole material, so side A leaves no flat face for the board to sit on when it's turned over for side B: it would rock on the dowels and side B would cut out of true. Bound it to the model or to selected vectors, leaving a frame at least one bit diameter wide round the outline.

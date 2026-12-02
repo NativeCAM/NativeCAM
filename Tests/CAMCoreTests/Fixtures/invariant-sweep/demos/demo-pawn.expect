@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Finish pawn: Chip load comes down to
+warning: Finish pawn: The rotary axis turns at most
+warning: Round to 1.55": Chip load comes down to
+warning: Round to 1.55": The rotary axis turns at most
+broken: units #304 lengths in chip-load (or template size) messages

@@ -1,0 +1,7 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Leg flutes: Goes 35.004 mm down through the stock over the 3D model it follows (the flutes are 1.500 mm below the model's surface, but the wood above it isn't cut away first), more than 1/4" Ball Nose sticks out 
+error: Leg flutes: The collet nut
+warning: Finish leg: Chip load comes down to
+warning: Finish leg: Rotary centre height + blank radius + clearance + tool stickout may exceed the Z travel
+warning: Finish leg: The rotary axis turns at most
+broken: units #304 lengths in chip-load (or template size) messages

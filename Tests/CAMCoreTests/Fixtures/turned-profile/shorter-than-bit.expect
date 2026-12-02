@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Shorter than the bit: The profile is shorter than the roughing bit's width between the clearances.
+warning: Shorter than the bit: Toolpath is empty.

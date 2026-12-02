@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out parts: Sheet 1: The collet nut (ø1.3780 in, Avid 3 HP spindle, ER20 nut, default, not measured) would hit a clamp 0.0200 in deep at X 3.0654, Y 34.7516, Z -0.7700 in (move 312; 6 moves in all).
+error: Cut out parts: Sheet 2: The collet nut (ø1.3780 in, Avid 3 HP spindle, ER20 nut, default, not measured) would hit a clamp 0.0200 in deep at X 2.7508, Y 34.5140, Z -0.7700 in (move 381; 6 moves in all).
+warning: Cut out parts: Sheet 1: Toolpath extends beyond the material edges.

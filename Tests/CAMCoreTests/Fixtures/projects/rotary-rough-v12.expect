@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Enter Held in chuck (Job Setup ▸ Rotary blank): how much of the blank's
+warning: Rough: Chip load
+warning: Rough: The allowance
+warning: Rough: The rotary axis turns at most
+broken: units #304 lengths in chip-load (or template size) messages

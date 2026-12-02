@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out: 3 tabs are cut away by the cut round another part less than two bit widths away, so they hold nothing: their parts are held by fewer tabs than set.

@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut direction: Pencil passes run along creases with the model rising on both sides, so they can't be cut climb: each is cut from whichever end is nearer, as with Both ways.
