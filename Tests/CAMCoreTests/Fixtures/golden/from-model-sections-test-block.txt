@@ -1,0 +1,11 @@
+test-block.stl, read in millimetres
+“test-block” is 200.000 × 80.000 × 19.000 mm as placed; its true size is 200.000 × 80.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 1 hole, 200.000 × 80.000 mm from (250.000, 160.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -12.000 mm: 400.0 mm² of floor, 1 region (399.0 mm²)
+Level Z -10.000 mm: 78.0 mm² of floor, 1 region (77.7 mm²)
+Level Z -6.000 mm: 480.0 mm² of floor, 1 region (478.4 mm²), open at the outline
+Level Z 0.000 mm (top): 14992.0 mm² of floor, 1 region (16000.0 mm²), open at the outline
+Hole at (430.000, 200.000): Ø 10.0000 (inscribed 9.9517) mm, 32 sides, to Z -10.000 mm, from Z 0.000 mm: a hole
+Hole at (395.000, 200.000): Ø 8.0000 (inscribed 7.9614) mm, 32 sides, through, from Z 0.000 mm: a hole

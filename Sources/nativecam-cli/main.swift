@@ -119,7 +119,7 @@ import Foundation
 //                                                      what didn't fit. Writes "<project> nested.nativecam" beside the
 //                                                      project unless -o or --in-place
 //   nativecam-cli import <project.nativecam> <file>… (-o out.nativecam | --in-place) [--units in|mm] [--layer name]
-//                     [--keep-coords | --center | --at x,y] [--sheet n] [--depth d] [--up z|y]
+//                     [--keep-coords | --center | --at x,y] [--sheet n] [--depth d | --true-size] [--up z|y]
 //                                                      add vector files (DXF, SVG, PDF, AI) and 3D models (STL, OBJ,
 //                                                      3MF, PLY, USD) as File ▸ Import does (--layer: every vector
 //                                                      shape on that layer), then have toolpaths that
@@ -1099,9 +1099,9 @@ case "nest":
 
 case "import":
     let usage = "usage: nativecam-cli import <project.nativecam> <file>… (-o out.nativecam | --in-place) [--units in|mm] [--layer name]"
-        + " [--keep-coords | --center | --at x,y] [--sheet n] [--depth d] [--up z|y]"
+        + " [--keep-coords | --center | --at x,y] [--sheet n] [--depth d | --true-size] [--up z|y]"
     let files = positionals(from: 1, valued: ["-o", "--units", "--layer", "--at", "--sheet", "--depth", "--up"],
-                            flags: ["--in-place", "--keep-coords", "--center"], usage: usage)
+                            flags: ["--in-place", "--keep-coords", "--center", "--true-size"], usage: usage)
     guard files.count >= 2 else { fail(usage) }
     let projectPath = files[0]
     // Bad flags are refused before anything is read or imported.
@@ -1132,6 +1132,10 @@ case "import":
             fail("--sheet takes a sheet from 1 to \(project.sheetCount): the job has \(counted(project.sheetCount, "sheet"))")
         }
         options.sheet = n - 1
+    }
+    if args.contains("--true-size") {
+        if args.contains("--depth") { fail("Pass --depth or --true-size, not both: --true-size carves a model to its own height.\n" + usage) }
+        options.trueSize = true
     }
     if let text = option("--depth", in: args) {
         let limit = project.stock.thickness - 0.02.inch

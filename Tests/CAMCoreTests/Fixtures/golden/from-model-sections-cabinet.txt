@@ -1,0 +1,12 @@
+cabinet-side.3mf, read in inches
+“cabinet-side” is 24.0000 × 12.0000 × 0.7500 in as placed; its true size is 24.0000 × 12.0000 × 0.7500 in; the material is 0.7500 in thick
+Outline: 1 loop, 0 holes, 24.0000 × 12.0000 in from (1.7795, 1.8740)
+Model from Z 0.0000 in to -0.7500 in
+Settings: clearance 0.0004 in, flat within 0.5°, levels within 0.0004 in
+Level Z -0.5000 in: 0.090 in² of floor, 3 regions (0.030 in², 0.030 in², 0.030 in²)
+Level Z -0.3750 in: 9.000 in² of floor, 1 region (8.991 in²), open at the outline
+Level Z -0.2500 in: 17.437 in² of floor, 1 region (26.410 in²), open at the outline
+Level Z 0.0000 in (top): 261.472 in² of floor, 1 region (288.000 in²), open at the outline
+Hole at (7.7795, 3.8740): Ø 0.1969 (inscribed 0.1952) in, 24 sides, to Z -0.5000 in, from Z 0.0000 in: a hole
+Hole at (5.7795, 3.8740): Ø 0.1969 (inscribed 0.1952) in, 24 sides, to Z -0.5000 in, from Z 0.0000 in: a hole
+Hole at (3.7795, 3.8740): Ø 0.1969 (inscribed 0.1952) in, 24 sides, to Z -0.5000 in, from Z 0.0000 in: a hole

@@ -1,0 +1,10 @@
+$ nativecam-cli import projects/cli-import-target.nativecam from-model/test-block.stl from-model/big-disc.stl --true-size -o <out>/block.nativecam
+test-block.stl: millimetres, assumed (the file carries no unit; pass --units to change it)
+  Added 3D model “test-block” on layer “Default”: 7.8740 × 3.1496 in centred at (12.0000, 9.0000), 0.7480 in deep, scale 1
+big-disc.stl: millimetres, assumed (the file carries no unit; pass --units to change it)
+  Added 3D model “big-disc” on layer “Default”: 23.6220 × 23.6220 in centred at (12.0000, 9.0000), 0.7500 in deep, scale 1
+[warning] big-disc.stl: the drawing is 23.6220 × 23.6220 in, larger than the material (24.0000 × 18.0000 in). Check its unit: was it drawn in inches (--units in)?
+No changes: every toolpath that finds its vectors by layer or kind already has them.
+Kept as chosen by hand: Hand-picked V-carve (1 vector)
+Wrote <out>/block.nativecam (format 1)
+exit 0

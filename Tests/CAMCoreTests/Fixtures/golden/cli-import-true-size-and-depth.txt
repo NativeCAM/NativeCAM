@@ -1,0 +1,4 @@
+$ nativecam-cli import projects/cli-import-target.nativecam from-model/test-block.stl --true-size --depth 0.5 -o <out>/both.nativecam
+Pass --depth or --true-size, not both: --true-size carves a model to its own height.
+usage: nativecam-cli import <project.nativecam> <file>… (-o out.nativecam | --in-place) [--units in|mm] [--layer name] [--keep-coords | --center | --at x,y] [--sheet n] [--depth d | --true-size] [--up z|y]
+exit 1
