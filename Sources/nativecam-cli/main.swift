@@ -473,6 +473,7 @@ case "post":
     }
     // One file, one per tool where the controller can't stop for a change, and on a tiled job that for each tile.
     guard var output = JobExport.files(project, job: job, airCut: airCut) else { fail(noPost) }
+    if output.files.isEmpty { fail(JobExport.nothingToCut(job)) }
     // --side A|B: a two-sided job's files for one side only (#175).
     if let text = option("--side", in: args) {
         guard project.flip != nil else { fail("--side is for a two-sided job: this one is one-sided") }

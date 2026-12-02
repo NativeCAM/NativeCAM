@@ -578,6 +578,10 @@ struct ContentView: View {
     private func export(airCut height: Double?) {
         guard let job = jobForExport(), !job.toolpaths.isEmpty else { return }
         guard let output = JobExport.files(project, job: job, airCut: height) else { return noPost() }
+        guard !output.files.isEmpty else {
+            alert = AlertInfo(title: "Can't export G-code", message: JobExport.nothingToCut(job))
+            return
+        }
         let post = output.post
         // The job's checks, then each file's own: read back against the controller, the toolpaths and the machine.
         var fileIssues: [(file: String?, issue: GCodeCheck.Issue)] = []

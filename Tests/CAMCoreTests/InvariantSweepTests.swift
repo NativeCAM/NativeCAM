@@ -210,7 +210,7 @@ struct InvariantSweepTests {
     /// the posted moves are checked against the models they follow.
     static func outcome(_ project: Project, everyPost: Bool, flippedUnits: Bool, gouges: Bool = true) -> (reported: [(Severity, String)], violations: [InvariantSweep.Violation]) {
         let job = CAMEngine.generate(project)
-        // No files: the machine has no post, or nothing on any side or sheet to cut. Reported as `post` reports it.
+        // No files: the machine has no post (nil), or nothing to cut anywhere (no files). Reported as `post` reports it.
         let output = JobExport.files(project, job: job)
         let files = output?.files ?? []
         let dialect = output?.post.dialect ?? Dialect.for(project.machine) ?? .avidMach4
@@ -222,6 +222,10 @@ struct InvariantSweepTests {
             let why = PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine."
             reported.append((.error, "G-code: " + why))
             messages.append(why)
+        } else if files.isEmpty {
+            // Nothing to cut anywhere: `post` refuses with this, and writes nothing (#305).
+            reported.append((.error, "G-code: " + JobExport.nothingToCut(job)))
+            messages.append(JobExport.nothingToCut(job))
         }
         for file in files {
             let checks = GCodeCheck.run(file.gcode, toolpaths: file.toolpaths, project: file.project, dialect: dialect)

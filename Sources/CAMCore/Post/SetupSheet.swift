@@ -940,6 +940,8 @@ public enum SetupSheet {
         var h = "<section class=\"tile\">\n<h2>Tile \(k + 1) of \(layout.count)</h2>\n<dl>\n"
         if !files.isEmpty {
             h += "<dt>File\(files.count > 1 ? "s" : "")</dt><dd>\(files.map(esc).joined(separator: "<br>"))</dd>\n"
+        } else if tps.isEmpty {
+            h += "<dt>File</dt><dd>Nothing to cut: no file</dd>\n"
         }
         h += "<dt>Before it</dt><dd>\(esc(moveText(layout, to: k, stock: stock, len: len)))</dd>\n"
         if let reg = layout.registration, !reg.holes.isEmpty {
