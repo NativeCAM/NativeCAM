@@ -144,7 +144,7 @@ enum PocketGenerator {
                 + "no cutting. Choose a larger clearance tool, or none.")
         }
         if large.shape != .flatEndMill && large.shape != .surfacing {
-            warnings.append("The clearance tool (\(label(large))) is a \(large.shape.label.lowercased()), so it leaves an uneven "
+            warnings.append("The clearance tool (\(label(large))) is \(large.shape.withArticle), so it leaves an uneven "
                 + "floor where this toolpath's tool doesn't recut it. Clear with a flat end mill.")
         }
 

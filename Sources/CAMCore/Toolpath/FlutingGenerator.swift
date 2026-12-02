@@ -28,7 +28,7 @@ enum FlutingGenerator {
         let tool = op.tool
         var warnings: [String] = []
         if !FlutingParams.suits(tool.shape) {
-            warnings.append("Fluting is meant for a ball nose, core box or V-bit; '\(tool.name)' is a \(tool.shape.label), so the "
+            warnings.append("Fluting is meant for a ball nose, core box or V-bit; '\(tool.name)' is \(tool.shape.withArticle), so the "
                 + "flutes come out square-bottomed.")
         }
         var b = ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)

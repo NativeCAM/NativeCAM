@@ -84,7 +84,7 @@ enum Rotary3DGenerator {
             warnings.append("A ball-nose bit gives a much smoother 3D finish than '\(tool.name)'.")
         default:
             if cutter.kind != .profile {
-                warnings.append("'\(tool.name)' is a \(tool.shape.label.lowercased()) whose shape 3D rotary finishing can't follow exactly, "
+                warnings.append("'\(tool.name)' is \(tool.shape.withArticle) whose shape 3D rotary finishing can't follow exactly, "
                     + "so it follows the model as if it were a flat end mill of its diameter: it never cuts into the model, but leaves "
                     + "material in hollows. Check its angle, or use a ball nose.")
             }
