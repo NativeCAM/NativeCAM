@@ -781,7 +781,7 @@ extension DeviationTarget {
                     d.unknown += grow(area, tool.diameter)
                 }
                 d.unknown += stroke(open, tool.diameter)
-            case .rounding, .rotaryFinish, .rotaryRough, .moulding:
+            case .rounding, .rotaryFinish, .rotaryRough, .moulding, .turning:
                 d.unknown.append(stockLoop)
             case .rough3D, .finish3D:
                 continue

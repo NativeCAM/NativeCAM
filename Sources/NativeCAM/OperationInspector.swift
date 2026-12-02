@@ -328,6 +328,16 @@ struct OperationInspector: View {
             RotaryFinishSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryFinish($0) }
         case let .rotaryRough(p):
             RotaryRoughSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryRough($0) }
+        case let .turning(p):
+            // The full Turned Profile inspector (the roughing bit, the canvas zones) comes with #176's app work.
+            Section("Turned Profile") {
+                LengthField(title: "Chuck clearance", mm: Binding(get: { p.chuckGap }, set: { var q = p; q.chuckClearance = max(0, $0); op.kind = .turning(q) }),
+                            units: units, help: "Gap between the chuck's jaw face and the nearest edge of the cutter")
+                LengthField(title: "Tailstock clearance", mm: Binding(get: { p.tailstockGap }, set: { var q = p; q.tailstockClearance = max(0, $0); op.kind = .turning(q) }),
+                            units: units, help: "Gap between the blank's tailstock end and the nearest edge of the cutter")
+                LabeledContent("Roughing", value: p.roughing.map { "T\($0.tool.number) \($0.tool.name)" } ?? "None")
+            }
+            RotaryFinishSection(params: p.finish, op: op, project: project, units: units) { f in var q = p; q.finish = f; op.kind = .turning(q) }
         case let .chamfer(p):
             ChamferSection(params: p, tool: op.tool, units: units, thickness: project.stock.thickness) { op.kind = .chamfer($0) }
         case let .fluting(p):

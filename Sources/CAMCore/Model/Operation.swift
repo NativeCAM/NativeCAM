@@ -1896,6 +1896,9 @@ public enum OperationKind: Hashable, Codable, Sendable {
     /// A profile vector swept along rail vectors into a 3D surface, roughed and finished with the 3D strategies.
     /// Format 22.
     case moulding(MouldingParams)
+    /// Rotary jobs: a half-profile drawn along the blank, turned into a surface of revolution and cut with 3D rotary
+    /// roughing and finishing (#176). Format 35.
+    case turning(TurningParams)
 
     public var label: String {
         switch self {
@@ -1913,6 +1916,7 @@ public enum OperationKind: Hashable, Codable, Sendable {
         case .prism: "Prism"
         case .edgeProfile: "Edge Profile"
         case .moulding: "Moulding"
+        case .turning: "Turned Profile"
         }
     }
 
@@ -1942,14 +1946,14 @@ public enum OperationKind: Hashable, Codable, Sendable {
     /// no index angles.
     public var turnsWholeBlank: Bool {
         switch self {
-        case .rounding, .rotaryFinish, .rotaryRough: true
+        case .rounding, .rotaryFinish, .rotaryRough, .turning: true
         default: false
         }
     }
 
     public var is3D: Bool {
         switch self {
-        case .rough3D, .finish3D, .rotaryFinish, .rotaryRough, .moulding: true
+        case .rough3D, .finish3D, .rotaryFinish, .rotaryRough, .moulding, .turning: true
         default: false
         }
     }
@@ -1976,7 +1980,7 @@ public enum OperationKind: Hashable, Codable, Sendable {
         case let .prism(p): p.depth.map { p.startDepth + $0 }
         // nil: the bit's whole profile, as the chip-load chart reads a form bit with no depth.
         case let .edgeProfile(p): p.depth
-        case .rough3D, .finish3D, .rounding, .rotaryFinish, .rotaryRough, .chamfer, .moulding: nil
+        case .rough3D, .finish3D, .rounding, .rotaryFinish, .rotaryRough, .chamfer, .moulding, .turning: nil
         }
     }
 }
@@ -2060,6 +2064,7 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         case let .pocket(p): p.clearanceTool
         case let .vcarve(p): (p.carveFlatDepth ?? 0) > 0 ? p.clearanceTool : nil
         case let .moulding(p): p.roughing?.tool
+        case let .turning(p): p.roughing?.tool
         default: nil
         }
     }
@@ -2084,6 +2089,7 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         case let .pocket(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
         case let .vcarve(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
         case let .moulding(p): bits = max(bits, p.roughing?.tool.requiredFormatVersion ?? 1)
+        case let .turning(p): bits = max(bits, p.roughing?.tool.requiredFormatVersion ?? 1)
         default: break
         }
         let own: Int
@@ -2104,6 +2110,7 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         case let .moulding(p):
             let turned = p.finish.cutsInChosenDirection || p.roughing.map { $0.rough3D.directionInUse != $0.rough3D.defaultDirection } == true
             own = turned ? PassDirection.formatVersion : MouldingParams.formatVersion
+        case .turning: own = TurningParams.formatVersion
         }
         return max(own, indexAngles == nil ? 1 : 3, bits)
     }

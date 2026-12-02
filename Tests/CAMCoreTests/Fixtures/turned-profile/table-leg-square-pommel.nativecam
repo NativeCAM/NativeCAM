@@ -1,0 +1,277 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 35,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Table leg",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "176C0000-0000-4000-8000-000000000002",
+      "kind" : {
+        "turning" : {
+          "_0" : {
+            "finish" : {
+              "allowance" : 0,
+              "pattern" : "spiral",
+              "sampleSpacing" : 0.25,
+              "stepoverFraction" : 0.15
+            },
+            "profileID" : "176C0000-0000-4000-8000-000000000001",
+            "roughing" : {
+              "params" : {
+                "allowance" : 0.508,
+                "pattern" : "auto",
+                "sampleSpacing" : 0.5
+              },
+              "tool" : {
+                "cornerRadius" : 0,
+                "cutting" : {
+                  "feedRate" : 5588,
+                  "plungeRate" : 1270,
+                  "spindleRPM" : 13000,
+                  "stepdown" : 4.762499999999999,
+                  "stepoverFraction" : 0.4
+                },
+                "diameter" : 6.35,
+                "fluteCount" : 2,
+                "fluteDirection" : "upcut",
+                "fluteLength" : 25.4,
+                "id" : "4E415449-5645-4341-4D00-000000000001",
+                "includedAngle" : 90,
+                "name" : "1\/4\" Upcut End Mill",
+                "notes" : "",
+                "number" : 1,
+                "shankDiameter" : 6.35,
+                "shape" : "flatEndMill",
+                "stickout" : 38.099999999999994,
+                "tipDiameter" : 0
+              }
+            }
+          }
+        }
+      },
+      "name" : "Table leg",
+      "shapeIDs" : [
+        "176C0000-0000-4000-8000-000000000001"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 15000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 19.049999999999997,
+        "id" : "4E415449-5645-4341-4D00-000000000007",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Ball Nose",
+        "notes" : "",
+        "number" : 7,
+        "shankDiameter" : 6.35,
+        "shape" : "ballNose",
+        "stickout" : 31.749999999999996,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "176C0000-0000-4000-8000-000000000001",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : 38.099999999999994,
+                  "y" : 50.8
+                },
+                {
+                  "x" : 109.21999999999998,
+                  "y" : 50.8
+                },
+                {
+                  "x" : 109.21999999999998,
+                  "y" : 45.72
+                },
+                {
+                  "x" : 116.83999999999999,
+                  "y" : 45.72
+                },
+                {
+                  "x" : 116.83999999999999,
+                  "y" : 40.64
+                },
+                {
+                  "x" : 117.26333333333332,
+                  "y" : 42.670235344869035
+                },
+                {
+                  "x" : 117.68666666666665,
+                  "y" : 43.448075655834224
+                },
+                {
+                  "x" : 118.10999999999999,
+                  "y" : 44.000104165052015
+                },
+                {
+                  "x" : 118.53333333333332,
+                  "y" : 44.42640844189963
+                },
+                {
+                  "x" : 118.95666666666665,
+                  "y" : 44.76614293930245
+                },
+                {
+                  "x" : 119.37999999999998,
+                  "y" : 45.039409051224936
+                },
+                {
+                  "x" : 119.80333333333331,
+                  "y" : 45.25802146186244
+                },
+                {
+                  "x" : 120.22666666666666,
+                  "y" : 45.42946993123688
+                },
+                {
+                  "x" : 120.64999999999999,
+                  "y" : 45.55868884968342
+                },
+                {
+                  "x" : 121.07333333333332,
+                  "y" : 45.648947549691
+                },
+                {
+                  "x" : 121.49666666666666,
+                  "y" : 45.702330381246256
+                },
+                {
+                  "x" : 121.91999999999999,
+                  "y" : 45.72
+                },
+                {
+                  "x" : 122.34333333333332,
+                  "y" : 45.702330381246256
+                },
+                {
+                  "x" : 122.76666666666665,
+                  "y" : 45.648947549691
+                },
+                {
+                  "x" : 123.18999999999998,
+                  "y" : 45.55868884968342
+                },
+                {
+                  "x" : 123.61333333333332,
+                  "y" : 45.42946993123688
+                },
+                {
+                  "x" : 124.03666666666665,
+                  "y" : 45.258021461862455
+                },
+                {
+                  "x" : 124.45999999999998,
+                  "y" : 45.03940905122495
+                },
+                {
+                  "x" : 124.88333333333331,
+                  "y" : 44.76614293930247
+                },
+                {
+                  "x" : 125.30666666666664,
+                  "y" : 44.42640844189965
+                },
+                {
+                  "x" : 125.72999999999998,
+                  "y" : 44.00010416505204
+                },
+                {
+                  "x" : 126.15333333333334,
+                  "y" : 43.448075655834224
+                },
+                {
+                  "x" : 126.57666666666667,
+                  "y" : 42.670235344869035
+                },
+                {
+                  "x" : 127,
+                  "y" : 40.64
+                },
+                {
+                  "x" : 127,
+                  "y" : 44.449999999999996
+                },
+                {
+                  "x" : 228.6,
+                  "y" : 38.099999999999994
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Profile",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 15.601024484276616,
+    "height" : 50.8,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "softwood",
+    "materialName" : "Poplar",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 19.049999999999997,
+      "diameter" : 50.8,
+      "length" : 254,
+      "shape" : "squareBar"
+    },
+    "thickness" : 25.4,
+    "width" : 254,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

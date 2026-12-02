@@ -378,6 +378,14 @@ Rotary blank, job time 0:00:25:
 
 **Check and hand over:** pass on the direction note word for word. The human has to jog the axis and confirm it before any wrapped cut. Which controllers can turn the blank, and how, is in [Machines and posts](machines-and-posts.md#the-rotary-axis). For 3D rotary work (rounding, `rotaryRough`, `rotaryFinish`), start from `examples/Demo Pawn.nativecam` or `examples/Demo Table Leg.nativecam`, and ask the human for **Held in chuck** (`stock.rotary.chuckGrip`, how much of the blank's length is in the jaws): a rotary job won't post without it, and it's never guessed. Their simulations take tens of seconds.
 
+### A turned part from a 2D profile (no mesh)
+
+1. Start from a rotary project and set `stock.rotary.chuckGrip`: ask the human how much of the blank is in the jaws. Never guess it.
+2. `nativecam-cli import profile.dxf --in-place` (or with `-o`) with the half-profile drawn on the side view: X along the blank, Y the blank's centreline plus the radius. Check the unit it prints.
+3. Add a `turning` operation (see [Project format](project-format.md)) whose `profileID` and `shapeIDs` are the imported shape, with a ball nose as its `tool` and the 1/4" end mill in `roughing` if the blank needs roughing.
+4. `nativecam-cli post` it. Refusals (crosses the axis, an undercut, bigger than the blank, into a clearance, Held in chuck not entered) exit 1 with the reason. Read every warning (a thin neck, a slender part).
+5. Hand over with: the profile's unit, the clearances, the stubs to part off, the untested status of Turned Profile on a real machine, and the jog-A-positive note.
+
 ## 7. Apply a template
 
 A template is a saved set of toolpaths that find their shapes by **layer** or **kind** in the next design.

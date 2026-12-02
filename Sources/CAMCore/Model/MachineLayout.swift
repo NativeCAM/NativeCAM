@@ -283,6 +283,8 @@ public extension Project {
                 if var t = p.clearanceTool { fix(&t); p.clearanceTool = t; operations[i].kind = .vcarve(p) }
             case var .moulding(p):
                 if var r = p.roughing { fix(&r.tool); p.roughing = r; operations[i].kind = .moulding(p) }
+            case var .turning(p):
+                if var r = p.roughing { fix(&r.tool); p.roughing = r; operations[i].kind = .turning(p) }
             default: break
             }
         }
