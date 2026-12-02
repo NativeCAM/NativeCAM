@@ -59,6 +59,13 @@ enum FlipChecks {
         var out: [JobIssue] = []
         for op in project.operations {
             for s in op.shapeIDs.compactMap({ project.shape(id: $0) }) where !s.isKeepOut && s.flipSide != op.flipSide {
+                if let model = project.sourceModel(of: s) {
+                    // A derived shape can't be copied (it follows its model): the model has to be on that side.
+                    out.append(JobIssue(.error, "Is on side \(op.flipSide.label) but cuts “\(s.name)”, made from the 3D model “\(model.name)” "
+                        + "on side \(s.flipSide.label). Put the toolpath on side \(s.flipSide.label), or place a copy of the model on side "
+                        + "\(op.flipSide.label) and run nativecam-cli from-model on it.", operation: op.name))
+                    continue
+                }
                 out.append(JobIssue(.error, "Is on side \(op.flipSide.label) but cuts “\(s.name)”, a shape on side \(s.flipSide.label). "
                     + "A toolpath only cuts shapes on its own side: copy the shape to side \(op.flipSide.label) (nativecam-cli flip "
                     + "--copy-to-other-side), or put the toolpath on side \(s.flipSide.label).", operation: op.name))

@@ -706,6 +706,46 @@ Not written: cli-off-material.dxf doesn't fit on the material in the file's coor
 
 These files are the test fixtures in `Tests/CAMCoreTests/Fixtures/import`, imported into `projects/cli-import-target.nativecam`; their full output is in `Fixtures/golden/cli-*.txt`. A toolpath whose rule finds nothing still has no vectors (`0 → 0` isn't printed: nothing changed), and `post` then warns about it, so check each toolpath you expected to pick up the import is in the list.
 
+## from-model
+
+```text
+nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]
+    [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+```
+
+2.5D from a 3D model (#180), first part: vectors that **follow a flat 3D model**, so a profile on them can't cut into it. Flat floors and holes come next.
+
+- **Outline** (`--outline`, or the default when no `--slices` are given: `--slices` alone leaves the outline out): the model's outline from above, exact, kept `--clearance` clear (0.01 mm, or 0.0004 in, by default; in display units). Unless `--vectors-only`, an outside profile through the material round it (0.02 in into the spoilboard, tabs on) with `--bit n` (a tool in the project, or the starter library; T1 by default). Through holes in the outline are cut out too.
+- **Slices** (`--slices d1,d2,…`, depths below the material top in display units): at each depth, the area with nothing of the model above it, kept the same clearance clear. Cut round a slice to its depth for a part thicker than the bit. No toolpaths are made for slices.
+- `--section` adds the true cross-section at each slice depth, as a reference vector. Where the model overhangs it (an undercut), it warns with the area: cut round the slice, not the section.
+
+The shapes go on layers `From model · Outline`, `From model · Slice <depth>` and `From model · Section <depth>`. They follow the model: move, turn, scale it or change its depth and they're worked out again (on reading, saving and generating), and so are the toolpaths on them. Running `from-model` again keeps the features already made, with their IDs and toolpaths, and adds the new ones. A slice remembers the depth it was made at. When the model changes depth the slice moves with it; running `from-model` again with that depth in `--slices` moves it back (`Moved (with its toolpaths) …`, naming the toolpaths that now cut that cross-section again) rather than adding a second. A slice still where it was made never moves: asking for another depth adds a slice. All the model's shapes keep one clearance: running it again gives every one the `--clearance` asked for (0.01 mm when none is), and says which changed. A slice's or section's name and layer follow its depth when the model changes depth (not names changed by hand), and toolpaths that find their vectors by that layer follow too. A derived shape moved, turned or scaled in the file is put back where its model has it, and `post` says so (`[info] … was put back where the model has it`): move the model instead. Two toolpaths on the same model's derived shapes aren't checked against each other as parts (both keep clear of the model and are checked against it).
+
+It prints the model's size as placed against its true size and the material, with a warning when it's scaled, carved shallower than its true height or a different thickness from the material (import it with `import --true-size` for a part's real dimensions), then each shape added or kept, and each toolpath added. Refused (exit 1, nothing written): no 3D model, several and no `--model`, a model on the rotary blank, a slice outside the model, `--section` without `--slices`.
+
+```text
+$ nativecam-cli from-model block.nativecam --outline --slices 0.25 --section -o derived.nativecam
+“test-block” is 7.8740 × 3.1496 × 0.7480 in as placed; its true size is 7.8740 × 3.1496 × 0.7480 in; the material is 0.7500 in thick
+Added “test-block outline” on layer “From model · Outline”: 2 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242); the cut keeps 0.0004 in clear of the model
+Added “test-block slice 0.2500 in down” on layer “From model · Slice 0.2500 in”: 4 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242); the cut keeps 0.0004 in clear of the model
+Added “test-block section 0.2500 in down” on layer “From model · Section 0.2500 in”: 4 loops, 7.8740 × 3.1496 in from (8.0630, 7.4252)
+Added toolpath “Cut out test-block”: an outside profile through the material with T1 1/4" Upcut End Mill, tabs on
+…
+Wrote derived.nativecam (format 37)
+```
+
+**Toolpaths on derived vectors are checked against the model** when they're generated, kind by kind:
+
+| Kinds | What happens |
+|---|---|
+| Profile, pocket, drill, V-carve, fluting, prism, moulding | Checked: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). More than 0.01 mm into the model is an error (`Cuts up to about 0.2500 in into the 3D model …`, the overcut found, not the wall's height), and `post` refuses the file; more than 0.002 mm is a warning |
+| 3D roughing, 3D finishing | Checked the same way, but these cut the model's own surface (the derived shape only bounds them), so they're allowed their path tolerance and the arc-fitting tolerance on top: 0.03 mm on Avid's Mach4 profile |
+| Chamfer, edge profile | Not checked: their job is to shape the part's edge. `post` says so (`[info] Not checked against the 3D model …`) |
+| Rounding, 3D rotary roughing and finishing, Turned Profile | Refused on derived vectors: they can't be checked (derived vectors are flat) |
+| Any kind with a form or dovetail bit | Refused: its shape can't be dropped on the model |
+
+`sim --deviation` compares such a job with the model, gouges only. `post` warns when a model with derived shapes goes below the material's bottom (the part would come out thinner than the model), and the setup sheet lists each toolpath that follows a model, what's checked and the over-size. A project with derived shapes is format 37.
+
 ## rebind
 
 ```text
@@ -766,7 +806,7 @@ Two-sided machining: the board is cut on side A, turned over onto dowels, and cu
 | `--depth d` | How far the holes go into the spoilboard (default 1/4") |
 | `--offset e` | How far in from the edges the holes go (default 1") |
 | `--limit l` | How deep into the spoilboard before it's an error (default 1/4"). Don't raise it without the human's spoilboard thickness |
-| `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored and is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
+| `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored, nor a shape derived from a model (it follows its model: copy the model and run `from-model` on the copy); each is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
 
 Lengths are in the project's units, or with `in` or `mm` after them (`--dowel 6mm`). Without `--axis`, a one-sided job is refused.
 

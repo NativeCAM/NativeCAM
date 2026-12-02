@@ -2012,7 +2012,7 @@ struct RotaryRoughSection: View {
                 ForEach(RotaryRoughParams.Pattern.allCases) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
-            .help("Auto clears each area in lines its longer way: along the blank at a square bar's corners, round it on a short band")
+            .help("Auto clears each area in lines its longer way: along the blank at a square bar's corners, round it on a short band. Around and Offset clear each layer's floor in their own way, and in lines along the blank where it rides over the model or beside a shoulder")
             LengthField(title: "Stepdown", mm: Binding(get: { p.stepdown(tool) }, set: { var q = p; q.stepdown = max(0.05, $0); set(q) }),
                         units: units, help: "How far in toward the axis each layer is from the last")
             PercentField(title: "Stepover", fraction: Binding(get: { p.stepoverFraction ?? tool.cutting.stepoverFraction },

@@ -1,0 +1,10 @@
+$ nativecam-cli from-model <out>/block.nativecam --outline --slices 0.25 --section -o <out>/derived.nativecam
+“test-block” is 7.8740 × 3.1496 × 0.7480 in as placed; its true size is 7.8740 × 3.1496 × 0.7480 in; the material is 0.7500 in thick
+Added “test-block outline” on layer “From model · Outline”: 2 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242); the cut keeps 0.0004 in clear of the model
+Added “test-block slice 0.2500 in down” on layer “From model · Slice 0.2500 in”: 4 loops, 7.8760 × 3.1516 in from (8.0620, 7.4242); the cut keeps 0.0004 in clear of the model
+Added “test-block section 0.2500 in down” on layer “From model · Section 0.2500 in”: 4 loops, 7.8740 × 3.1496 in from (8.0630, 7.4252)
+Added toolpath “Cut out test-block”: an outside profile through the material with T1 1/4" Upcut End Mill, tabs on
+No changes: every toolpath that finds its vectors by layer or kind already has them.
+Kept as chosen by hand: Hand-picked V-carve (1 vector), Cut out test-block (1 vector)
+Wrote <out>/derived.nativecam (format 37)
+exit 0
