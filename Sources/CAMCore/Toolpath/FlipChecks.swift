@@ -5,21 +5,29 @@ import Foundation
 enum FlipChecks {
     /// Errors for two sides combined with what they can't be (a rotary blank, tiling, several sheets) and for side B
     /// work in a one-sided job. Empty when there's nothing to refuse.
+    /// What two sides can't be combined with in `project`, whether or not two sides are on: a rotary blank, tiling,
+    /// several sheets. `flip` refuses with these before turning two sides on (#326), and the job refuses with them after.
+    static func conflicts(_ project: Project) -> [String] {
+        var out: [String] = []
+        if project.stock.rotary != nil {
+            out.append("Two sides can't be combined with a rotary blank: the blank turns on the axis rather than "
+                + "over onto dowels. Turn two sides off, or use flat stock.")
+        }
+        if project.tiling?.enabled == true {
+            out.append("Two sides can't be combined with tiling yet: the dowels for the turn and the tiles' "
+                + "registration would fight. Turn tiling or two sides off.")
+        }
+        if project.sheetCount > 1 {
+            out.append("Two sides can't be combined with a job nested onto several sheets yet. Nest the parts "
+                + "onto one sheet, or turn two sides off.")
+        }
+        return out
+    }
+
     static func refusals(_ project: Project) -> [JobIssue] {
         var out: [JobIssue] = []
         if project.flip != nil {
-            if project.stock.rotary != nil {
-                out.append(JobIssue(.error, "Two sides can't be combined with a rotary blank: the blank turns on the axis rather than "
-                    + "over onto dowels. Turn two sides off, or use flat stock."))
-            }
-            if project.tiling?.enabled == true {
-                out.append(JobIssue(.error, "Two sides can't be combined with tiling yet: the dowels for the turn and the tiles' "
-                    + "registration would fight. Turn tiling or two sides off."))
-            }
-            if project.sheetCount > 1 {
-                out.append(JobIssue(.error, "Two sides can't be combined with a job nested onto several sheets yet. Nest the parts "
-                    + "onto one sheet, or turn two sides off."))
-            }
+            out += conflicts(project).map { JobIssue(.error, $0) }
         } else if project.usesSideB {
             let shapes = project.shapes.filter { $0.side == .b }.count, ops = project.operations.filter { $0.side == .b }.count
             var what: [String] = []
@@ -405,4 +413,9 @@ enum FlipChecks {
             + "and side B would cut out of true. Keep side A's cuts at least \(fmt(width)) in from the edge all round, or cut "
             + "more of them from side B.")]
     }
+}
+
+public extension Project {
+    /// Why this job can't be cut on two sides (a rotary blank, tiling, several sheets); empty when it can.
+    var twoSidesConflicts: [String] { FlipChecks.conflicts(self) }
 }

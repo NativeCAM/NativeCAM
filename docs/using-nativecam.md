@@ -824,7 +824,7 @@ It's never a diagonal move and never a rapid to depth. A spin-up dwell of 0 s ge
 **Before you run it.** The file's header says this too:
 
 - After a power cut or an E-stop, re-home and check the XY zero against the setup sheet.
-- Re-zero Z with the touch plate at the tool change, even if the bit didn't change.
+- Re-zero Z with the touch plate at the tool change, even if the bit didn't change. On a rotary job, re-zero Z on the rotation axis instead, not on the blank (on the Avid, Rotary tab > Z Axis Touch).
 - Jog Z clear of the work before Cycle Start. It isn't known whether Avid's M6 macro raises Z before it moves. NativeCAM writes no `G53` moves.
 
 On a rotary job, the header gives the A reading the restart expects over the restart point.

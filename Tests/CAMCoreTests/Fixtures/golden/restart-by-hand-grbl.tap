@@ -3,7 +3,7 @@
 (Starts at toolpath 2 of 4: Pin holes @ 90deg, from its start)
 (Load T2 1/8in Upcut End Mill, the same bit)
 (After a power cut or E-stop: re-home, check XY zero on setup sheet)
-(Re-zero Z with the touch plate at the tool change, same bit or not)
+(Re-zero Z on the rotation axis at the tool change, not on the blank)
 (Jog Z clear of the work before Cycle Start)
 (The blank is turned by hand: the restart asks for 90deg first)
 (Stops over the restart point at safe Z, spindle off, to check it)
