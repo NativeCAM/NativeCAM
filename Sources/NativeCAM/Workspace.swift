@@ -823,6 +823,7 @@ final class Workspace {
             return Set(op.shapeIDs)
         }()
         let dimmed = isSimulating
+        let refusedProfiles = refusedTurningProfiles(project)
         // A rotary job's vectors are drawn on the flat design sheet, which the turning blank doesn't show.
         if showVectors && rotaryAxis == nil {
             let accent = Workspace.accent
@@ -830,7 +831,9 @@ final class Workspace {
                 let isSel = selected.contains(shape.id)
                 let isOp = opShapes.contains(shape.id)
                 let normal: SIMD4<Float> = shape.isKeepOut ? SIMD4(1, 0.35, 0.3, dimmed ? 0.4 : 0.95) : SIMD4(0.92, 0.92, 0.95, dimmed ? 0.35 : 0.9)
-                let color: SIMD4<Float> = isSel ? accent : (isOp ? SIMD4(0.6, 0.9, 1, 1) : normal)
+                // A Turned Profile's profile it refuses is drawn red, as a keep-out is, whatever's selected (#176).
+                let color: SIMD4<Float> = refusedProfiles.contains(shape.id) ? SIMD4(1, 0.25, 0.2, dimmed ? 0.5 : 1)
+                    : isSel ? accent : (isOp ? SIMD4(0.6, 0.9, 1, 1) : normal)
                 let offset = dragShapeIDs.contains(shape.id) ? (dragOffset ?? .zero) : .zero
                 let z: Float = 0.05
                 for poly in outlines(shape) {
@@ -846,6 +849,7 @@ final class Workspace {
         v += tabMarkLines(project)
         v += restAreaLines(project)
         v += wrapGuideLines(project)
+        v += turningLines(project)
         v += tileLines(project)
         v += twoSides
         v += labels
@@ -1064,6 +1068,82 @@ final class Workspace {
         dashed(s.height / 2, SIMD4(0.45, 0.85, 0.5, alpha))
         dashed(0, SIMD4(1, 0.65, 0.3, alpha))
         dashed(s.height, SIMD4(1, 0.65, 0.3, alpha))
+        return v
+    }
+
+    // MARK: Turned Profile zones (#176)
+
+    /// The profiles of enabled Turned Profiles the generated job refused.
+    private func refusedTurningProfiles(_ project: Project) -> Set<UUID> {
+        guard let job, project.stock.rotary != nil else { return [] }
+        let refused = Set(job.toolpaths.filter { !($0.errors ?? []).isEmpty }.map(\.sourceOperationID))
+        return Set(project.operations.compactMap { op -> UUID? in
+            guard op.enabled, refused.contains(op.id), case let .turning(p) = op.kind else { return nil }
+            return p.profileID
+        })
+    }
+
+    /// The Turned Profile the canvas draws zones for: the one selected, or else the one whose profile is selected, or else
+    /// the first enabled one.
+    func zonedTurning(_ project: Project) -> (op: CAMOperation, params: TurningParams)? {
+        let turnings = project.operations.compactMap { op -> (op: CAMOperation, params: TurningParams)? in
+            if case let .turning(p) = op.kind { return (op, p) } else { return nil }
+        }
+        if let id = selectedOperationID, let t = turnings.first(where: { $0.op.id == id }) { return t }
+        let shapes = Set(selectedShapeIDs)
+        return turnings.first { shapes.contains($0.params.profileID) } ?? turnings.first { $0.op.enabled }
+    }
+
+    /// On a rotary job's flat sheet with a Turned Profile: the blank's centreline, the profile mirrored below it (faint),
+    /// the part held in the jaws hatched, and each end's clearance hatched more lightly, across the blank's diameter about
+    /// the centreline. A profile that reaches into them is refused, and drawn red.
+    private func turningLines(_ project: Project) -> [LineVertex] {
+        guard showVectors, rotaryAxis == nil, let blank = project.stock.rotary, let t = zonedTurning(project) else { return [] }
+        let s = project.stock, axis = s.height / 2, r = blank.radius
+        let alpha: Float = isSimulating ? 0.35 : 0.9
+        let centre = SIMD4<Float>(0.45, 0.85, 0.5, alpha), mirror = SIMD4<Float>(0.92, 0.92, 0.95, alpha * 0.35)
+        let jaws = SIMD4<Float>(1, 0.4, 0.3, alpha * 0.8), gap = SIMD4<Float>(1, 0.75, 0.3, alpha * 0.55)
+        var v: [LineVertex] = []
+        let z: Float = 0.045
+        func line(_ a: Vec2, _ b: Vec2, _ c: SIMD4<Float>) {
+            v.append(LineVertex(SIMD3(Float(a.x), Float(a.y), z), c))
+            v.append(LineVertex(SIMD3(Float(b.x), Float(b.y), z), c))
+        }
+        // A band along the blank from `lo` to `hi`, across its diameter: its edges and 45° hatching `pitch` apart.
+        func band(_ lo: Double, _ hi: Double, _ c: SIMD4<Float>, pitch: Double) {
+            guard hi > lo + 1e-6 else { return }
+            let y0 = axis - r, y1 = axis + r
+            line(Vec2(lo, y0), Vec2(hi, y0), c)
+            line(Vec2(lo, y1), Vec2(hi, y1), c)
+            line(Vec2(lo, y0), Vec2(lo, y1), c)
+            line(Vec2(hi, y0), Vec2(hi, y1), c)
+            // Diagonals x − y = k, clipped to the band.
+            var k = lo - y1
+            while k <= hi - y0 {
+                let a = Vec2(max(lo, y0 + k), max(lo, y0 + k) - k), b = Vec2(min(hi, y1 + k), min(hi, y1 + k) - k)
+                if a.x < b.x { line(a, b, c) }
+                k += pitch
+            }
+        }
+        let pitch = max(1.5, 2 * r / 8)
+        let grip = blank.chuckGrip ?? 0
+        band(0, grip, jaws, pitch: pitch)
+        band(grip, min(blank.length, grip + t.params.chuckGap), gap, pitch: pitch * 2)
+        band(max(0, blank.length - t.params.tailstockGap), blank.length, gap, pitch: pitch * 2)
+        // The centreline, dashed, over the blank's length.
+        let dash = max(2.0, blank.length / 120)
+        var x = 0.0
+        while x < blank.length {
+            line(Vec2(x, axis), Vec2(min(x + dash, blank.length), axis), centre)
+            x += 2 * dash
+        }
+        // The profile's mirror below the centreline (or above it, for one drawn below).
+        if let shape = project.shape(id: t.params.profileID), let poly = outlines(shape).first {
+            for i in 0..<poly.segmentCount {
+                let (a, b) = poly.segment(i)
+                line(Vec2(a.x, 2 * axis - a.y), Vec2(b.x, 2 * axis - b.y), mirror)
+            }
+        }
         return v
     }
 

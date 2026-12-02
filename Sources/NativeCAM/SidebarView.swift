@@ -536,6 +536,9 @@ struct AddOperationMenu: View {
                     .help("Clear the stock round a 3D model on the blank in layers with an end mill, from a square bar or a round blank, leaving an allowance for the finish")
                 Button("3D Rotary Finishing") { add(.rotaryFinish) }
                     .help("Finish a 3D model on the blank all the way round as it turns: a ball nose follows it in a spiral, rings or passes along the blank")
+                Button("Turned Profile") { add(.turning) }
+                    .disabled(ShapeFactory.turningProfile(selected, project: project) == nil)
+                    .help("Turn the blank to a half-profile: select one open vector drawn along the blank, its height above the centreline the radius. Roughed with an end mill, then finished with a ball nose")
             }
         }
         .disabled(selected.isEmpty)
@@ -550,7 +553,7 @@ struct AddOperationMenu: View {
         }
     }
 
-    enum Kind { case profile, edgeProfile, pocket, drill, vcarve, chamfer, fluting, prism, rough3D, finish3D, moulding, rounding, rotaryFinish, rotaryRough }
+    enum Kind { case profile, edgeProfile, pocket, drill, vcarve, chamfer, fluting, prism, rough3D, finish3D, moulding, rounding, rotaryFinish, rotaryRough, turning }
 
     private func add(_ kind: Kind) {
         let shapes = kind == .rounding ? [] : workspace.selectedShapeIDs
@@ -677,7 +680,21 @@ enum ShapeFactory {
             let models = shapes.filter { project.shape(id: $0)?.modelSpec != nil }
             return CAMOperation(name: "3D Rotary Roughing", kind: .rotaryRough(RotaryRoughParams()),
                                 shapeIDs: models.isEmpty ? shapes : models, tool: endMill)
+        case .turning:
+            // The one open vector selected is the half-profile; roughed with an end mill, finished with a ball nose (#176).
+            let ball = pick({ $0.shape == .ballNose }, 7)
+            let profile = turningProfile(shapes, project: project) ?? shapes.first ?? UUID()
+            return CAMOperation(name: "Turned Profile", kind: .turning(TurningParams(profileID: profile,
+                                roughing: TurningRoughing(tool: TurningProfiles.roughingBit(library)))),
+                                shapeIDs: [profile], tool: ball)
         }
+    }
+
+    /// The selected vector a Turned Profile turns: the only open vector among `selected`, or nil when there's none or
+    /// more than one.
+    static func turningProfile(_ selected: [UUID], project: Project) -> UUID? {
+        let open = selected.compactMap { project.shape(id: $0) }.filter(TurningProfiles.isProfile)
+        return open.count == 1 ? open[0].id : nil
     }
 
     /// A moulding on the selection: the smallest open vector is the profile (the one drawn as a cross-section), the other

@@ -16,7 +16,8 @@ struct OperationInspector: View {
             Section(op.kind.label) {
                 TextField("Name", text: $op.name)
                 Toggle("Include in output", isOn: $op.enabled)
-                if op.kind.needsShapes {
+                // A Turned Profile picks its one profile in its own section, which keeps the profile and the shapes together.
+                if op.kind.needsShapes, !{ if case .turning = op.kind { true } else { false } }() {
                     VectorRows(op: $op, project: project, selected: workspace.selectedShapeIDs)
                 }
             }
@@ -336,15 +337,7 @@ struct OperationInspector: View {
         case let .rotaryRough(p):
             RotaryRoughSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryRough($0) }
         case let .turning(p):
-            // The full Turned Profile inspector (the roughing bit, the canvas zones) comes with #176's app work.
-            Section("Turned Profile") {
-                LengthField(title: "Chuck clearance", mm: Binding(get: { p.chuckGap }, set: { var q = p; q.chuckClearance = max(0, $0); op.kind = .turning(q) }),
-                            units: units, help: "Gap between the chuck's jaw face and the nearest edge of the cutter")
-                LengthField(title: "Tailstock clearance", mm: Binding(get: { p.tailstockGap }, set: { var q = p; q.tailstockClearance = max(0, $0); op.kind = .turning(q) }),
-                            units: units, help: "Gap between the blank's tailstock end and the nearest edge of the cutter")
-                LabeledContent("Roughing", value: p.roughing.map { "T\($0.tool.number) \($0.tool.name)" } ?? "None")
-            }
-            RotaryFinishSection(params: p.finish, op: op, project: project, units: units) { f in var q = p; q.finish = f; op.kind = .turning(q) }
+            TurningSection(params: p, op: $op, project: project, units: units)
         case let .chamfer(p):
             ChamferSection(params: p, tool: op.tool, units: units, thickness: project.stock.thickness) { op.kind = .chamfer($0) }
         case let .fluting(p):
@@ -1054,6 +1047,10 @@ struct RotaryFinishSection: View {
     let op: CAMOperation
     let project: Project
     let units: LengthUnit
+    /// A Turned Profile's finish: its range is the turning's own, so there's no Start or End.
+    var turning = false
+    /// The turned part's widest radius, for the angle step's default.
+    var turnedRadius: Double? = nil
     let set: (RotaryFinishParams) -> Void
 
     private func len(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
@@ -1061,6 +1058,7 @@ struct RotaryFinishSection: View {
 
     /// Where the models selected for it start and end along the blank, and the farthest they reach from the axis.
     private var extent: (minX: Double, maxX: Double, radius: Double)? {
+        if turning { return turnedRadius.map { (0, 0, $0) } }
         let e = project.shapes(for: op).compactMap(\.rotaryExtent)
         guard !e.isEmpty else { return nil }
         return (e.map(\.minX).min()!, e.map(\.maxX).max()!, e.map(\.radius).max()!)
@@ -1070,7 +1068,7 @@ struct RotaryFinishSection: View {
         let p = params
         let tool = op.tool
         let blank = project.stock.rotary
-        Section("3D Rotary Finishing") {
+        Section(turning ? "Finish" : "3D Rotary Finishing") {
             Picker("Pattern", selection: Binding(get: { p.pattern }, set: { var q = p; q.pattern = $0; set(q) })) {
                 ForEach(RotaryFinishParams.Pattern.allCases) { Text($0.label).tag($0) }
             }
@@ -1080,13 +1078,15 @@ struct RotaryFinishSection: View {
                            value: len(p.stepover(tool)))
             LabeledContent("Scallop height", value: "\(units.format(scallop(tool: tool, stepover: p.stepover(tool)), decimals: 4)) \(units.symbol)")
             LengthField(title: "Allowance", mm: Binding(get: { p.allowance }, set: { var q = p; q.allowance = max(0, $0); set(q) }), units: units,
-                        help: "Material left on the model's surface")
-            OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
-                                help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
-            OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
-                                prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
-                                help: "Where along the blank the finish ends; empty ends at the model's end, with the cutter inside the blank")
+                        help: turning ? "Material left on the turned surface" : "Material left on the model's surface")
+            if !turning {
+                OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
+                                    prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                    help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
+                OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
+                                    prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
+                                    help: "Where along the blank the finish ends; empty ends at the model's end, with the cutter inside the blank")
+            }
         }
         Section("Sampling") {
             LengthField(title: "Sample spacing", mm: Binding(get: { p.sampleSpacing }, set: { var q = p; q.sampleSpacing = max(0.02, $0); set(q) }),
@@ -1103,7 +1103,9 @@ struct RotaryFinishSection: View {
         } header: {
             Text("Layers")
         } footer: {
-            Text("A ball nose follows the model all the way round as the blank turns, never closer than the model allows. Where it's deeper than the pass depth below the stock, layers no closer to the axis than each layer's radius cut down to it first. Run a Rounding first on a square bar.")
+            Text(turning
+                 ? "The bit follows the turned surface all the way round as the blank turns, never closer than the profile allows. Where the part is deeper than the pass depth below what's left, layers cut down to it first."
+                 : "A ball nose follows the model all the way round as the blank turns, never closer than the model allows. Where it's deeper than the pass depth below the stock, layers no closer to the axis than each layer's radius cut down to it first. Run a Rounding first on a square bar.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -2073,6 +2075,9 @@ struct RotaryRoughSection: View {
     let op: CAMOperation
     let project: Project
     let units: LengthUnit
+    /// A Turned Profile's roughing: its own end mill, the profile's narrowest radius, and the turning's own range (no Start
+    /// or End).
+    var turning: (bit: Tool, narrowest: Double?)? = nil
     let set: (RotaryRoughParams) -> Void
 
     private func len(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
@@ -2080,6 +2085,7 @@ struct RotaryRoughSection: View {
 
     /// Where the models selected for it start and end along the blank, and the least they come to the axis.
     private var extent: (minX: Double, maxX: Double, narrowest: Double)? {
+        if let turning { return turning.narrowest.map { (0, 0, $0) } }
         let models = project.shapes(for: op).filter { $0.modelSpec != nil }
         let e = models.compactMap(\.rotaryExtent)
         guard !e.isEmpty else { return nil }
@@ -2089,9 +2095,9 @@ struct RotaryRoughSection: View {
 
     var body: some View {
         let p = params
-        let tool = op.tool
+        let tool = turning?.bit ?? op.tool
         let blank = project.stock.rotary
-        Section("3D Rotary Roughing") {
+        Section(turning == nil ? "3D Rotary Roughing" : "Roughing Layers") {
             Picker("Pattern", selection: Binding(get: { p.pattern }, set: { var q = p; q.pattern = $0; set(q) })) {
                 ForEach(RotaryRoughParams.Pattern.allCases) { Text($0.label).tag($0) }
             }
@@ -2109,12 +2115,14 @@ struct RotaryRoughSection: View {
                 LabeledContent("Ridges at its narrowest", value: len(RotaryRoughParams.cusp(tool, radius: max(r, tool.radius))))
                     .help("The most a flat bottom leaves standing across the round \(len(r)) from the axis, on top of the allowance; keep the allowance at least this")
             }
-            OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
-                                help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
-            OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
-                                prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
-                                help: "Where along the blank the roughing ends; empty ends at the model's end, with the cutter inside the blank")
+            if turning == nil {
+                OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
+                                    prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                    help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
+                OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
+                                    prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
+                                    help: "Where along the blank the roughing ends; empty ends at the model's end, with the cutter inside the blank")
+            }
         }
         Section {
             LengthField(title: "Sample spacing", mm: Binding(get: { p.sampleSpacing }, set: { var q = p; q.sampleSpacing = max(0.05, $0); set(q) }),
@@ -2122,7 +2130,9 @@ struct RotaryRoughSection: View {
         } header: {
             Text("Sampling")
         } footer: {
-            Text("A flat or bull-nose end mill clears the stock round the model in layers, each a stepdown nearer the axis, from a square bar or a round blank. Each layer clears only where there's material left: over a square bar's faces it skips the air, and after a Rounding it starts from the rounded size. Near the model it rides on it, no closer than the allowance. Finish with 3D Rotary Finishing.")
+            Text(turning != nil
+                 ? "The end mill clears the stock round the turned surface in layers, each a stepdown nearer the axis, leaving the allowance for the finish. Its range is the turning's own, between the clearances."
+                 : "A flat or bull-nose end mill clears the stock round the model in layers, each a stepdown nearer the axis, from a square bar or a round blank. Each layer clears only where there's material left: over a square bar's faces it skips the air, and after a Rounding it starts from the rounded size. Near the model it rides on it, no closer than the allowance. Finish with 3D Rotary Finishing.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
