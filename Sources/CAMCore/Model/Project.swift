@@ -44,8 +44,10 @@ public struct Project: Hashable, Sendable {
     /// a second side (`flip`, `DesignShape.side`, `CAMOperation.side`, `FlipSetup.formatVersion`), which an older build
     /// would cut on the first side's face. A one-sided project doesn't raise it. Format 34 adds the length of a rotary
     /// blank held in the chuck (`RotaryStock.chuckGrip`, #284), which an older build would ignore, putting X zero and every
-    /// cut that much toward the chuck, inside the jaws. A grip of 0 doesn't raise it.
-    public static let currentFormatVersion = 34
+    /// cut that much toward the chuck, inside the jaws. A grip of 0 doesn't raise it. Format 35 adds a V-carve's detail
+    /// V-bit (`VCarveParams.detailTool`), which an older build would drop and cut the job without the detail pass the setup
+    /// sheet names. A V-carve without one doesn't raise it.
+    public static let currentFormatVersion = 35
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.

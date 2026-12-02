@@ -669,9 +669,20 @@ public struct VCarveParams: Hashable, Sendable {
     /// Cut direction (`directionInUse`); nil = the default, climbing along each outline, with raster clearing
     /// zig-zag. Saved only when set; a direction other than the default is format 27.
     public var cutDirection: PassDirection?
+    /// A second, finer V-bit that follows the main bit's walls (#177): it sharpens what the main bit's flat tip leaves, the
+    /// ribbon along the bottom of each groove, the last of each corner and serif point, and the band where the main tip
+    /// hasn't reached the flat depth, cut after the main bit at the main bit's angle so it never goes below the walls
+    /// the main bit carves. It must be no blunter than the main bit. nil = none. Saved only when set, as format 35
+    /// (`detailFormatVersion`).
+    public var detailTool: Tool?
+
+    /// The format that adds a detail V-bit: a format-34 build would drop it and cut the job without the detail pass the
+    /// setup sheet names.
+    public static let detailFormatVersion = 35
 
     public init(flatDepth: Double? = nil, passDepth: Double? = nil, sampleSpacing: Double = 0.25, clearanceTool: Tool? = nil,
-                startDepth: Double = 0, inlay: VCarveInlay? = nil, flatRaster: VCarveRaster? = nil, cutDirection: PassDirection? = nil) {
+                startDepth: Double = 0, inlay: VCarveInlay? = nil, flatRaster: VCarveRaster? = nil, cutDirection: PassDirection? = nil,
+                detailTool: Tool? = nil) {
         self.flatDepth = flatDepth
         self.passDepth = passDepth
         self.sampleSpacing = sampleSpacing
@@ -680,6 +691,7 @@ public struct VCarveParams: Hashable, Sendable {
         self.inlay = inlay
         self.flatRaster = flatRaster
         self.cutDirection = cutDirection
+        self.detailTool = detailTool
     }
 
     /// Whether the V-bit clears the flats itself in raster lines, which can zig-zag.
@@ -709,8 +721,9 @@ public struct VCarveParams: Hashable, Sendable {
 
     /// The project file format these settings need: a start depth or a plug is format 6, since an older build would
     /// ignore them and carve from the surface (a plug as an ordinary V-carve of the design). A whole-board plug is
-    /// format 14: a format-13 build can't read the boundary.
+    /// format 14: a format-13 build can't read the boundary. A detail V-bit is format 35 (`detailFormatVersion`).
     public var requiredFormatVersion: Int {
+        if detailTool != nil { return Self.detailFormatVersion }
         if directionInUse != defaultDirection { return PassDirection.formatVersion }
         if inlay?.boundary == .board { return 14 }
         return startDepth > 1e-9 || isPlug ? 6 : 1
@@ -782,7 +795,7 @@ public struct VCarveRaster: Hashable, Codable, Sendable {
 
 extension VCarveParams: Codable {
     private enum CodingKeys: String, CodingKey {
-        case flatDepth, passDepth, sampleSpacing, clearanceTool, startDepth, inlay, flatRaster, cutDirection
+        case flatDepth, passDepth, sampleSpacing, clearanceTool, startDepth, inlay, flatRaster, cutDirection, detailTool
     }
 
     public init(from decoder: Decoder) throws {
@@ -795,6 +808,7 @@ extension VCarveParams: Codable {
         inlay = try c.decodeIfPresent(VCarveInlay.self, forKey: .inlay)
         flatRaster = try c.decodeIfPresent(VCarveRaster.self, forKey: .flatRaster)
         cutDirection = try c.decodeIfPresent(PassDirection.self, forKey: .cutDirection)
+        detailTool = try c.decodeIfPresent(Tool.self, forKey: .detailTool)
     }
 
     /// A start depth of 0, no inlay and ring clearing are left out, so ordinary V-carves save exactly as before.
@@ -808,6 +822,7 @@ extension VCarveParams: Codable {
         try c.encodeIfPresent(inlay, forKey: .inlay)
         try c.encodeIfPresent(flatRaster, forKey: .flatRaster)
         try c.encodeIfPresent(cutDirection, forKey: .cutDirection)
+        try c.encodeIfPresent(detailTool, forKey: .detailTool)
     }
 }
 
@@ -2064,6 +2079,15 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
+    /// The V-carve's detail V-bit (`VCarveParams.detailTool`) when it has something to cut: the main bit is a V-bit with
+    /// a wider tip than the detail bit's (a pointed main bit carves to the point already, and gets no detail pass). nil
+    /// for every other operation. The scheduler and the engine's run order read it.
+    public var detailTool: Tool? {
+        guard case let .vcarve(p) = kind, let detail = p.detailTool, tool.shape.isTapered,
+              tool.tipDiameter > detail.tipDiameter + 1e-9 else { return nil }
+        return detail
+    }
+
     /// The project file format this operation needs. Index angles are format 3: a build that reads format 2 would
     /// drop them and cut every face's shapes at one angle. Rounding is format 5 (older builds can't read it). A V-carve
     /// start depth or inlay plug is format 6 (see `VCarveParams.requiredFormatVersion`). 3D rotary finishing is format 7.
@@ -2076,13 +2100,14 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
     /// 3D finishing are format 21. Mouldings are format 22. Flutes that follow a 3D model are format 25. A profile's
     /// separate finishing pass is format 28, and its triangular or hand-placed tabs and chosen start points are format 29
     /// (`ProfileParams.requiredFormatVersion`). A drill's helical bore is format 31 (`HelixBore.formatVersion`). A bit
-    /// with its own holder, overall length or grip is format 32 (`MachineLayoutFormat`).
+    /// with its own holder, overall length or grip is format 32 (`MachineLayoutFormat`). A V-carve's detail V-bit is
+    /// format 35 (`VCarveParams.detailFormatVersion`).
     public var requiredFormatVersion: Int {
         // A bit's holder, length or grip is format 32 (`Tool.requiredFormatVersion`).
         var bits = tool.requiredFormatVersion
         switch kind {
         case let .pocket(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
-        case let .vcarve(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1)
+        case let .vcarve(p): bits = max(bits, p.clearanceTool?.requiredFormatVersion ?? 1, p.detailTool?.requiredFormatVersion ?? 1)
         case let .moulding(p): bits = max(bits, p.roughing?.tool.requiredFormatVersion ?? 1)
         default: break
         }

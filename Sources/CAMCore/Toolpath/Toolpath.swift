@@ -248,6 +248,10 @@ public struct Toolpath: Identifiable, Hashable, Codable, Sendable {
     /// macro (and its touch-off) runs once the operator has worked at the material. Side B's turn-over stop (#175): the
     /// board is turned over first, then the M6 macro asks for Z on the new top. nil or false = after.
     public var stopBeforeToolChange: Bool?
+    /// A line for the operator at this toolpath's tool change, written by the posts as a comment right after the change's
+    /// own comment, before the M6 or stop: a V-carve's detail V-bit is zeroed on the uncut material top, not in the
+    /// carving (#177). nil everywhere else.
+    public var toolChangeNote: String?
     /// What Checks notes about the toolpath as information rather than a warning (an edge profile's inside corners
     /// sharper than its bit). nil for none.
     public var notes: [String]?

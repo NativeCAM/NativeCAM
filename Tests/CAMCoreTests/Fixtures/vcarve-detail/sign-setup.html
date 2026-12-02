@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>V-carve detail: sign setup sheet</title>
+<style>
+body { font: 13px/1.4 -apple-system, "Helvetica Neue", sans-serif; color: #111; background: #fff; margin: 24px; }
+h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 15px; margin: 22px 0 6px; }
+.sub { color: #555; margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+th { font-weight: 600; background: #f4f4f4; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 0; } dt { color: #555; } dd { margin: 0; }
+.change td { background: #fff7e0; } tr.tilerow td { background: #e8f1ff; } .error { color: #b00020; } .warning { color: #8a5a00; }
+section.tile { break-before: page; margin-top: 28px; border-top: 2px solid #ccc; padding-top: 6px; }
+svg.preview { width: 100%; max-height: 520px; border: 1px solid #ddd; background: #fafafa; margin-top: 10px; }
+@media print { body { margin: 0; } h2 { break-after: avoid; } tr { break-inside: avoid; } section.tile { border-top: none; margin-top: 0; } }
+</style></head><body>
+<h1>V-carve detail: sign</h1>
+<div class="sub">Setup sheet · 2027-01-15 08:00 · Sign.tap</div>
+
+<h2>Job</h2>
+<dl>
+<dt>Machine</dt><dd>PRO6060 (5 × 5 ft), Avid Mach4, VFD spindle, Manual (M6)</dd>
+<dt>Material</dt><dd>Plywood: 125.0 mm × 70.0 mm × 19.0 mm</dd>
+<dt>XY zero</dt><dd>Lower left of the material</dd>
+<dt>Z zero</dt><dd>Material top</dd>
+<dt>Safe Z</dt><dd>12.7 mm above the material</dd>
+<dt>G-code units</dt><dd>Millimetres (G21)</dd>
+<dt>Run time</dt><dd>About 1:49</dd>
+<dt>Cutting extents</dt><dd>X 11.5 mm to 106.4 mm, Y 8.0 mm to 55.1 mm, Z -4.8 mm to 2.5 mm (work coordinates)</dd>
+</dl>
+<h2>Tools</h2>
+<table><tr><th>#</th><th>Tool</th><th>Type</th><th class="num">Diameter</th><th class="num">Cutting length</th><th class="num">Stick-out</th><th class="num">Min stick-out</th><th>Holder</th></tr>
+<tr><td>1</td><td>T6 1&quot; 90° V-bit, 0.8 mm flat</td><td>V-Bit 90°</td><td class="num">25.4 mm</td><td class="num">13.0 mm</td><td class="num">25.7 mm</td><td class="num">13.0 mm</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>2</td><td>T7 1/4&quot; 60° V-bit, 0.1 mm tip</td><td>V-Bit 60°</td><td class="num">6.3 mm</td><td class="num">10.0 mm</td><td class="num">22.7 mm</td><td class="num">10.0 mm</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+</table>
+<p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
+<p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Detail V-bits</h2>
+<ul>
+<li>V-carve sign: detail V-bit T7 1/4&quot; 60° V-bit, 0.1 mm tip (60°, tip 0.1 mm as entered) follows T6's walls, sharpening what its 0.8 mm tip leaves. Measure its tip. Re-zero Z on the uncut top, not in the carving.</li>
+</ul>
+<h2>Run order</h2>
+<table><tr><th>#</th><th>Toolpath</th><th>Tool</th><th class="num">RPM</th><th class="num">Feed</th><th class="num">Depth</th><th class="num">Time</th></tr>
+<tr class="change"><td></td><td colspan="6">Load T6 1&quot; 90° V-bit, 0.8 mm flat and zero Z (material top) before starting.</td></tr>
+<tr><td>1</td><td>V-carve sign</td><td>T6</td><td class="num">18000</td><td class="num">2000 mm/min</td><td class="num">4.5 mm</td><td class="num">0:19</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T7 1/4&quot; 60° V-bit, 0.1 mm tip and re-zero Z with the touch plate, then press Cycle Start. Detail V-bit: zero Z on the uncut material top, not in the carving.</td></tr>
+<tr><td>2</td><td>V-carve sign – detail</td><td>T7</td><td class="num">18000</td><td class="num">1200 mm/min</td><td class="num">4.8 mm</td><td class="num">0:29</td></tr>
+</table>
+</body></html>
