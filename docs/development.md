@@ -43,7 +43,7 @@ The tests run in parallel, and the time printed for each one (`passed after … 
 
 GitHub Actions runs the same script, then `swift build` for the app and the command-line tool, on every push to `main`, that is after each merge ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)). It uses GitHub's Apple-silicon macOS 26 image with Xcode 26. When a golden file differs, the run keeps the new output as a `golden-actual` download on the run's page.
 
-Pull requests get no run, since the whole suite takes about half an hour on GitHub's runners. Instead, before a pull request merges, its author merges the latest `main` into it (no rebase), runs the whole `scripts/test.sh` locally, and reports the `main` commit it tested. It merges only if `main` hasn't moved since; otherwise the author merges `main` again and re-runs the tests. If a run on `main` fails, nothing else merges until it's green again: the last-merged pull request's author fixes it forward, or that merge is reverted.
+Pull requests get only a quick check ([`.github/workflows/pr-build.yml`](../.github/workflows/pr-build.yml)): it builds the app and the command-line tool and compiles the tests, without running them, since the whole suite takes about half an hour on GitHub's runners. Instead, before a pull request merges, its author merges the latest `main` into it (no rebase), runs the whole `scripts/test.sh` locally, and reports the `main` commit it tested. It merges only if `main` hasn't moved since; otherwise the author merges `main` again and re-runs the tests. If a run on `main` fails, nothing else merges until it's green again: the last-merged pull request's author fixes it forward, or that merge is reverted.
 
 ## Golden G-code
 
