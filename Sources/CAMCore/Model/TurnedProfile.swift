@@ -94,6 +94,8 @@ public struct TurnedProfile: Sendable {
     /// mirror.
     public init(_ line: Polyline, stock: Stock, tolerance: Double, units: LengthUnit = .mm) throws(Refusal) {
         func fmt(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
+        // Positions along the blank as the G-code gives them, from X zero (#296).
+        func at(_ x: Double) -> String { fmt(stock.workAlong(x)) }
         func both(_ mm: Double) -> String {
             "\(LengthUnit.inch.format(mm)) in (\(LengthUnit.mm.format(mm)) mm)"
         }
@@ -108,7 +110,7 @@ public struct TurnedProfile: Sendable {
         let above = pts.contains { $0.y > 1e-6 }, below = pts.contains { $0.y < -1e-6 }
         if above && below {
             let cross = zip(pts, pts.dropFirst()).first { ($0.y > 0) != ($1.y > 0) }.map { $0.0.x } ?? pts[0].x
-            throw Refusal(message: "The profile crosses the blank's centreline (near X \(fmt(cross))): it would cut the part in "
+            throw Refusal(message: "The profile crosses the blank's centreline (near X \(at(cross))): it would cut the part in "
                 + "two. Draw only the half above the centreline; it must stay off the axis.")
         }
         if below { pts = pts.map { Vec2($0.x, -$0.y) } }
@@ -116,7 +118,7 @@ public struct TurnedProfile: Sendable {
         // Undercuts: a tool pointing at the axis can't reach under a profile that runs back along the blank.
         for i in 1..<pts.count where pts[i].x < pts[i - 1].x - 1e-6 {
             let back = pts[i...].prefix { $0.x < pts[i - 1].x }.map(\.x).min() ?? pts[i].x
-            throw Refusal(message: "The profile runs back along the blank between X \(fmt(back)) and \(fmt(pts[i - 1].x)): an undercut a "
+            throw Refusal(message: "The profile runs back along the blank between X \(at(back)) and \(at(pts[i - 1].x)): an undercut a "
                 + "tool pointing at the axis can't reach. Draw it so it only moves one way along the blank (straight up or down "
                 + "steps are fine).")
         }
@@ -125,7 +127,7 @@ public struct TurnedProfile: Sendable {
             throw Refusal(message: "The profile has no length along the blank: draw it with its length along X.")
         }
         if let low = pts.min(by: { $0.y < $1.y }), low.y <= 0.01 {
-            throw Refusal(message: "The profile touches the blank's centreline (at X \(fmt(low.x))): the part would come apart "
+            throw Refusal(message: "The profile touches the blank's centreline (at X \(at(low.x))): the part would come apart "
                 + "there. Keep every point of it above the axis.")
         }
         let top = pts.map(\.y).max() ?? 0
@@ -136,7 +138,7 @@ public struct TurnedProfile: Sendable {
                 + "span drawn on the faces is left square.")
         }
         if pts[0].x < -1e-6 || pts[pts.count - 1].x > blank.length + 1e-6 {
-            throw Refusal(message: "The profile runs past an end of the blank (from X \(fmt(pts[0].x)) to \(fmt(pts[pts.count - 1].x)); "
+            throw Refusal(message: "The profile runs past an end of the blank (from X \(at(pts[0].x)) to \(at(pts[pts.count - 1].x)); "
                 + "the blank is \(fmt(blank.length)) long).")
         }
         points = pts
