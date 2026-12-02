@@ -151,7 +151,17 @@ enum VCarveGenerator {
                 b.retract()
             }
         }
-        toolpaths.append(b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings))
+        var own = b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)
+        // Every position of the V-bit on or above the surface it carves (`VCarveSurfaceCheck`), give or take the
+        // generator's own small error: a regression guard.
+        if tool.shape.isTapered {
+            let found = VCarveSurfaceCheck.violations(own, regions: regions, start: start, tip: tip, tanHalfAngle: t,
+                                                      rCap: rCap, step: min(spacing, max(tip, 0.05)) / 2)
+            if let issue = VCarveSurfaceCheck.issue(found, units: context.units, spacing: spacing) {
+                if issue.severity == .error { own.errors = (own.errors ?? []) + [issue.message] } else { own.warnings.append(issue.message) }
+            }
+        }
+        toolpaths.append(own)
         return toolpaths
     }
 
