@@ -492,7 +492,7 @@ struct FlipCatalogTests {
     @Test func refusedCombinations() throws {
         let rotary = try Self.edgeCase("refuse-rotary") {
             var p = Self.shelf()
-            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch))
+            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, chuckGrip: 0))
             return p
         }
         #expect(Self.errors(CAMEngine.generate(rotary)).contains { $0.contains("Two sides can't be combined with a rotary blank") })

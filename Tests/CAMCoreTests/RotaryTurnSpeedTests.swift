@@ -118,7 +118,7 @@ struct RotaryTurnSpeedTests {
     /// The pawn's rounding asked A for up to 20,183°/min at the 1/4 in end mill's feed. Now its feed comes down near
     /// the axis to what A can keep, and the job's checks say so in inches.
     @Test func thePawnsRoundingSlowsForTheTurnSpeedAndSaysSo() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         let rounding = try #require(job.toolpaths.first)
         #expect(rounding.name.hasPrefix("Round"))
@@ -147,7 +147,7 @@ struct RotaryTurnSpeedTests {
     /// With the turn speed set, it's the limit: every posted move keeps to it, the checks give it, and the estimate
     /// still times the program as written.
     @Test func aSetTurnSpeedIsTheLimit() throws {
-        var p = Project.demoPawn()
+        var p = Project.demoPawn().heldAtJawFace()
         p.machine.rotary?.turnSpeed = 3600
         let job = CAMEngine.generate(p)
         let gcode = Self.avid(p, job.toolpaths)
@@ -213,7 +213,7 @@ struct RotaryTurnSpeedTests {
     /// A words the program is cut with, those turns included. (Six turns fewer since #51: its layers no longer start
     /// turns on from where the one before ended.)
     @Test func thePawnsExtentsGiveTheAItIsCutAt() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let gcode = Self.avid(p, CAMEngine.generate(p).toolpaths)
         let comment = try #require(Self.extentsRange(gcode))
         let posted = try #require(Self.cutRange(gcode))
@@ -238,7 +238,7 @@ struct RotaryTurnSpeedTests {
     /// A job with a rounding and a face cut after it: the range covers the face's angle as the program turns to it,
     /// whole turns on from where the rounding left the blank.
     @Test func theExtentsCoverAFaceCutAfterARounding() throws {
-        var p = RoundingTests.job { $0.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 30, length: 60)) }
+        var p = RoundingTests.job { $0.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 30, length: 60, chuckGrip: 0)) }
         let slot = DesignShape(kind: .paths([Polyline([Vec2(20, 15), Vec2(40, 15)], closed: false)]), position: .zero)
         var op = CAMOperation(name: "Slot", kind: .profile(ProfileParams(side: .on, depth: DepthSettings(cutDepth: 1))),
                               shapeIDs: [slot.id], tool: RoundingTests.lib.tool(number: 1)!)
@@ -279,7 +279,7 @@ struct RotaryTurnSpeedTests {
     /// cuts at (what the post's extents comment says) and Z from the axis, not the unrolled sheet's Y (which read
     /// "Y 0.000 in to 1459.295 in" on the pawn).
     @Test func theSetupSheetGivesTheARangeThePostCutsAt() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         let comment = try #require(Self.extentsRange(Self.avid(p, job.toolpaths)))
         let line = try #require(Self.extentsLine(SetupSheet.html(project: p, job: job)))

@@ -360,7 +360,7 @@ struct HelicalBoreCatalogTests {
             var p = Self.project("Helical bore on a rotary job", shapes: [Self.circle(1, "Hole", diameter: 0.5.inch, at: Vec2(50, 10))],
                                  ops: [Self.drill(11, "Bore", shapes: [Self.circle(1, "Hole", diameter: 0.5.inch, at: Vec2(50, 10))],
                                                   depth: 5, helix: Self.climb)])
-            p.stock.rotary = RotaryStock(shape: .cylinder, diameter: 50, length: 300)
+            p.stock.rotary = RotaryStock(shape: .cylinder, diameter: 50, length: 300, chuckGrip: 0)
             p.machine.rotary = RotaryAxis(centerHeight: 4.inch)
             return p
         }

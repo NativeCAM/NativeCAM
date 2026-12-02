@@ -6,7 +6,7 @@ import Testing
 /// turn the blank are fed in inverse time (G93), worked out from the length of the tool tip's path.
 struct RotaryWrapTests {
     static let lib = ToolLibrary.starter
-    static let dowel = RotaryStock(shape: .cylinder, diameter: 50, length: 300, layout: .wrapped)
+    static let dowel = RotaryStock(shape: .cylinder, diameter: 50, length: 300, layout: .wrapped, chuckGrip: 0)
 
     /// A wrapped job on a 50 × 300 mm dowel on Avid's Mach4 profile (mm output), with nothing on it yet.
     static func job(_ configure: (inout Project) -> Void = { _ in }) -> Project {

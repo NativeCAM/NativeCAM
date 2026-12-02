@@ -187,15 +187,16 @@ public struct RotaryFixtures: Hashable, Codable, Sendable {
         public var flatTop: Bool = false
     }
 
-    /// The parts that are measured, for a blank `length` long.
-    public func solids(blankLength length: Double) -> [Solid] {
+    /// The parts that are measured, for a blank `length` long whose jaw face is `jawFace` along it from its chuck end
+    /// (`RotaryStock.jawFace`): the chuck runs back from the jaw face, over the gripped part of the blank (#284).
+    public func solids(blankLength length: Double, jawFace: Double = 0) -> [Solid] {
         var out: [Solid] = []
         let chuck = chuckLength ?? 0
         if let d = chuckDiameter, let l = chuckLength, d > 0, l > 0 {
-            out.append(Solid(name: "chuck", x0: -l, x1: 0, radius: d / 2))
+            out.append(Solid(name: "chuck", x0: jawFace - l, x1: jawFace, radius: d / 2))
         }
         if let t = headstockTop, let l = headstockLength, t > 0, l > 0, chuckLength != nil {
-            out.append(Solid(name: "headstock", x0: -chuck - l, x1: -chuck, radius: t, flatTop: true))
+            out.append(Solid(name: "headstock", x0: jawFace - chuck - l, x1: jawFace - chuck, radius: t, flatTop: true))
         }
         guard noTailstock != true else { return out }
         let gap = centreLength ?? 0

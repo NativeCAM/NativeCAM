@@ -366,7 +366,7 @@ struct BitShapeTests {
     /// The radial simulator stamps the same profile on a rotary blank, measured out from the axis.
     @Test func theRadialSimulatorCarvesADovetailAndATaperedBall() throws {
         var stock = Stock()
-        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 50, length: 100))
+        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 50, length: 100, chuckGrip: 0))
         for t in [Self.dovetail(perSide: 10, diameter: 8, height: 8), Self.taperedBall(tipRadius: 1, perSide: 10, flute: 15, shank: 8)] {
             var sim = RadialSimulator(stock: stock, cellSize: 0.1)
             let y0 = sim.grid.centerY

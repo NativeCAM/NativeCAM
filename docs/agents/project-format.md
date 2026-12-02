@@ -102,6 +102,7 @@ What raises it, from the code:
 | 31 | A drill's `helix` (Drill ▸ Method ▸ Helical bore) |
 | 32 | A machine `layout` (spindle, clearances, gantry and Z heights), the rotary's `fixtures`, or a tool's `holder`, `overallLength` or `minimumGrip` (the collision checks) |
 | 33 | Two sides: a `flip` setup, or any shape or toolpath with `"side": "b"` |
+| 34 | A rotary blank's `chuckGrip` (Held in chuck) above 0 |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -133,7 +134,7 @@ The file follows Swift's `Codable` rules, which matter when writing it by hand:
 | `linkSafeDistance` | no (5.08) | How far links stay above the material under them |
 | `rotary` | no | A rotary blank; see below |
 
-**Rotary blank** (`stock.rotary`): `shape` (`cylinder` or `squareBar`), `diameter` (across the faces for a square bar) and `length`, all required. `layout` is optional: absent means faces (indexed), and `"wrapped"` means designs wrap round the blank. `wrapDiameter` is also optional: the diameter a wrapped design is true to size at, the blank's own by default.
+**Rotary blank** (`stock.rotary`): `shape` (`cylinder` or `squareBar`), `diameter` (across the faces for a square bar) and `length`, all required. `layout` is optional: absent means faces (indexed), and `"wrapped"` means designs wrap round the blank. `wrapDiameter` is also optional: the diameter a wrapped design is true to size at, the blank's own by default. `chuckGrip` is how much of `length` sits inside the chuck's jaws (Job Setup ▸ **Held in chuck**). `length` includes it. X zero at the chuck end is the jaw face, at `chuckGrip` along the blank, and nothing may cut between the blank's end and the jaw face plus the cutter's radius. It's a measurement of how the blank is held: **a rotary job without it is refused** (`Enter Held in chuck …`, exit 1). Never invent it: ask the human. `0` means the length starts at the jaw face, and posts as files before #284 did. More than 0 is format 34.
 
 With a rotary blank, `width`, `height` and `thickness` must describe its design sheet, or `post` refuses the job with `The material size doesn't match the rotary blank`: `width` = `length`, `height` = `diameter` (or π × wrap diameter, wrapped), and `thickness` = half of `diameter` (or of the wrap diameter, wrapped). The machine needs a `rotary` axis too. See [Machines and posts](machines-and-posts.md#the-rotary-axis) and [Workflows](workflows.md#6-a-rotary-job-indexed-and-wrapped).
 

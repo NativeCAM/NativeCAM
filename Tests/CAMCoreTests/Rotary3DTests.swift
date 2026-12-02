@@ -30,7 +30,7 @@ struct Rotary3DTests {
 
     /// A rotary job in mm on Avid's Mach4 profile: `mesh` along X in the middle of a round blank, finished with the 1/4"
     /// ball nose.
-    static func job(mesh: MeshModel, blank: RotaryStock = RotaryStock(diameter: 50, length: 140),
+    static func job(mesh: MeshModel, blank: RotaryStock = RotaryStock(diameter: 50, length: 140, chuckGrip: 0),
                     params: RotaryFinishParams = RotaryFinishParams(), tool: Tool = ball,
                     _ configure: (inout Project) -> Void = { _ in }) -> Project {
         var stock = Stock(materialName: "Maple", materialKind: .hardwood)
@@ -142,7 +142,7 @@ struct Rotary3DTests {
         let flat = ModelSpec(mesh: Self.box(), depth: 5)
         p.shapes = [DesignShape(kind: .model(flat), position: Vec2(50, 50), rotation: 30)]
         #expect(p.formatVersion == 1)
-        p.stock.setRotary(RotaryStock(diameter: 50, length: 300))
+        p.stock.setRotary(RotaryStock(diameter: 50, length: 300, chuckGrip: 0))
         p.placeModelsOnBlank()
         let shape = p.shapes[0]
         let spec = try #require(shape.modelSpec)
@@ -154,7 +154,7 @@ struct Rotary3DTests {
         #expect(p.formatVersion == 7)
         // A long model is fitted to the blank's length less the clearance at each end.
         let long = RotaryPlacement.fitScale(ModelGeometry.rotary(Self.box(), placement: RotaryPlacement(alongAxis: .y)),
-                                            blank: RotaryStock(diameter: 200, length: 30))
+                                            blank: RotaryStock(diameter: 200, length: 30, chuckGrip: 0))
         #expect(abs(long * 40 - (30 - 2 * RotaryPlacement.endClearance)) < 1e-9)
         // Back on a flat sheet it lies flat again, and the file goes back to format 3 (rotary stock, no rotary model).
         p.stock.setRotary(nil)
@@ -358,7 +358,7 @@ struct Rotary3DTests {
     /// A shallow cylinder-ish part (no layers), to look at one finishing pass on its own.
     static func shallow(_ pattern: RotaryFinishParams.Pattern, _ configure: (inout Project) -> Void = { _ in }) -> Project {
         job(mesh: turned({ 19 + 0.5 * sin($0 / 5) }, length: 60, samples: 120, segments: 180),
-            blank: RotaryStock(diameter: 42, length: 100), params: RotaryFinishParams(pattern: pattern, stepoverFraction: 0.25)) { p in
+            blank: RotaryStock(diameter: 42, length: 100, chuckGrip: 0), params: RotaryFinishParams(pattern: pattern, stepoverFraction: 0.25)) { p in
             // Slow enough for the rotary to keep up at this radius, so only the A-rate test sees the clamp.
             p.operations[0].tool.cutting.feedRate = 1500
             configure(&p)
@@ -422,7 +422,7 @@ struct Rotary3DTests {
     /// turn (it turned about 6.7 on the pawn), and still only ever one way.
     @Test(arguments: [RotaryFinishParams.Pattern.spiral, .rings])
     func eachLayerStartsAtTheNextAngle(_ pattern: RotaryFinishParams.Pattern) throws {
-        var p = Project.demoPawn()
+        var p = Project.demoPawn().heldAtJawFace()
         p.operations[1].kind = .rotaryFinish(RotaryFinishParams(pattern: pattern))
         let job = CAMEngine.generate(p)
         let finish = try #require(job.toolpaths.last)
@@ -486,7 +486,7 @@ struct Rotary3DTests {
     /// The post's inverse-time F for a known move: a quarter turn round a cylinder at one station is r·π/2 long, so F is
     /// the feed over that.
     @Test func inverseTimeMatchesTheFormulaForAKnownMove() throws {
-        let p = Self.job(mesh: Self.turned({ _ in 15 }, length: 40, samples: 8, segments: 1440), blank: RotaryStock(diameter: 32, length: 80),
+        let p = Self.job(mesh: Self.turned({ _ in 15 }, length: 40, samples: 8, segments: 1440), blank: RotaryStock(diameter: 32, length: 80, chuckGrip: 0),
                          params: RotaryFinishParams(pattern: .rings, stepoverFraction: 1)) {
             $0.machine.rotary?.turnSpeed = 1_000_000
             var t = Self.ball
@@ -527,7 +527,7 @@ struct Rotary3DTests {
         #expect(clean.isEmpty, "\(clean.map(\.message))")
         has("isn't one", .error) { $0.stock.setRotary(nil) }
         has("Starts from a square bar") { p in
-            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 42, length: 100))
+            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 42, length: 100, chuckGrip: 0))
             p.placeModelsOnBlank()
         }
         has("bigger across than the stock") { $0.shapes[0].scale = 1.2 }
@@ -544,7 +544,7 @@ struct Rotary3DTests {
         has("index angles don't apply", .error) { $0.operations[0].indexAngles = [0, 90] }
         // A rounding first takes the blank down: the finish cuts from what it leaves, and a square bar is fine.
         let rounded = Self.shallow(.spiral) { p in
-            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 42, length: 100))
+            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 42, length: 100, chuckGrip: 0))
             p.operations.insert(CAMOperation(name: "Round", kind: .rounding(RoundingParams(finishedDiameter: 40)), shapeIDs: [],
                                              tool: Self.lib.tool(number: 1)!), at: 0)
         }
@@ -563,19 +563,19 @@ struct Rotary3DTests {
         // underside is hidden behind its top.
         let profile: [(x: Double, r: Double)] = [(0, 6), (20, 6), (20, 14), (30, 14), (30, 0.001)]
         let mushroom = MeshModel.revolved(name: "Mushroom", profile: profile, segments: 64)
-        let job = CAMEngine.generate(Self.job(mesh: mushroom, blank: RotaryStock(diameter: 32, length: 80)))
+        let job = CAMEngine.generate(Self.job(mesh: mushroom, blank: RotaryStock(diameter: 32, length: 80, chuckGrip: 0)))
         let w = messages(job, .warning)
         // A solid of revolution is star-shaped about its axis: nothing hidden, even under the cap's rim.
         #expect(!w.contains { $0.contains("hidden from the tool") || $0.contains("isn't inside the model") }, "\(w)")
         // A ring round the axis (a washer standing off it) has the axis outside it.
         let washer = MeshModel.revolved(name: "Washer", profile: [(0, 8), (10, 8), (10, 14), (0, 14), (0, 8.0001)], segments: 64)
-        let jw = CAMEngine.generate(Self.job(mesh: washer, blank: RotaryStock(diameter: 32, length: 80)))
+        let jw = CAMEngine.generate(Self.job(mesh: washer, blank: RotaryStock(diameter: 32, length: 80, chuckGrip: 0)))
         #expect(messages(jw, .warning).contains { $0.contains("isn't inside the model") }, "\(messages(jw, .warning))")
         // An undercut: a bar round the axis with a second one standing off it on top, so the ray straight up leaves the
         // first, crosses the gap and goes through the second. The tool can't reach the gap's floor or the second bar's
         // underside.
         let undercut = Self.cuboids([(SIMD3(0, -3, -8), SIMD3(40, 3, 3)), (SIMD3(0, -3, 6), SIMD3(40, 3, 9))])
-        let ju = CAMEngine.generate(Self.job(mesh: undercut, blank: RotaryStock(diameter: 32, length: 80)))
+        let ju = CAMEngine.generate(Self.job(mesh: undercut, blank: RotaryStock(diameter: 32, length: 80, chuckGrip: 0)))
         #expect(messages(ju, .warning).contains { $0.contains("hidden from the tool") }, "\(messages(ju, .warning))")
     }
 
@@ -584,7 +584,7 @@ struct Rotary3DTests {
     /// A small finish for the goldens: a bead 20 mm long on a 22 mm blank, sampled coarsely so the file stays short.
     static func smallFinish() -> Project {
         let bead = turned({ 8 + 2 * sin(.pi * $0 / 20) }, length: 20, samples: 20, segments: 36)
-        return job(mesh: bead, blank: RotaryStock(diameter: 22, length: 40),
+        return job(mesh: bead, blank: RotaryStock(diameter: 22, length: 40, chuckGrip: 0),
                    params: RotaryFinishParams(stepoverFraction: 0.5, angleStep: 15, passDepth: 10))
     }
 
@@ -660,8 +660,12 @@ struct Rotary3DTests {
     }
 
     @Test func rotaryFinishSavedByFormatSevenStillDecodesAndPosts() throws {
-        let p = try GoldenPostTests.savedProject("rotary-finish-v7", make: Self.savedFinish)
-        #expect(p.formatVersion == 7)
+        let saved = try GoldenPostTests.savedProject("rotary-finish-v7", make: Self.savedFinish)
+        #expect(saved.formatVersion == 7)
+        // Saved before Held in chuck (#284): it loads, but won't post until it's entered. At 0 it posts as it did.
+        #expect(saved.stock.rotary?.chuckGrip == nil)
+        #expect(CAMEngine.generate(saved).issues.contains { $0.severity == .error && $0.message.hasPrefix("Enter Held in chuck") })
+        let p = saved.heldAtJawFace()
         #expect(p == Self.savedFinish())
         let job = CAMEngine.generate(p)
         #expect(!job.issues.contains { $0.severity == .error }, "\(job.issues.map(\.message))")
@@ -672,7 +676,7 @@ struct Rotary3DTests {
     }
 
     @Test func theDemoPawnFinishesCleanly() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         #expect(p.formatVersion == 7)
         let job = CAMEngine.generate(p)
         // The rounding slows near the axis for the rotary axis's assumed 90° a second, which the checks say, and which
@@ -710,7 +714,7 @@ struct Rotary3DTests {
     @Test func aHundredThousandTriangleModelGeneratesQuickly() throws {
         let mesh = Self.turned({ 22 + 4 * sin($0 / 9) + 1.5 * sin($0 * 1.3) }, length: 150, samples: 399, segments: 128)
         #expect(mesh.triangleCount >= 100_000)
-        let p = Self.job(mesh: mesh, blank: RotaryStock(diameter: 60, length: 200),
+        let p = Self.job(mesh: mesh, blank: RotaryStock(diameter: 60, length: 200, chuckGrip: 0),
                          params: RotaryFinishParams(stepoverFraction: 0.25 / Self.ball.diameter, sampleSpacing: 0.25, angleStep: 0.5))
         let t0 = Date()
         let job = CAMEngine.generate(p)

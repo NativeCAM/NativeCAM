@@ -161,7 +161,7 @@ enum CollisionCheck {
         }.flatMap { $0 }
 
         if let blank = stock.rotary {
-            let solids = machine.rotary?.fixtures?.solids(blankLength: blank.length) ?? []
+            let solids = machine.rotary?.fixtures?.solids(blankLength: blank.length, jawFace: blank.jawFace) ?? []
             let wrappedJob = !toolpaths.isEmpty && toolpaths.allSatisfy { $0.wrapDiameter != nil }
             let turns = toolpaths.contains { op($0)?.kind.turnsWholeBlank == true }
             var radial = wrappedJob && turns && !tiled ? RadialStock(stock: stock) : nil
@@ -564,7 +564,7 @@ enum CollisionCheck {
                 return [JobIssue(.info, "The rotary's centre height isn't measured (Machine ▸ Rotary axis), so the blank isn't checked "
                     + "against the gantry's underside.")]
             }
-            let solids = machine.rotary?.fixtures?.solids(blankLength: blank.length) ?? []
+            let solids = machine.rotary?.fixtures?.solids(blankLength: blank.length, jawFace: blank.jawFace) ?? []
             top = center + max(blank.outerRadius, solids.map(\.radius).max() ?? 0)
             what = "The top of the rotary (its blank, chuck and tailstock) is"
         } else {

@@ -89,7 +89,7 @@ struct DeviationTests {
         let grid = HeightGrid(stock: fluted.stock)
         #expect(throws: DeviationTarget.Refusal.nothing) { try DeviationTarget.build(project: fluted, job: job, grid: grid) }
         var rotary = try Self.relief()
-        rotary.stock.rotary = RotaryStock()
+        rotary.stock.rotary = RotaryStock(chuckGrip: 0)
         #expect(throws: DeviationTarget.Refusal.rotary) {
             try DeviationTarget.build(project: rotary, job: JobResult(toolpaths: [], issues: []), grid: grid)
         }

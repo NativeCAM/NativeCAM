@@ -418,7 +418,7 @@ struct HoldingTabsCatalogTests {
 
     /// Rotary jobs and the Model outline boundary are untouched: nothing to decide.
     @Test func rotaryAndModelOutlineAreUnchanged() throws {
-        let pawn = Project.demoPawn()
+        let pawn = Project.demoPawn().heldAtJawFace()
         #expect(!HoldingTabs.Job(pawn).hasStrips)
         #expect(HoldingTabs.Job(pawn).decisions.isEmpty)
         var p = Self.through()

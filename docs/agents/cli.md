@@ -64,7 +64,7 @@ $ nativecam-cli demo sign.nativecam
 Wrote sign.nativecam
 ```
 
-The rotary demos (the pawn and the table leg) aren't CLI commands. They're in [`examples/`](../../examples/) with the G-code they post.
+The rotary demos (the pawn and the table leg) aren't CLI commands. They're in [`examples/`](../../examples/) with the G-code they post. Their blanks leave **Held in chuck** (`stock.rotary.chuckGrip`) unset, since it's how the human holds the blank, so `post` refuses them until it's entered; their G-code is what they post with it at 0 (the length starting at the jaw face).
 
 ## post
 

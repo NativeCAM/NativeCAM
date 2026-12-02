@@ -74,15 +74,15 @@ enum Rotary3DRoughing {
                 + "mill and finish with the ball nose.")
         }
 
-        // How much of the blank: the model's length, keeping the cutter inside the blank's ends.
-        let R = tool.radius
-        let x0 = p.startX ?? max(cutter.minX, R)
+        // How much of the blank: the model's length, keeping the cutter clear of the jaw face and inside the blank's end.
+        let R = tool.radius, face = blank.jawFace
+        let x0 = p.startX ?? max(cutter.minX, face + R)
         let x1 = p.endX ?? min(cutter.maxX, blank.length - R)
         guard x1 > x0 + 1e-6 else {
             return stop(warnings + ["The roughing's start and end along the blank leave nothing to cut between them."])
         }
-        if p.startX == nil, cutter.minX < R - 1 {
-            warnings.append("The model starts \(len(R - cutter.minX)) too close to the chuck end of the blank for the cutter; "
+        if p.startX == nil, cutter.minX < face + R - 1 {
+            warnings.append("The model starts \(len(face + R - cutter.minX)) too close to the chuck end of the blank for the cutter; "
                 + "the roughing stops short of it. Move the model along the blank or use a longer blank.")
         }
         if p.endX == nil, cutter.maxX > blank.length - R + 1 {

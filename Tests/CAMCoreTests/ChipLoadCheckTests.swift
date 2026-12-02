@@ -105,7 +105,7 @@ struct ChipLoadCheckTests {
     @Test func theAxisLimitedRoundingIsChecked() throws {
         // The pawn's rounding: its 1/4" end mill is set inside maple's range, but near the axis the rotary axis can't
         // turn fast enough (no Turn speed set: 90° a second) and the cut slows to well under half its feed.
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         let rounding = try #require(job.toolpaths.first)
         #expect(rounding.wrapDiameter != nil)
