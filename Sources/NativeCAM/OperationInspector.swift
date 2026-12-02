@@ -328,6 +328,16 @@ struct OperationInspector: View {
             RotaryFinishSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryFinish($0) }
         case let .rotaryRough(p):
             RotaryRoughSection(params: p, op: op, project: project, units: units) { op.kind = .rotaryRough($0) }
+        case let .turning(p):
+            // The full Turned Profile inspector (the roughing bit, the canvas zones) comes with #176's app work.
+            Section("Turned Profile") {
+                LengthField(title: "Chuck clearance", mm: Binding(get: { p.chuckGap }, set: { var q = p; q.chuckClearance = max(0, $0); op.kind = .turning(q) }),
+                            units: units, help: "Gap between the chuck's jaw face and the nearest edge of the cutter")
+                LengthField(title: "Tailstock clearance", mm: Binding(get: { p.tailstockGap }, set: { var q = p; q.tailstockClearance = max(0, $0); op.kind = .turning(q) }),
+                            units: units, help: "Gap between the blank's tailstock end and the nearest edge of the cutter")
+                LabeledContent("Roughing", value: p.roughing.map { "T\($0.tool.number) \($0.tool.name)" } ?? "None")
+            }
+            RotaryFinishSection(params: p.finish, op: op, project: project, units: units) { f in var q = p; q.finish = f; op.kind = .turning(q) }
         case let .chamfer(p):
             ChamferSection(params: p, tool: op.tool, units: units, thickness: project.stock.thickness) { op.kind = .chamfer($0) }
         case let .fluting(p):
@@ -358,8 +368,9 @@ struct OperationInspector: View {
                 PercentField(title: "Stepover", fraction: Binding(get: { p.stepoverFraction ?? op.tool.cutting.stepoverFraction },
                                                                  set: { var q = p; q.stepoverFraction = $0; set(q) }))
                 OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                    prompt: units.fromMM(op.tool.radius).formatted(.number.precision(.fractionLength(0...units.displayDecimals))),
-                                    help: "Where along the blank the rounding starts; empty keeps the cutter just inside the end")
+                                    prompt: units.fromMM(blank?.firstCutterCentre(toolRadius: op.tool.radius) ?? op.tool.radius)
+                                        .formatted(.number.precision(.fractionLength(0...units.displayDecimals))),
+                                    help: "Where along the blank the rounding starts; empty keeps the cutter just clear of the chuck's jaw face")
                 OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
                                     prompt: blank.map { units.fromMM($0.length - op.tool.radius).formatted(.number.precision(.fractionLength(0...units.displayDecimals))) } ?? "",
                                     help: "Where along the blank the rounding ends; empty keeps the cutter just inside the end")
@@ -1064,8 +1075,8 @@ struct RotaryFinishSection: View {
             LengthField(title: "Allowance", mm: Binding(get: { p.allowance }, set: { var q = p; q.allowance = max(0, $0); set(q) }), units: units,
                         help: "Material left on the model's surface")
             OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { prompt(max($0.minX, tool.radius)) } ?? "",
-                                help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter inside the blank")
+                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                help: "Where along the blank the finish starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
             OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
                                 prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
                                 help: "Where along the blank the finish ends; empty ends at the model's end, with the cutter inside the blank")
@@ -2016,8 +2027,8 @@ struct RotaryRoughSection: View {
                     .help("The most a flat bottom leaves standing across the round \(len(r)) from the axis, on top of the allowance; keep the allowance at least this")
             }
             OptionalLengthField(title: "Start (X)", mm: Binding(get: { p.startX }, set: { var q = p; q.startX = $0; set(q) }), units: units,
-                                prompt: extent.map { prompt(max($0.minX, tool.radius)) } ?? "",
-                                help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter inside the blank")
+                                prompt: extent.map { e in prompt(max(e.minX, blank?.firstCutterCentre(toolRadius: tool.radius) ?? tool.radius)) } ?? "",
+                                help: "Where along the blank the roughing starts; empty starts at the model's end, with the cutter clear of the chuck's jaw face")
             OptionalLengthField(title: "End (X)", mm: Binding(get: { p.endX }, set: { var q = p; q.endX = $0; set(q) }), units: units,
                                 prompt: extent.flatMap { e in blank.map { prompt(min(e.maxX, $0.length - tool.radius)) } } ?? "",
                                 help: "Where along the blank the roughing ends; empty ends at the model's end, with the cutter inside the blank")

@@ -411,6 +411,7 @@ struct SidebarView: View {
         case .prism: "triangle"
         case .edgeProfile: "rectangle.roundedtop"
         case .moulding: "photo.artframe"
+        case .turning: "circle.and.line.horizontal"
         }
     }
 

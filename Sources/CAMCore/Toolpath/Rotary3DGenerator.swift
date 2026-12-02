@@ -110,7 +110,7 @@ enum Rotary3DGenerator {
 
         // How much of the blank: the model's length, keeping the cutter clear of the jaw face and inside the blank's end.
         let face = blank.jawFace
-        let x0 = p.startX ?? max(cutter.minX, face + tool.radius)
+        let x0 = p.startX ?? max(cutter.minX, blank.firstCutterCentre(toolRadius: tool.radius))
         let x1 = p.endX ?? min(cutter.maxX, blank.length - tool.radius)
         guard x1 > x0 + 1e-6 else {
             tp.warnings = warnings + ["The finish's start and end along the blank leave nothing to cut between them."]
@@ -567,12 +567,25 @@ enum Rotary3DGenerator {
         }
     }
 
-    /// Splits the segments between points (leads included) whose middle would dip more than `tolerance` below where
-    /// the tool has to be there, up to four times over. A stroke with a lead is cut straight on from the one before, so
-    /// the move from that one's last point to its first is checked too: a ring's step along the blank can meet a
-    /// shoulder there.
+    /// Splits the segments between points (leads included) that would dip more than `tolerance` below where the tool
+    /// has to be, up to four times over. A stroke with a lead is cut straight on from the one before, so the move from
+    /// that one's last point to its first is checked too: a ring's step along the blank can meet a shoulder there.
+    ///
+    /// A shallow segment is checked at its middle. A steep one (its radius changing by more than `steep` × the
+    /// tolerance) is checked every `tolerance` of its travel along the blank and round it, and split at its worst point, up to `steepRounds` times: a
+    /// near-vertical move climbing beside a wall would otherwise cut across the wall's corner between two points while
+    /// its middle stays clear, by up to its length along the blank (#294). So between its points a move dips no more than
+    /// about `tolerance` below the model, on a wall as on a slope.
     static func refine(_ strokes: inout [Stroke], cutter: RotaryDropCutter, material: (Double, Double) -> Double,
                        floor: Double?, tolerance: Double) {
+        let steep = 4.0, steepRounds = 10
+        func samples(_ a: Point, _ b: Point) -> Int {
+            guard abs(b.r - a.r) > steep * tolerance else { return 2 }
+            // Sideways (along the blank and round it) is what can carry the tool across a wall's corner: a move
+            // straight in toward the axis stays over the same point, whose height it never goes below.
+            let sideways = max(abs(b.x - a.x), abs(b.angle - a.angle) * max(a.r, b.r))
+            return min(128, max(2, Int((sideways / tolerance).rounded(.up))))
+        }
         for k in strokes.indices {
             let joined = strokes[k].lead != nil && k > 0 ? strokes[k - 1].points.last : nil
             let skip = joined == nil ? 0 : 1
@@ -581,22 +594,30 @@ enum Rotary3DGenerator {
             // Index of the stroke's first point in `run`, which moves as points are added in the lead.
             var firstPoint = leadCount
             var check = Array(repeating: true, count: max(0, run.count - 1))
-            for _ in 0..<4 {
+            for round in 0..<steepRounds {
                 var queries: [(x: Double, angle: Double)] = []
-                var which: [Int] = []
+                var which: [(segment: Int, t: Double)] = []
                 for i in check.indices where check[i] {
                     let a = run[i], b = run[i + 1]
-                    queries.append(((a.x + b.x) / 2, (a.angle + b.angle) / 2))
-                    which.append(i)
+                    let n = samples(a, b)
+                    // Past the fourth round only steep segments are still split, as before for the rest.
+                    if round >= 4, n == 2 { continue }
+                    for j in 1..<n {
+                        let t = Double(j) / Double(n)
+                        queries.append((a.x + (b.x - a.x) * t, a.angle + (b.angle - a.angle) * t))
+                        which.append((i, t))
+                    }
                 }
                 guard !queries.isEmpty else { break }
                 let r = cutter.tipRadii(queries)
-                var insert: [Int: Point] = [:]
-                for (n, i) in which.enumerated() {
-                    let q = queries[n]
+                var insert: [Int: (point: Point, dip: Double)] = [:]
+                for (n, w) in which.enumerated() {
+                    let q = queries[n], i = w.segment
                     var v = r[n].isFinite ? max(0, r[n]) : material(q.x, q.angle)
                     if let floor { v = max(v, floor) }
-                    if v > (run[i].r + run[i + 1].r) / 2 + tolerance { insert[i] = Point(x: q.x, angle: q.angle, r: v) }
+                    let chord = run[i].r + (run[i + 1].r - run[i].r) * w.t
+                    let dip = v - chord
+                    if dip > tolerance, dip > (insert[i]?.dip ?? -.infinity) { insert[i] = (Point(x: q.x, angle: q.angle, r: v), dip) }
                 }
                 guard !insert.isEmpty else { break }
                 var next: [Point] = []
@@ -607,7 +628,7 @@ enum Rotary3DGenerator {
                     next.append(run[i])
                     guard i < run.count - 1 else { break }
                     if let mid = insert[i] {
-                        next.append(mid)
+                        next.append(mid.point)
                         nextCheck += [true, true]
                         if i < firstPoint { newFirst += 1 }
                     } else {
@@ -716,7 +737,8 @@ enum Rotary3DGenerator {
         let u = ctx.units
         let share = Double(hidden + outside) / Double(all.count) * 100
         let percent = share < 1 ? "under 1" : "\(Int(share.rounded()))"
-        let where_ = "between X \(u.format(from)) and \(u.format(lastX)) \(u.symbol)"
+        let axis = RotaryFrame(stock: ctx.stock, machine: ctx.machine).alignment.axisName
+        let where_ = "between \(axis) \(u.format(ctx.stock.workAlong(from))) and \(u.format(ctx.stock.workAlong(lastX))) \(u.symbol)"
         if hidden >= outside {
             return ["Parts of the model are hidden from the tool behind other parts of it (undercuts a tool pointing at the axis "
                 + "can't reach), \(where_): about \(percent)% of the directions round it. The finish leaves them as the tool's shadow."]

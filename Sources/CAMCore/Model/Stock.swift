@@ -86,6 +86,13 @@ public struct RotaryStock: Hashable, Codable, Sendable {
     /// The jaw face's distance from the blank's chuck end, where the cutter has to stay clear of: `grip`.
     public var jawFace: Double { grip }
 
+    /// The first station a cutter of radius `r` can be centred at with its edge clear of the jaw face: where rounding
+    /// and 3D rotary roughing and finishing start when no Start is set, and what the inspector offers (#288).
+    public func firstCutterCentre(toolRadius r: Double) -> Double { jawFace + r }
+
+    /// The last station a cutter of radius `r` can be centred at inside the blank's tailstock end.
+    public func lastCutterCentre(toolRadius r: Double) -> Double { length - r }
+
     /// True when designs wrap around the blank rather than sit on its faces.
     public var isWrapped: Bool { layout == .wrapped }
 
@@ -255,6 +262,11 @@ public struct Stock: Hashable, Codable, Sendable {
         let z = rotary.map { p.z + $0.topRadius } ?? (zZero == .materialTop ? p.z : p.z + thickness)
         return Vec3(p.x - o.x, p.y - o.y, z)
     }
+
+    /// A position along a rotary blank (design X, from the blank's chuck end) as the G-code gives it: from X zero, the jaw
+    /// face when it's at the chuck end (`originPoint`). Every X the operator reads on the setup sheet and in the checks
+    /// counts this way, so it matches the program (#296). On a flat sheet, design X from X zero.
+    public func workAlong(_ x: Double) -> Double { x - originPoint.x }
 
     /// Inverse of `toWork`.
     public func fromWork(_ p: Vec3) -> Vec3 {

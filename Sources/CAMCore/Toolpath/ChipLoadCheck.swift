@@ -148,7 +148,8 @@ extension CAMEngine {
         let place: String
         if let d = tp.wrapDiameter {
             place = "near the axis, where the rotary axis can't turn fast enough and the feed drops to \(ctx.feed(low.feed)) "
-                + "(\(ctx.length(max(0, d / 2 + low.at.z))) from the axis, \(ctx.length(low.at.x)) along the blank)"
+                + "(\(ctx.length(max(0, d / 2 + low.at.z))) from the axis, at \(RotaryFrame(project).alignment.axisName) "
+                + "\(ctx.length(project.stock.workAlong(low.at.x))) along the blank)"
         } else if tp.loadFeeds?.varies == true {
             place = "where Adjust feeds for load slows the feed to \(ctx.feed(low.feed)) (from around X \(point(low.at.x)) Y \(point(low.at.y)) \(units.symbol))"
         } else {
