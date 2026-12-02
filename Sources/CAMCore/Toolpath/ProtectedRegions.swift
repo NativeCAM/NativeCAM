@@ -92,15 +92,57 @@ public struct ProtectedRegions: Sendable {
             ? Rect2(x: 0, y: -100_000, width: stock.width, height: 200_000) : stock.bounds
         let clipLoop = Polyline([clip.min, Vec2(clip.max.x, clip.min.y), clip.max, Vec2(clip.min.x, clip.max.y)], closed: true)
         let indexed = stock.rotary.map { !$0.isWrapped } ?? false
-        parts = project.operations.compactMap { op in
+        // Shapes more than one toolpath cuts: a profile skips the parts of another toolpath on the same shape (a rough and
+        // its finish, a chamfer on a cut-out), so the band along each of them is a part of its own (#310). The band along
+        // the other toolpath's other shapes stays a part the profile is checked against.
+        var cutBy: [UUID: Int] = [:]
+        for op in project.operations {
+            for id in Set(project.shapes(for: op).filter { !$0.isKeepOut }.map(\.id)) { cutBy[id, default: 0] += 1 }
+        }
+        parts = project.operations.map { op -> [Part] in
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
-            guard !shapes.isEmpty else { return nil }
+            guard !shapes.isEmpty else { return [] }
             let raw = Self.band(op, shapes: shapes, stock: stock, flattenTolerance: flattenTolerance, arcTolerance: arcTolerance)
-            guard !raw.isEmpty else { return nil }
+            guard !raw.isEmpty else { return [] }
             let band = Clipper.intersection(raw, [clipLoop])
-            guard !band.isEmpty else { return nil }
+            guard !band.isEmpty else { return [] }
             let faces = indexed && !op.kind.turnsWholeBlank ? Set(op.rotaryAngles.map(RotaryIndex.normalized)) : nil
-            return Part(operation: op.id, name: op.name, shapeIDs: Set(shapes.map(\.id)), faces: faces, band: band, bounds: band.bounds)
+            let shared = shapes.filter { (cutBy[$0.id] ?? 0) > 1 }
+            guard !shared.isEmpty, shapes.count > 1 else {
+                return [Part(operation: op.id, name: op.name, shapeIDs: Set(shapes.map(\.id)), faces: faces, band: band, bounds: band.bounds)]
+            }
+            // The band is made from all the shapes together (a hole drawn as a shape of its own is still a hole), then split
+            // along each shared shape's walls.
+            var made: [Part] = []
+            var rest = band
+            let reach = Self.bandWidth + Self.wallReach(op) + 0.05
+            for shape in shared.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+                let strip = Clipper.offset(shape.polylines(tolerance: flattenTolerance), delta: reach, end: .joined, arcTolerance: arcTolerance)
+                let along = Clipper.intersection(rest, strip)
+                rest = Clipper.difference(rest, minus: strip)
+                if !along.isEmpty {
+                    made.append(Part(operation: op.id, name: op.name, shapeIDs: [shape.id], faces: faces, band: along, bounds: along.bounds))
+                }
+            }
+            if !rest.isEmpty {
+                // What's left runs along the shapes no other toolpath cuts (or, if there are none, along the shared ones
+                // just past the strips).
+                let unshared = shapes.filter { (cutBy[$0.id] ?? 0) <= 1 }
+                made.append(Part(operation: op.id, name: op.name, shapeIDs: Set((unshared.isEmpty ? shapes : unshared).map(\.id)),
+                                 faces: faces, band: rest, bounds: rest.bounds))
+            }
+            return made
+        }.flatMap { $0 }
+    }
+
+    /// How far a toolpath's band can lie from its drawn walls, apart from the band's own width: its allowance, and for a
+    /// cut along the line, the bit's radius, mm.
+    static func wallReach(_ op: CAMOperation) -> Double {
+        switch op.kind {
+        case let .profile(p):
+            abs(p.allowance) + (p.side == .on ? (op.tool.shape.isTapered ? op.tool.radius(atHeight: p.depth.cutDepth) : op.tool.radius) : 0)
+        case let .pocket(p): abs(p.allowance)
+        default: 0
         }
     }
 
