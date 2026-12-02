@@ -66,6 +66,16 @@ Goldens prove a file hasn't changed, not that it's right. The invariant sweep (`
   - `g93-feed`: every `G93` move's `F` is at most `RotaryWrap.maxInverseTime`. It doesn't turn the axis faster than its turn speed, or move the tip faster than the machine's maximum feed.
   - `line-length`: no line is longer than the controller reads.
   - `header-extents`: the Mach4 header's `Program extents` agree with the feed moves in the file.
+- **No gouge in the posted file.** Each file is read back after arc fitting and rounding, and every feed move is sampled every 0.05 mm. For each toolpath that follows a model (3D roughing and finishing, mouldings, flutes on a model, and a profile round a model's outline), no sample may go more than 0.025 mm into the model's surface. The surface is the exact drop-cutter surface of the model's triangles for the toolpath's own bit and allowance, no higher than the material top. Depth is measured square to the surface: straight down overstates it on a slope, and at a wall a hair's touch would read as the wall's whole height. Where a toolpath is bounded by selected vectors, or an outside profile cuts the part out, only the model inside counts, and only where the whole bit is inside it. Rotary jobs aren't checked yet.
+  - Why 0.025 mm, a quarter of the deviation map's 0.1 mm: the finish may leave each straight move up to 0.01 mm below the surface (`refineDrops`), then drop points within another 0.01 mm (`simplify3D`). Arc fitting may dip 0.0005 mm (`ArcFitter.surfaceEpsilon`), and rounding to the file's last decimal adds up to 0.00127 mm. That sums to 0.0218 mm. Measured, every fixture's finish stays within 0.015 mm, and posting adds less than 0.001 mm.
+  - V-carves aren't held to it. Their generator's own error at the default spacing is up to 0.025 mm by design, and `VCarveSurfaceCheck` already checks every V-carve's moves against its walls.
+- **The setup sheet's X along a rotary blank** (`sheet-x`, the [#296](https://github.com/NativeCAM/NativeCAM/issues/296) class). On a rotary job:
+  - the sheet's "Cutting extents X … along the blank" must match the file's feed moves;
+  - each turned part's "from X a to b" must match its toolpath's moves, to within a bit's diameter;
+  - each part's stubs must add up to the blank's length, and the part must start where the stub showing out of the jaws ends;
+  - each 3D rotary model's X range must lie within the cut.
+
+  The tolerance is half the sheet's last digit, plus the file's last decimal, plus 0.05 mm for arcs. A sheet whose wording the check can't read fails, so the check can't go quiet.
 - **Messages in the project's units.** The job is generated twice: as saved, and again with the display units flipped. A message with a length in the other system fails (`units`). Names the project gives (tools, toolpaths, layers, the material) and quoted text are skipped, and so is a length given in both systems, such as `1.2000 in (30.480 mm)`. The other posts' `GCodeCheck` results aren't held to the sidecar: a rotary job on a Grbl post is meant to fail them.
 
 **Sidecars.** A fixture that is meant to trip warnings or errors, or that a known bug breaks, lists them in a `<fixture>.expect` file next to it. A demo's sidecar is `Fixtures/invariant-sweep/demos/<demo>.expect`. Lines starting with `#` are comments:
@@ -84,7 +94,11 @@ When the sweep finds a new failure, decide which kind it is:
 - **A real bug:** file an issue, labelled `bug` (and `safety` if it could crash, gouge or post wrong G-code). Then list it in the sidecar with the issue number. Fix it in its own PR.
 - **A wrong check:** fix the check. Never loosen one to make a fixture pass.
 
-The sweep runs one case per fixture, side by side, and adds about a minute to `scripts/test.sh`. To run it alone, use `scripts/test.sh --filter InvariantSweepTests`.
+**Every catalogue machine.** `everyCatalogueMachine` runs a sample of cases on each machine in the built-in catalogue (its default controller, keeping the case's rotary axis), posted with that machine's own post. The sample is the demo sign, the relief, both nesting demos, the pawn, a two-sided job and a stepped chamfer. What a case trips there beyond its sidecar is that machine's fallout: a small machine's travel errors, feeds over its maximum, a controller NativeCAM can't write. It's pinned in `Fixtures/invariant-sweep/machines/<machine id>.golden`. Accept an intended change with `NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests`. The golden's `#` lines are kept, and every `broken:` line in it needs one naming its issue. The gouge check is left out here: it depends on the machine only through the file's units, decimals and arc fitting, and the main sweep runs it on every case.
+
+`NATIVECAM_SWEEP_FULL=1` runs every case on every machine instead (about 37 times the main sweep's cost, so not in CI). It writes each machine's fallout to `.build/invariant-sweep-machines/<machine id>.txt`, and fails only on a `broken:` line.
+
+The sweep runs one case per fixture, side by side. On a 10-core Mac it takes about 490 CPU-seconds and 100 seconds alone, and the machine sample another 240 CPU-seconds and 50 seconds. To run it alone, use `scripts/test.sh --filter InvariantSweepTests`.
 
 ## Developer aids
 

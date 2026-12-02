@@ -78,7 +78,23 @@ public enum TurningGenerator {
         var warnings: [String] = []
         for span in profile.surfaceSpans {
             notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
-                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
+                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : ""); the bit passes \(fmt(TurnedProfile.aboveStock)) "
+                + "clear of the blank\(blank.shape == .squareBar ? "'s corners" : "") there, so stock that much oversize isn't cut.")
+        }
+        // #331: the blank entered at its measured size, off the size the profile was drawn on.
+        let faces = blank.shape == .squareBar ? "faces are" : "surface is"
+        for m in profile.measuredSpans {
+            warnings.append("The profile from \(at(m.span.lowerBound)) to \(fmt(stock.workAlong(m.span.upperBound))) is drawn "
+                + "\(fmt(m.drawn)) from the axis, but the blank's \(faces) \(fmt(blank.radius)) from it: the drawing and the blank "
+                + "you entered differ by \(fmt(abs(m.drawn - blank.radius))). It's read as drawn on the surface and left uncut"
+                + (blank.shape == .squareBar ? " (square)" : "") + ". If it's meant to be turned, draw it more than "
+                + "\(fmt(TurnedProfile.measuredSlack)) under the blank's \(blank.shape == .squareBar ? "faces" : "surface").")
+        }
+        for r in profile.nearFaceRuns {
+            warnings.append("The profile from \(at(r.span.lowerBound)) to \(fmt(stock.workAlong(r.span.upperBound))) is drawn "
+                + "\(fmt(r.drawn)) from the axis, \(fmt(blank.radius - r.drawn)) under the square bar's faces: it's turned round "
+                + "there, and the corners are cut away. If it's meant to stay square, draw it on the faces, or enter the blank's "
+                + "measured size.")
         }
         // A thin neck or a slender part flexes away from the cut or snaps: heuristics, to be tuned on real turnings.
         let neck = 3.0
@@ -142,6 +158,8 @@ public enum TurningGenerator {
             let result = Rotary3DRoughing.generate(op: roughOp, params: p, shapes: [s.shape], context: ctx)
             var tp = result.toolpath
             tp.id = VCarveGenerator.deterministicID(op.id, salt: 1)
+            // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
+            tp.operationID = op.id
             tp.name = "\(op.name) – roughing"
             tp.warnings = ownWarnings(tp.warnings, surface: s.shape)
             if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }

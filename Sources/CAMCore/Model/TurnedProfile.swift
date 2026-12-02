@@ -77,6 +77,12 @@ public struct TurnedProfile: Sendable {
     public var envelope: [Vec2]
     /// X ranges drawn on the blank's surface, left uncut (taken out to the blank's corners).
     public var surfaceSpans: [ClosedRange<Double>]
+    /// Surface spans found only by `measuredSlack` (#331): level runs drawn at the drawing's own face, which is off the
+    /// entered blank's by more than `onSurface`, with the radius they're drawn at.
+    public var measuredSpans: [(span: ClosedRange<Double>, drawn: Double)] = []
+    /// Level runs on a square bar drawn just under its faces, past `measuredSlack` but within `nearFace`: turned round
+    /// there, which loses the square (#331).
+    public var nearFaceRuns: [(span: ClosedRange<Double>, drawn: Double)] = []
     public var minX: Double { points.first?.x ?? 0 }
     public var maxX: Double { points.last?.x ?? 0 }
     public var maxRadius: Double { points.map(\.y).max() ?? 0 }
@@ -84,8 +90,20 @@ public struct TurnedProfile: Sendable {
 
     /// How close to the blank's surface a span counts as drawn on it, mm.
     public static let onSurface = 0.05
-    /// How far past the blank's outer radius the stubs and surface spans are taken, so the drop-cutter never cuts them.
-    public static let aboveStock = 0.05
+    /// How far a level run at the drawing's top may sit from the entered blank's face and still count as drawn on the
+    /// surface, mm (#331): about 1/32 in, so a blank entered at its measured size (2.010 in, 1.990 in) leaves a pommel
+    /// drawn on a 2.000 in bar's faces uncut. Erring this way leaves wood, never cuts what was drawn to stay square.
+    public static let measuredSlack = 0.8
+    /// The shortest level run `measuredSlack` applies to, mm: shorter than a pommel, longer than a bead's top chord.
+    public static let measuredRun = 3.0
+    /// Below a square bar's faces, how far a level run is warned as turning it round, mm.
+    public static let nearFace = 2.0
+    /// How far past the blank's outer radius (a square bar's corners) the stubs and surface spans are taken, so the
+    /// drop-cutter never cuts them. Both the roughing and the finish ride over them at least this far clear of the blank
+    /// as entered. It was 0.05 mm, and the finish passed that close to a square pommel's corners, so a bar a hundredth of an
+    /// inch oversize had its "uncut" corners shaved (#324). A tenth of an inch leaves a square bar up to 0.14 in oversize
+    /// across its flats (a round blank up to 0.2 in across) untouched there.
+    public static let aboveStock = 0.1 * 25.4
     /// Allowance for the mesh's single-precision vertices, mm.
     public static let floatAllowance = 1e-4
 
@@ -131,8 +149,29 @@ public struct TurnedProfile: Sendable {
                 + "there. Keep every point of it above the axis.")
         }
         let top = pts.map(\.y).max() ?? 0
-        if top > blank.radius + Self.onSurface {
-            throw Refusal(message: "The profile is bigger than the blank: it reaches \(both(top)) from the axis, and the blank's "
+        // Level runs (#331): consecutive segments rising or falling no more than `onSurface` overall, at least
+        // `measuredRun` long, as (span, the radius they're drawn at).
+        var runs: [(span: ClosedRange<Double>, drawn: Double)] = []
+        var i = 1
+        while i < pts.count {
+            var j = i, lo = min(pts[i - 1].y, pts[i].y), hi = max(pts[i - 1].y, pts[i].y)
+            guard pts[i].x > pts[i - 1].x, hi - lo <= Self.onSurface else { i += 1; continue }
+            while j + 1 < pts.count, pts[j + 1].x > pts[j].x,
+                  max(hi, pts[j + 1].y) - min(lo, pts[j + 1].y) <= Self.onSurface {
+                j += 1
+                lo = min(lo, pts[j].y)
+                hi = max(hi, pts[j].y)
+            }
+            if pts[j].x - pts[i - 1].x >= Self.measuredRun { runs.append((pts[i - 1].x...pts[j].x, (lo + hi) / 2)) }
+            i = j + 1
+        }
+        // Read as drawn on the surface: level runs at the drawing's top, its own face, within `measuredSlack` of the
+        // entered blank's.
+        let measured = runs.filter { abs($0.drawn - blank.radius) > Self.onSurface && abs($0.drawn - blank.radius) <= Self.measuredSlack
+            && top - $0.drawn <= Self.onSurface }
+        func inMeasured(_ p: Vec2) -> Bool { measured.contains { $0.span.contains(p.x) && abs(p.y - $0.drawn) <= Self.onSurface } }
+        if let over = pts.filter({ $0.y > blank.radius + Self.onSurface && !inMeasured($0) }).map(\.y).max() {
+            throw Refusal(message: "The profile is bigger than the blank: it reaches \(both(over)) from the axis, and the blank's "
                 + (blank.shape == .cylinder ? "radius" : "faces are") + " \(both(blank.radius)) from it. If it was imported, check the "
                 + "unit it was read in (a drawing in millimetres read as inches comes out 25.4 times too big). On a square bar, a "
                 + "span drawn on the faces is left square.")
@@ -152,7 +191,28 @@ public struct TurnedProfile: Sendable {
                 spans.append(pts[i - 1].x...pts[i].x)
             }
         }
-        surfaceSpans = spans
+        for run in measured {
+            if let k = spans.firstIndex(where: { $0.overlaps(run.span) }) {
+                spans[k] = min(spans[k].lowerBound, run.span.lowerBound)...max(spans[k].upperBound, run.span.upperBound)
+            } else {
+                spans.append(run.span)
+            }
+        }
+        spans.sort { $0.lowerBound < $1.lowerBound }
+        // Spans that now touch or overlap are one.
+        var merged: [ClosedRange<Double>] = []
+        for sp in spans {
+            if let last = merged.last, sp.lowerBound <= last.upperBound + 1e-9 {
+                merged[merged.count - 1] = last.lowerBound...max(last.upperBound, sp.upperBound)
+            } else {
+                merged.append(sp)
+            }
+        }
+        surfaceSpans = merged
+        measuredSpans = measured
+        if blank.shape == .squareBar {
+            nearFaceRuns = runs.filter { blank.radius - $0.drawn > Self.measuredSlack && blank.radius - $0.drawn <= Self.nearFace }
+        }
         envelope = Self.upperEnvelope(pts, grownBy: tolerance)
     }
 
@@ -326,7 +386,9 @@ public struct TurnedProfile: Sendable {
     public func mesh(blank: RotaryStock, tolerance: Double, name: String, dip: Double = 0, inscribed: Bool = false,
                      segments forced: Int? = nil) -> MeshModel {
         let profile = meshProfile(blank: blank)
-        let n = forced ?? Self.segments(maxRadius: profile.map(\.r).max() ?? 1, tolerance: tolerance)
+        // The facets' tolerance matters where the cutter cuts: no farther out than the blank's corners. The stubs and spans,
+        // `aboveStock` past them, only have to stay outside the blank.
+        let n = forced ?? Self.segments(maxRadius: blank.outerRadius, tolerance: tolerance)
         let grow = inscribed ? 1 : 1 / cos(Double.pi / Double(n))
         let pad = inscribed ? 0 : Self.floatAllowance + max(0, dip)
         return MeshModel.revolvedSurface(name: name, profile: profile.map { ($0.x, ($0.r + pad) * grow) }, segments: n)

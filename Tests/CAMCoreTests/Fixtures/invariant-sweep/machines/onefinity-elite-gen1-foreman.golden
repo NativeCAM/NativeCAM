@@ -1,0 +1,7 @@
+# Invariant sweep (#303): what Onefinity Elite Gen 1 Foreman trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "The file has 0 cutting moves" after a refused rotary job: #318.
+# "the Custom work area": #319.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-pawn | error: G-code: The file has 0 cutting moves and dwells, but the toolpaths have 6776.
+demo: demo-pawn | error: Masso has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
