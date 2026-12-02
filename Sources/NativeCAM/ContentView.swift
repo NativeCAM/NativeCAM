@@ -77,6 +77,13 @@ struct ContentView: View {
             workspace.viewPreset = .iso
         }
         .onChange(of: document.project) { _, new in
+            // Shapes derived from a 3D model follow it as it's moved or resized (#180); the refresh changes nothing the
+            // second time round.
+            let refreshed = new.refreshingDerived()
+            if refreshed != new {
+                document.project = refreshed
+                return
+            }
             workspace.rebuildVectorLines(new) // outlines follow edits instantly; toolpaths catch up in the background
             workspace.regenerate(new)
         }
