@@ -3,4 +3,3 @@ error: Leg flutes: The collet nut
 warning: Finish leg: Chip load comes down to
 warning: Finish leg: Rotary centre height + blank radius + clearance + tool stickout may exceed the Z travel
 warning: Finish leg: The rotary axis turns at most
-broken: units #304 lengths in chip-load (or template size) messages

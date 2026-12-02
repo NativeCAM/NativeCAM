@@ -2,4 +2,3 @@
 error: Finish dome: The collet nut
 warning: Finish dome: Chip load
 warning: Finish dome: Depth 19.721 mm exceeds the cutting length of 1/4" Ball Nose (12.700 mm), so the shank rubs below the flutes.
-broken: units #304 lengths in chip-load (or template size) messages

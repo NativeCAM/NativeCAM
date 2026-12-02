@@ -4,4 +4,3 @@ error: Cut out square: Refused: the cut round “Square” comes within
 warning: Cut out medallion: Chip load
 warning: Cut out square: Chip load
 warning: Rough medallion: Chip load
-broken: units #304 lengths in chip-load (or template size) messages

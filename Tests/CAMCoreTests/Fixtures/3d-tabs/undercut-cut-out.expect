@@ -3,4 +3,3 @@ warning: Cut out medallion: '1/2" dovetail' is wider at its tip than above it, s
 warning: Cut out medallion: '1/2" dovetail' is wider at its tip than above it, so it cuts in one pass at full depth: stepping down would cut into the wall above each pass.
 warning: Cut out medallion: '1/2" dovetail' plunges into uncut material at the start of 1 loop.
 warning: Rough medallion: Chip load
-broken: units #304 lengths in chip-load (or template size) messages

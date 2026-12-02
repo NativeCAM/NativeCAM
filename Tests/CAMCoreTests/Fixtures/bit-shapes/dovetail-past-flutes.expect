@@ -3,4 +3,3 @@ warning: Too deep: 'Dovetail' is wider at its tip than above it, so it cuts in o
 warning: Too deep: 'Dovetail' plunges into uncut material at the start of
 warning: Too deep: Chip load
 warning: Too deep: Depth 16.000 mm exceeds the cutting length of Dovetail (12.700 mm), so the shank rubs below the flutes.
-broken: units #304 lengths in chip-load (or template size) messages

@@ -3,4 +3,3 @@ warning: Bead: 'Custom profile bit' is wider at its tip than above it, so it can
 warning: Bead: 'Custom profile bit' is wider at its tip than above it, so it cuts in one pass at full depth: stepping down would cut into the wall above each pass. Clear the waste with an end mill first.
 warning: Bead: 'Custom profile bit' plunges into uncut material at the start of
 warning: Bead: Chip load
-broken: units #304 lengths in chip-load (or template size) messages

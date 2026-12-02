@@ -2,4 +2,3 @@
 warning: Light roundover: '1-1/2" Roundover' plunges into uncut material at the start of 1 loop.
 warning: Light roundover: Chip load
 warning: Light roundover: Spindle speed
-broken: units #304 lengths in chip-load (or template size) messages

@@ -4,4 +4,3 @@ warning: Dovetail pin: 'Dovetail' plunges into uncut material at the start of
 warning: Dovetail pin: Chip load
 warning: Flute: Chip load
 warning: Round over: Chip load
-broken: units #304 lengths in chip-load (or template size) messages
