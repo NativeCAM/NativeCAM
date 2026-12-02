@@ -213,7 +213,7 @@ struct HolderCollisionCatalogTests {
     /// A spool turned from a 4" blank: collars 90 mm across at each end and a 1" neck between them.
     static func spool(_ name: String, rough: Bool, finishStickout: Double, fixtures: RotaryFixtures? = nil, start: Double = 20) -> Project {
         var stock = Stock(materialName: "Poplar", materialKind: .softwood)
-        stock.setRotary(RotaryStock(diameter: 4.inch, length: 220))
+        stock.setRotary(RotaryStock(diameter: 4.inch, length: 220, chuckGrip: 0))
         var machine = MachineProfile.avidPRO6060
         machine.rotary = RotaryAxis(centerHeight: nil)
         machine.rotary?.fixtures = fixtures

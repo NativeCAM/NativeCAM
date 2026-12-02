@@ -278,7 +278,7 @@ struct Rough3DAdaptiveCatalogTests {
     static func rotary(wrapped: Bool) -> Project {
         var p = Self.dishJob(.adaptive, name: wrapped ? "Adaptive 3D roughing, wrapped (refused)" : "Adaptive 3D roughing, rotary (refused)")
         p.machine.rotary = RotaryAxis(centerHeight: 4.inch)
-        p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 3.inch, length: 8.inch, layout: wrapped ? .wrapped : nil))
+        p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 3.inch, length: 8.inch, layout: wrapped ? .wrapped : nil, chuckGrip: 0))
         return p
     }
 

@@ -100,7 +100,7 @@ struct TilingTests {
 
     @Test func rotaryJobsCantBeTiled() {
         var p = Self.longBoard()
-        p.stock.setRotary(RotaryStock(diameter: 2.inch, length: 12.inch))
+        p.stock.setRotary(RotaryStock(diameter: 2.inch, length: 12.inch, chuckGrip: 0))
         p.machine.rotary = RotaryAxis()
         #expect(TileLayout(p) == nil)
         let job = CAMEngine.generate(p)

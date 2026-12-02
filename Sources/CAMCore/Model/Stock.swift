@@ -57,15 +57,34 @@ public struct RotaryStock: Hashable, Codable, Sendable {
     /// Wrapped jobs: the diameter the flat design wraps around, where it comes out true to size, mm. nil = the
     /// blank's diameter; set it to the finished size when the blank is rounded down first.
     public var wrapDiameter: Double?
+    /// How much of `length` sits inside the chuck's jaws, mm (Job Setup ▸ Held in chuck); nil until it's entered.
+    /// `length` counts the gripped part, so the blank runs from its chuck end at x = 0, through the jaw face at
+    /// x = `chuckGrip`, to the tailstock end at x = `length`. X zero at the blank's chuck end is the jaw face, the
+    /// surface the operator can touch. It's a measurement of how the blank is held, so it's never defaulted: a rotary
+    /// job won't post without it (`CAMEngine`), since NativeCAM couldn't place the cuts along the blank or keep them
+    /// out of the jaws. 0 means the length starts at the jaw face, which is how every job before it was read.
+    /// More than 0 is format 34 (`gripFormatVersion`).
+    public var chuckGrip: Double?
 
     public init(shape: Shape = .cylinder, diameter: Double = 2.inch, length: Double = 12.inch, layout: RotaryLayout? = nil,
-                wrapDiameter: Double? = nil) {
+                wrapDiameter: Double? = nil, chuckGrip: Double? = nil) {
         self.shape = shape
         self.diameter = diameter
         self.length = length
         self.layout = layout
         self.wrapDiameter = wrapDiameter
+        self.chuckGrip = chuckGrip
     }
+
+    /// The format a grip of more than 0 needs: an older build would ignore it and put X zero and the cuts a grip's
+    /// length toward the chuck, inside the jaws. 0 cuts as every older build does, so it doesn't raise the format.
+    public static let gripFormatVersion = 34
+
+    /// `chuckGrip`, or 0 while it isn't entered (the job is refused then, but the toolpaths are still drawn).
+    public var grip: Double { max(0, chuckGrip ?? 0) }
+
+    /// The jaw face's distance from the blank's chuck end, where the cutter has to stay clear of: `grip`.
+    public var jawFace: Double { grip }
 
     /// True when designs wrap around the blank rather than sit on its faces.
     public var isWrapped: Bool { layout == .wrapped }
@@ -144,7 +163,8 @@ public struct Stock: Hashable, Codable, Sendable {
     /// sheet as one face and cut it indexed.
     public var requiredFormatVersion: Int {
         guard let rotary else { return 1 }
-        return rotary.isWrapped ? 5 : 3
+        let grip = rotary.grip > 0 ? RotaryStock.gripFormatVersion : 1
+        return max(rotary.isWrapped ? 5 : 3, grip)
     }
 
     public init(width: Double = 24.inch, height: Double = 18.inch, thickness: Double = 0.75.inch,
@@ -205,13 +225,16 @@ public struct Stock: Hashable, Codable, Sendable {
     }
 
     /// Design-space point that the machine's X0 Y0 corresponds to. On rotary stock Y zero is always the axis
-    /// centreline, and X zero is the left end, the right end or the middle, from `xyOrigin`.
+    /// centreline, and X zero is the chuck end, the tailstock end or the middle of the part of the blank out of the
+    /// chuck, from `xyOrigin`: the chuck end is the jaw face (`RotaryStock.chuckGrip` along the blank), since the
+    /// gripped part can't be touched.
     public var originPoint: Vec2 {
-        if rotary != nil {
+        if let blank = rotary {
+            let face = blank.jawFace
             switch xyOrigin {
-            case .lowerLeft, .upperLeft: return Vec2(0, height / 2)
+            case .lowerLeft, .upperLeft: return Vec2(face, height / 2)
             case .lowerRight, .upperRight: return Vec2(width, height / 2)
-            case .center: return Vec2(width / 2, height / 2)
+            case .center: return Vec2(face == 0 ? width / 2 : (face + width) / 2, height / 2)
             }
         }
         return switch xyOrigin {

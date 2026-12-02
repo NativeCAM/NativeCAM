@@ -108,6 +108,7 @@
     "materialName" : "Baltic birch plywood",
     "plungeHeight" : 2,
     "rotary" : {
+      "chuckGrip" : 0,
       "diameter" : 50,
       "length" : 300,
       "shape" : "cylinder"

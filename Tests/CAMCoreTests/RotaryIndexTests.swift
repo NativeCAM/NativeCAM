@@ -7,7 +7,7 @@ import Testing
 /// over the start of the next cut.
 struct RotaryIndexTests {
     static let lib = ToolLibrary.starter
-    static let bar = RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch)
+    static let bar = RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch, chuckGrip: 0)
     static let pocketID = UUID(uuidString: "0A0A0000-0000-0000-0000-000000000001")!
     static let drillID = UUID(uuidString: "0A0A0000-0000-0000-0000-000000000002")!
 
@@ -55,7 +55,7 @@ struct RotaryIndexTests {
         #expect(s.originPoint == Vec2(6.inch, 1.inch))
         // A round blank only needs the safe distance.
         var round = Stock(clearanceHeight: 1)
-        round.setRotary(RotaryStock(shape: .cylinder, diameter: 40, length: 200))
+        round.setRotary(RotaryStock(shape: .cylinder, diameter: 40, length: 200, chuckGrip: 0))
         #expect(round.clearanceHeight == round.safeDistance)
         // Back to flat leaves the sheet alone and the flat frame unchanged.
         round.setRotary(nil)
@@ -151,7 +151,7 @@ struct RotaryIndexTests {
         #expect(errors(flat).contains { $0.contains("isn't a rotary blank") })
         // A round blank indexes to any angle, and LinuxCNC can turn it.
         let round = Self.leg { p in
-            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch))
+            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, chuckGrip: 0))
             p.operations[1].indexAngles = [0, 60, 120, 180, 240, 300]
             p.machine.model = .custom
             p.machine.controller = ControllerProfile(family: .linuxCNC)
@@ -161,7 +161,7 @@ struct RotaryIndexTests {
 
     @Test func aRoundBlankWarnsWhereItsSurfaceFallsAway() {
         let p = Self.leg { p in
-            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch))
+            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, chuckGrip: 0))
             p.shapes[0].kind = .rectangle(width: 1.inch, height: 1.5.inch, cornerRadius: 0)
         }
         let warnings = CAMEngine.generate(p).issues.filter { $0.severity == .warning }.map(\.message)
@@ -221,7 +221,7 @@ struct RotaryIndexTests {
     @Test func aRoundBlankWarnsWhereAVCarveComesOutNarrower() {
         func warnings(height: Double) -> [JobIssue] {
             let p = Self.carvedLeg { p in
-                p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch))
+                p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, chuckGrip: 0))
                 p.operations.removeFirst(2)
                 p.operations[0].kind = .vcarve(VCarveParams())
                 p.shapes[2].kind = .rectangle(width: 1.5.inch, height: height, cornerRadius: 0)
@@ -285,7 +285,7 @@ struct RotaryIndexTests {
 
     @Test func linuxCNCPostsAndChecksARoundBlank() throws {
         let p = Self.leg { p in
-            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 50, length: 300))
+            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 50, length: 300, chuckGrip: 0))
             p.shapes[0].position = Vec2(150, 25)
             p.shapes[1].position = Vec2(230, 25)
             p.operations[1].indexAngles = [0, 60, 120, 180, 240, 300]

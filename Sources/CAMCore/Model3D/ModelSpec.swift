@@ -84,11 +84,11 @@ public struct RotaryPlacement: Hashable, Codable, Sendable {
     public static let endClearance = 0.5.inch
 
     /// The scale that fits `mesh` to `blank`: as wide as the blank is round (across its faces on a square bar), and no
-    /// longer than the blank less `endClearance` at each end.
+    /// longer than the part of the blank out of the chuck less `endClearance` at each end.
     public static func fitScale(_ mesh: RotaryMesh, blank: RotaryStock) -> Double {
         var s = Double.infinity
         if mesh.maxRadius > 0 { s = blank.radius / Double(mesh.maxRadius) }
-        if mesh.length > 0 { s = min(s, max(1, blank.length - 2 * endClearance) / Double(mesh.length)) }
+        if mesh.length > 0 { s = min(s, max(1, blank.length - blank.jawFace - 2 * endClearance) / Double(mesh.length)) }
         return s.isFinite && s > 0 ? s : 1
     }
 

@@ -256,7 +256,7 @@ struct OtherPartsTests {
 
     @Test func onAnIndexedBlankOnlyPartsOnTheSameFaceCount() throws {
         var stock = Stock(materialName: "Maple")
-        stock.setRotary(RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch))
+        stock.setRotary(RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch, chuckGrip: 0))
         let a = Fixture.rect(20, 20, at: Vec2(100, 25)), b = Fixture.rect(20, 20, at: Vec2(130, 25))
         var opA = CutFixture.profile([a], side: .inside, leads: CutFixture.arc)
         opA.indexAngles = [0, 90]

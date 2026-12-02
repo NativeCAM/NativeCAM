@@ -32,7 +32,7 @@ struct RotaryFoundationTests {
 
     @Test func rotaryStockRoundTripsAsFormatThree() throws {
         var p = Project.demoSign()
-        p.stock.rotary = RotaryStock(shape: .squareBar, diameter: 50, length: 400)
+        p.stock.rotary = RotaryStock(shape: .squareBar, diameter: 50, length: 400, chuckGrip: 0)
         // Builds that read format 2 would drop the blank and post the job flat, so rotary stock is format 3.
         #expect(p.formatVersion == 3)
         let j = try json(p)
@@ -50,7 +50,7 @@ struct RotaryFoundationTests {
     @Test func formatTwoFilesWithRotaryStockStillOpen() throws {
         // Written by the first rotary build, which saved rotary stock as format 2.
         var p = Project.demoSign()
-        p.stock.rotary = RotaryStock(shape: .cylinder, diameter: 40, length: 250)
+        p.stock.rotary = RotaryStock(shape: .cylinder, diameter: 40, length: 250, chuckGrip: 0)
         let text = try #require(String(data: p.encoded(), encoding: .utf8))
         let old = Data(text.replacingOccurrences(of: "\"formatVersion\" : 3", with: "\"formatVersion\" : 2").utf8)
         let back = try Project.decode(old)
@@ -80,10 +80,10 @@ struct RotaryFoundationTests {
     }
 
     @Test func blankRadii() {
-        let round = RotaryStock(shape: .cylinder, diameter: 60, length: 300)
+        let round = RotaryStock(shape: .cylinder, diameter: 60, length: 300, chuckGrip: 0)
         #expect(round.radius == 30 && round.outerRadius == 30)
         #expect(round.surfaceRadius(atDegrees: 37) == 30)
-        let bar = RotaryStock(shape: .squareBar, diameter: 50, length: 300)
+        let bar = RotaryStock(shape: .squareBar, diameter: 50, length: 300, chuckGrip: 0)
         #expect(bar.radius == 25)
         #expect(abs(bar.outerRadius - 25 * 2.0.squareRoot()) < 1e-12)
         // A face is square to the spindle at A0; the corners come round every 90° from 45°.

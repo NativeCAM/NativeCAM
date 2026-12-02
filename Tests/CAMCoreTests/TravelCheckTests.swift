@@ -118,8 +118,8 @@ struct TravelCheckTests {
         switch name {
         case "demo: sign": return .demoSign()
         case "demo: relief": return .demoRelief()
-        case "demo: pawn": return .demoPawn()
-        case "demo: table leg": return .demoTableLeg()
+        case "demo: pawn": return .demoPawn().heldAtJawFace()
+        case "demo: table leg": return .demoTableLeg().heldAtJawFace()
         case "demo: nesting": return .demoNesting()
         default:
             let url = fixtures.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(name)

@@ -88,7 +88,7 @@ struct RotaryJobTimeTests {
     }
 
     @Test func thePawnsSimulationEstimateAndProgramTakeTheSameTime() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         let estimate = try #require(job.estimate)
         var post = AvidMach4Post(project: p, date: GoldenPostTests.date)
@@ -113,7 +113,7 @@ struct RotaryJobTimeTests {
     }
 
     @Test func thePawnsBlankStopsOnTheNearestWholeTurnAsThePostDoes() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         var post = AvidMach4Post(project: p, date: GoldenPostTests.date)
         post.timeZone = TimeZone(identifier: "UTC")!
@@ -136,7 +136,7 @@ struct RotaryJobTimeTests {
     /// The finish's feeds keep A within the turn speed even where the post splits a move that comes in toward the axis
     /// into quarter turns: the piece nearest the axis turns fastest, and the feed is slowed for it.
     @Test func thePawnsFinishNeverAsksATurnFasterThanTheTurnSpeed() throws {
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         let job = CAMEngine.generate(p)
         var post = AvidMach4Post(project: p, date: GoldenPostTests.date)
         post.timeZone = TimeZone(identifier: "UTC")!

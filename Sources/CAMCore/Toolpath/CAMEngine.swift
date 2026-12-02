@@ -793,7 +793,7 @@ public enum CAMEngine {
                 out[op.id] = { x in spans.reduce(outer) { x >= $1.from - 1e-9 && x <= $1.to + 1e-9 ? min($0, $1.radius) : $0 } }
             }
             if case let .rounding(p) = op.kind {
-                rounded.append((p.startX ?? op.tool.radius, p.endX ?? blank.length - op.tool.radius,
+                rounded.append((p.startX ?? blank.jawFace + op.tool.radius, p.endX ?? blank.length - op.tool.radius,
                                 RoundingGenerator.finishedRadius(p, blank: blank)))
             }
         }
@@ -1196,10 +1196,19 @@ public enum CAMEngine {
                     + "so the shank rubs below the flutes.", operation: tp.name))
             }
         }
-        // On rotary stock the chuck and tailstock are past the ends of the blank: the whole cutter stays inside it.
-        if stock.rotary != nil, ext.min.x < tp.tool.radius - 1e-6 || ext.max.x > stock.width - tp.tool.radius + 1e-6 {
-            issues.append(JobIssue(.error, "Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter "
-                + "inside the blank's length, clear of the chuck jaws.", operation: tp.name))
+        // On rotary stock the chuck's jaws hold the blank up to the jaw face (`RotaryStock.chuckGrip` along it) and the
+        // tailstock is past its far end: the whole cutter stays between them (#284).
+        if let blank = stock.rotary {
+            let face = blank.jawFace, r = tp.tool.radius
+            if face > 0, ext.min.x < face + r - 1e-6 {
+                issues.append(JobIssue(.error, "Cuts inside the chuck: the blank's first \(fmt(face)) is held in the jaws, and the "
+                    + "cutter reaches \(fmt(face + r - ext.min.x)) past the jaw face. Keep the cutter between the jaw face (X zero "
+                    + "at the chuck end) and the tailstock end.", operation: tp.name))
+            }
+            if (face == 0 && ext.min.x < r - 1e-6) || ext.max.x > stock.width - r + 1e-6 {
+                issues.append(JobIssue(.error, "Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter "
+                    + "inside the blank's length, clear of the chuck jaws.", operation: tp.name))
+            }
         }
         // Outside the stock in XY (allow the tool radius for outside profiles). A wrapped sheet's Y goes round the
         // blank, so past its top or bottom edge a cut just carries on round.

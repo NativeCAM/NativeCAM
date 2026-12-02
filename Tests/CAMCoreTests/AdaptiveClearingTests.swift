@@ -593,7 +593,7 @@ struct AdaptiveClearingTests {
     @Test func wrappedRotaryJobsRefuseAdaptive() throws {
         var project = Fixture.project(shapes: [Self.rectangle], ops: [Self.pocket([Self.rectangle], Self.params(depth: 3))])
         project.machine.rotary = RotaryAxis(centerHeight: 4.inch)
-        project.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 3.inch, length: 8.inch, layout: .wrapped))
+        project.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 3.inch, length: 8.inch, layout: .wrapped, chuckGrip: 0))
         let job = CAMEngine.generate(project)
         let tp = try #require(job.toolpaths.first)
         #expect(tp.cuttingExtents == nil)

@@ -29,7 +29,7 @@ struct ControllerPostTests {
     }
 
     @Test func linuxCNCRotaryRoundBlankGolden() throws {
-        let (p, toolpaths) = GoldenPostTests.rotaryJob(blank: RotaryStock(shape: .cylinder, diameter: 50, length: 300),
+        let (p, toolpaths) = GoldenPostTests.rotaryJob(blank: RotaryStock(shape: .cylinder, diameter: 50, length: 300, chuckGrip: 0),
                                                        slotAngles: [0, 180], holeAngles: [0, 60, 120, 180, 240, 300],
                                                        Self.controller(.linuxCNC, units: .mm))
         let out = try files(p, toolpaths, golden: "linuxcnc-rotary-round")

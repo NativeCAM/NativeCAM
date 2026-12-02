@@ -35,7 +35,7 @@ enum RoundingGenerator {
             tp.warnings = ["The blank is already no bigger than \(ctx.length(2 * finish)) round, so there's nothing to cut."]
             return tp
         }
-        let x0 = p.startX ?? tool.radius, x1 = p.endX ?? blank.length - tool.radius
+        let x0 = p.startX ?? blank.jawFace + tool.radius, x1 = p.endX ?? blank.length - tool.radius
         guard x1 > x0 + 1e-6 else {
             tp.warnings = ["The rounding's start and end along the blank leave nothing to cut between them."]
             return tp

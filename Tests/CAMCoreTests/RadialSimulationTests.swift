@@ -28,7 +28,7 @@ struct RadialSimulationTests {
         #expect(flat.heights.allSatisfy { $0 == 0 } && flat.floorZ == -25)
         // A square bar starts with its corners further out.
         var bar = Stock()
-        bar.setRotary(RotaryStock(shape: .squareBar, diameter: 40, length: 100))
+        bar.setRotary(RotaryStock(shape: .squareBar, diameter: 40, length: 100, chuckGrip: 0))
         let sq = RadialSimulator(stock: bar, cellSize: 0.5).grid
         #expect(abs(Double(sq.initial[sq.row(atAngle: 0)]) - 20) < 0.05)
         // The corner is sharp, so the nearest row centre falls just short of it.

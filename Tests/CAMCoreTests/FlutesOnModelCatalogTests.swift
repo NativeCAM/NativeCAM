@@ -120,7 +120,7 @@ struct FlutesOnModelCatalogTests {
         }
     }
 
-    static let legBlank = RotaryStock(shape: .cylinder, diameter: 50, length: 260, layout: .wrapped)
+    static let legBlank = RotaryStock(shape: .cylinder, diameter: 50, length: 260, layout: .wrapped, chuckGrip: 0)
     /// Where the leg starts along the blank (it's centred on it).
     static let legStart = 30.0
 

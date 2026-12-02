@@ -39,7 +39,7 @@ struct FluteReachCatalogTests {
 
     /// The flutes' leg (`FlutesOnModelCatalogTests.leg()`, 13 to 22 mm radius) in a 3.75" blank, 47.6 mm radius: 25 to
     /// 35 mm of stock over it.
-    static let bigBlank = RotaryStock(shape: .cylinder, diameter: 3.75.inch, length: 260, layout: .wrapped)
+    static let bigBlank = RotaryStock(shape: .cylinder, diameter: 3.75.inch, length: 260, layout: .wrapped, chuckGrip: 0)
 
     /// The leg's 3D rotary finish with the long ball, over the length the flutes run along.
     static func finish() -> CAMOperation {

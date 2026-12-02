@@ -39,7 +39,7 @@ struct WarningUnitsTests {
     /// A round blank rounded to the size it already is.
     static func roundingJob() -> Project {
         var stock = Stock(materialName: "Maple")
-        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 8.inch))
+        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 8.inch, chuckGrip: 0))
         var machine = MachineProfile.avidPRO6060
         machine.rotary = RotaryAxis(centerHeight: 4.inch)
         let op = CAMOperation(name: "Round", kind: .rounding(RoundingParams()), shapeIDs: [], tool: lib.tool(number: 1)!)
@@ -73,7 +73,7 @@ struct WarningUnitsTests {
 
     @Test func rotary3DWarningsFollowTheDisplayUnits() throws {
         // The demo pawn is an inch project whose finish slows near the axis.
-        let p = Project.demoPawn()
+        let p = Project.demoPawn().heldAtJawFace()
         #expect(p.displayUnits == .inch)
         let issues = CAMEngine.generate(p).issues.map(\.message)
         for message in issues {
