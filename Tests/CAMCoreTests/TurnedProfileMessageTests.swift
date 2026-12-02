@@ -16,12 +16,16 @@ struct TurnedProfileMessageTests {
     // MARK: Chip load in the job's unit
 
     /// The mm candlestick's chip-load warnings are in mm: the set feed's (its 1/4" ball nose at 83% of the range's thin
-    /// end, which #297 found shown green) and, with the feed raised into range, the thin chip near the axis, whose
-    /// place was already in mm.
+    /// end, which #297 found shown green) together with the thinner chip near the axis, and the near-axis one alone
+    /// with the feed raised into range.
     @Test func anMMJobsChipLoadWarningIsInMM() throws {
         var p = try Self.fixture("candlestick-mm")
         #expect(p.displayUnits == .mm)
-        let set = try #require(Self.chipMessages(CAMEngine.generate(p)).first { $0.hasPrefix("Chip load ") })
+        let both = Self.chipMessages(CAMEngine.generate(p))
+        let set = try #require(both.first { $0.hasPrefix("Chip load ") && $0.contains("is below") }, "\(both)")
+        // The thinner chip near the axis, where the turn limit slows the feed, is said too, not hidden by the set
+        // feed's warning: it has its own cause and its own fix.
+        #expect(both.contains { $0.hasPrefix("Chip load comes down to") && $0.contains("near the axis") }, "\(both)")
         #expect(set.range(of: #"^Chip load \d+\.\d{3} mm is below the \d+\.\d{3} mm–\d+\.\d{3} mm range"#,
                           options: .regularExpression) != nil, "\(set)")
         #expect(set.range(of: #"\d in\b"#, options: .regularExpression) == nil, "\(set)")

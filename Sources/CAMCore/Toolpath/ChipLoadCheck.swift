@@ -94,12 +94,12 @@ extension CAMEngine {
         // How far below the range a chip may go before it's a warning: the same for every kind of bit that cuts with
         // its side or nose, a little more for form and dovetail bits (`ChipLoad.floorShare`).
         let floor = ChipLoad.chipFloor(r, shape: tool.shape)
-        if chip < floor {
-            if warned { return issues }
+        if chip < floor && !warned {
             issues.append(JobIssue(.warning, "\(what) is below \(range); thin chips rub, burn and dull the bit. \(suggestion)",
                                    operation: tp.name))
-            return issues
         }
+        // Where the toolpath slows itself (a rotary turn limit, feeds that follow the load), the chip there is thinner
+        // still, and the set feed's fix doesn't reach it: said as well as a thin set chip, not instead of it (#302).
         if let low = sustainedFeed(tp), low.feed < set - 1e-6, low.feed / (tp.spindleRPM * z) * thin < floor {
             issues.append(JobIssue(.warning, loweredChipMessage(tp, low: low, reading: reading, floor: floor, rangeText: range,
                                                                 project: project),
