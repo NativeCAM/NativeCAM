@@ -3,7 +3,7 @@
 (Starts at toolpath 2 of 2: Slot @ 0deg, from its start)
 (Load T2 1/8in Upcut End Mill, the same bit)
 (After a power cut or E-stop: re-home, check XY zero on setup sheet)
-(Re-zero Z with the touch plate at the tool change, same bit or not)
+(Re-zero Z on the rotation axis at the tool change, not on the blank {Avid: Rotary tab > Z Axis Touch})
 (Jog Z clear of the work before Cycle Start)
 (A over the restart point: A169200.000 = 470 turns + 0.000 deg)
 (Stops over the restart point at safe Z, spindle off, to check it)

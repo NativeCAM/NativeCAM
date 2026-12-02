@@ -78,7 +78,8 @@ public enum TurningGenerator {
         var warnings: [String] = []
         for span in profile.surfaceSpans {
             notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
-                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
+                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : ""); the bit passes \(fmt(TurnedProfile.aboveStock)) "
+                + "clear of the blank\(blank.shape == .squareBar ? "'s corners" : "") there, so stock that much oversize isn't cut.")
         }
         // #331: the blank entered at its measured size, off the size the profile was drawn on.
         let faces = blank.shape == .squareBar ? "faces are" : "surface is"

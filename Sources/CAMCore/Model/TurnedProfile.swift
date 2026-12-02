@@ -98,8 +98,12 @@ public struct TurnedProfile: Sendable {
     public static let measuredRun = 3.0
     /// Below a square bar's faces, how far a level run is warned as turning it round, mm.
     public static let nearFace = 2.0
-    /// How far past the blank's outer radius the stubs and surface spans are taken, so the drop-cutter never cuts them.
-    public static let aboveStock = 0.05
+    /// How far past the blank's outer radius (a square bar's corners) the stubs and surface spans are taken, so the
+    /// drop-cutter never cuts them. Both the roughing and the finish ride over them at least this far clear of the blank
+    /// as entered. It was 0.05 mm, and the finish passed that close to a square pommel's corners, so a bar a hundredth of an
+    /// inch oversize had its "uncut" corners shaved (#324). A tenth of an inch leaves a square bar up to 0.14 in oversize
+    /// across its flats (a round blank up to 0.2 in across) untouched there.
+    public static let aboveStock = 0.1 * 25.4
     /// Allowance for the mesh's single-precision vertices, mm.
     public static let floatAllowance = 1e-4
 
@@ -369,7 +373,9 @@ public struct TurnedProfile: Sendable {
     public func mesh(blank: RotaryStock, tolerance: Double, name: String, dip: Double = 0, inscribed: Bool = false,
                      segments forced: Int? = nil) -> MeshModel {
         let profile = meshProfile(blank: blank)
-        let n = forced ?? Self.segments(maxRadius: profile.map(\.r).max() ?? 1, tolerance: tolerance)
+        // The facets' tolerance matters where the cutter cuts: no farther out than the blank's corners. The stubs and spans,
+        // `aboveStock` past them, only have to stay outside the blank.
+        let n = forced ?? Self.segments(maxRadius: blank.outerRadius, tolerance: tolerance)
         let grow = inscribed ? 1 : 1 / cos(Double.pi / Double(n))
         let pad = inscribed ? 0 : Self.floatAllowance + max(0, dip)
         return MeshModel.revolvedSurface(name: name, profile: profile.map { ($0.x, ($0.r + pad) * grow) }, segments: n)
