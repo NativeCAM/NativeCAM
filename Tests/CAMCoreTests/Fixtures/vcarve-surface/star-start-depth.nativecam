@@ -1,0 +1,234 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 6,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : false,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "V-carve surface: start depth",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "177C0E00-0000-0000-0000-000000000013",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 4,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket",
+      "shapeIDs" : [
+        "177C0E00-0000-0000-0000-000000000003"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2000,
+          "plungeRate" : 500,
+          "spindleRPM" : 18000,
+          "stepdown" : 3,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 22,
+        "id" : "177C0E00-0000-0000-0000-000000000903",
+        "includedAngle" : 90,
+        "name" : "1\/4\" end mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 34.7,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "177C0E00-0000-0000-0000-000000000014",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "flatDepth" : 3,
+            "sampleSpacing" : 0.25,
+            "startDepth" : 4
+          }
+        }
+      },
+      "name" : "V-carve star in the pocket",
+      "shapeIDs" : [
+        "177C0E00-0000-0000-0000-000000000004"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2000,
+          "plungeRate" : 500,
+          "spindleRPM" : 18000,
+          "stepdown" : 3,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 12,
+        "id" : "177C0E00-0000-0000-0000-000000000901",
+        "includedAngle" : 60,
+        "name" : "60° V-bit, 0.5 mm flat",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 12.7,
+        "shape" : "vBit",
+        "stickout" : 24.7,
+        "tipDiameter" : 0.5
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "177C0E00-0000-0000-0000-000000000003",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 5,
+                  "y" : 5
+                },
+                {
+                  "x" : 65,
+                  "y" : 5
+                },
+                {
+                  "x" : 65,
+                  "y" : 65
+                },
+                {
+                  "x" : 5,
+                  "y" : 65
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pocket",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "177C0E00-0000-0000-0000-000000000004",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 35,
+                  "y" : 60
+                },
+                {
+                  "x" : 29.387150458071332,
+                  "y" : 42.72542463183553
+                },
+                {
+                  "x" : 11.223587092621162,
+                  "y" : 42.72542485937369
+                },
+                {
+                  "x" : 25.918218667420135,
+                  "y" : 32.04915036816447
+                },
+                {
+                  "x" : 20.30536869268817,
+                  "y" : 14.774575140626318
+                },
+                {
+                  "x" : 35,
+                  "y" : 25.45085
+                },
+                {
+                  "x" : 49.69463130731182,
+                  "y" : 14.774575140626311
+                },
+                {
+                  "x" : 44.081781332579865,
+                  "y" : 32.04915036816447
+                },
+                {
+                  "x" : 58.77641290737884,
+                  "y" : 42.72542485937368
+                },
+                {
+                  "x" : 40.612849541928675,
+                  "y" : 42.72542463183553
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 70,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19,
+    "width" : 70,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
