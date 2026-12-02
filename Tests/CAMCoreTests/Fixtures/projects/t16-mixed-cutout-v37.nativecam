@@ -1,0 +1,1000 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 37,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Mixed cut-out (#291 re-test A)",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "180B0000-0000-4000-8000-000000000030",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 3,
+            "depth" : {
+              "cutDepth" : 6,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Shoulder round slice",
+      "shapeIDs" : [
+        "180B0000-0000-4000-8000-000000000011"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "180B0000-0000-4000-8000-000000000012",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.557999999999996,
+              "fromBottom" : -0.508,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : true,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out Block",
+      "shapeIDs" : [
+        "180B0000-0000-4000-8000-000000000010",
+        "180B0000-0000-4000-8000-000000000080"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "180B0000-0000-4000-8000-000000000002",
+      "kind" : {
+        "model" : {
+          "_0" : {
+            "depth" : 19,
+            "flipped" : false,
+            "mesh" : {
+              "id" : "180B0000-0000-4000-8000-000000000107",
+              "indices" : "AAAAAAEAAAACAAAAAAAAAAIAAAADAAAABAAAAAUAAAAGAAAABAAAAAcAAAAFAAAAAAAAAAQAAAAGAAAAAAAAAAYAAAABAAAAAQAAAAYAAAAFAAAAAQAAAAUAAAACAAAAAgAAAAUAAAAHAAAAAgAAAAcAAAADAAAAAwAAAAcAAAAEAAAAAwAAAAQAAAAAAAAACAAAAAkAAAAKAAAACAAAAAoAAAALAAAACQAAAAIAAAAMAAAACQAAAAwAAAAKAAAAAgAAAA0AAAAOAAAAAgAAAA4AAAAMAAAADQAAAA8AAAAQAAAADQAAABAAAAAOAAAADwAAAAEAAAARAAAADwAAABEAAAAQAAAAAQAAABIAAAATAAAAAQAAABMAAAARAAAAEgAAABQAAAAVAAAAEgAAABUAAAATAAAAFAAAAAgAAAALAAAAFAAAAAsAAAAVAAAACwAAAAoAAAAWAAAACwAAABYAAAAXAAAACgAAAAwAAAAYAAAACgAAABgAAAAWAAAADAAAAA4AAAAZAAAADAAAABkAAAAYAAAADgAAABAAAAAaAAAADgAAABoAAAAZAAAAEAAAABEAAAAbAAAAEAAAABsAAAAaAAAAEQAAABMAAAAcAAAAEQAAABwAAAAbAAAAEwAAABUAAAAdAAAAEwAAAB0AAAAcAAAAFQAAAAsAAAAXAAAAFQAAABcAAAAdAAAAHgAAABcAAAAWAAAAHgAAABYAAAAYAAAAHgAAABgAAAAZAAAAHgAAABkAAAAaAAAAHgAAABoAAAAbAAAAHgAAABsAAAAcAAAAHgAAABwAAAAdAAAAHgAAAB0AAAAXAAAAHwAAACAAAAAhAAAAHwAAAAUAAAAgAAAAHwAAACIAAAAFAAAAHwAAACMAAAAiAAAAHwAAAAYAAAAjAAAAHwAAACQAAAAGAAAAHwAAACUAAAAkAAAAHwAAACEAAAAlAAAACAAAACEAAAAgAAAACAAAACAAAAAJAAAACQAAACAAAAAFAAAACQAAAAUAAAACAAAAAgAAAAUAAAAiAAAAAgAAACIAAAANAAAADQAAACIAAAAjAAAADQAAACMAAAAPAAAADwAAACMAAAAGAAAADwAAAAYAAAABAAAAAQAAAAYAAAAkAAAAAQAAACQAAAASAAAAEgAAACQAAAAlAAAAEgAAACUAAAAUAAAAFAAAACUAAAAhAAAAFAAAACEAAAAIAAAAEgAAACYAAAAnAAAAEgAAACcAAAAJAAAAJAAAACgAAAApAAAAJAAAACAAAAAoAAAAEgAAACQAAAApAAAAEgAAACkAAAAmAAAAJgAAACkAAAAoAAAAJgAAACgAAAAnAAAAJwAAACgAAAAgAAAAJwAAACAAAAAJAAAACQAAACAAAAAkAAAACQAAACQAAAASAAAAKgAAACsAAAAsAAAAKgAAACwAAAAtAAAAKQAAAC4AAAAvAAAAKQAAACgAAAAuAAAAKgAAACkAAAAvAAAAKgAAAC8AAAArAAAAKwAAAC8AAAAuAAAAKwAAAC4AAAAsAAAALAAAAC4AAAAoAAAALAAAACgAAAAtAAAALQAAACgAAAApAAAALQAAACkAAAAqAAAAMAAAADEAAAAyAAAAMAAAADIAAAAzAAAALwAAADQAAAA1AAAALwAAAC4AAAA0AAAAMAAAAC8AAAA1AAAAMAAAADUAAAAxAAAAMQAAADUAAAA0AAAAMQAAADQAAAAyAAAAMgAAADQAAAAuAAAAMgAAAC4AAAAzAAAAMwAAAC4AAAAvAAAAMwAAAC8AAAAwAAAANgAAADcAAAA4AAAANgAAADgAAAA5AAAANwAAADoAAAA7AAAANwAAADsAAAA4AAAAOgAAADwAAAA9AAAAOgAAAD0AAAA7AAAAPAAAAD4AAAA\/AAAAPAAAAD8AAAA9AAAAPgAAAEAAAABBAAAAPgAAAEEAAAA\/AAAAQAAAAEIAAABDAAAAQAAAAEMAAABBAAAAQgAAAEQAAABFAAAAQgAAAEUAAABDAAAARAAAAEYAAABHAAAARAAAAEcAAABFAAAARgAAAEgAAABJAAAARgAAAEkAAABHAAAASAAAAEoAAABLAAAASAAAAEsAAABJAAAASgAAADIAAABMAAAASgAAAEwAAABLAAAAMgAAAE0AAABOAAAAMgAAAE4AAABMAAAATQAAAE8AAABQAAAATQAAAFAAAABOAAAATwAAAFEAAABSAAAATwAAAFIAAABQAAAAUQAAAFMAAABUAAAAUQAAAFQAAABSAAAAUwAAAFUAAABWAAAAUwAAAFYAAABUAAAAVQAAAFcAAABYAAAAVQAAAFgAAABWAAAAVwAAAFkAAABaAAAAVwAAAFoAAABYAAAAWQAAAFsAAABcAAAAWQAAAFwAAABaAAAAWwAAAF0AAABeAAAAWwAAAF4AAABcAAAAXQAAAF8AAABgAAAAXQAAAGAAAABeAAAAXwAAAGEAAABiAAAAXwAAAGIAAABgAAAAYQAAAGMAAABkAAAAYQAAAGQAAABiAAAAYwAAAGUAAABmAAAAYwAAAGYAAABkAAAAZQAAADEAAABnAAAAZQAAAGcAAABmAAAAMQAAAGgAAABpAAAAMQAAAGkAAABnAAAAaAAAAGoAAABrAAAAaAAAAGsAAABpAAAAagAAAGwAAABtAAAAagAAAG0AAABrAAAAbAAAAG4AAABvAAAAbAAAAG8AAABtAAAAbgAAAHAAAABxAAAAbgAAAHEAAABvAAAAcAAAAHIAAABzAAAAcAAAAHMAAABxAAAAcgAAAHQAAAB1AAAAcgAAAHUAAABzAAAAdAAAAHYAAAB3AAAAdAAAAHcAAAB1AAAAdgAAAHgAAAB5AAAAdgAAAHkAAAB3AAAAeAAAAHoAAAB7AAAAeAAAAHsAAAB5AAAAegAAADYAAAA5AAAAegAAADkAAAB7AAAAOQAAADgAAAB8AAAAOQAAAHwAAAB9AAAAOAAAADsAAAB+AAAAOAAAAH4AAAB8AAAAOwAAAD0AAAB\/AAAAOwAAAH8AAAB+AAAAPQAAAD8AAACAAAAAPQAAAIAAAAB\/AAAAPwAAAEEAAACBAAAAPwAAAIEAAACAAAAAQQAAAEMAAACCAAAAQQAAAIIAAACBAAAAQwAAAEUAAACDAAAAQwAAAIMAAACCAAAARQAAAEcAAACEAAAARQAAAIQAAACDAAAARwAAAEkAAACFAAAARwAAAIUAAACEAAAASQAAAEsAAACGAAAASQAAAIYAAACFAAAASwAAAEwAAACHAAAASwAAAIcAAACGAAAATAAAAE4AAACIAAAATAAAAIgAAACHAAAATgAAAFAAAACJAAAATgAAAIkAAACIAAAAUAAAAFIAAACKAAAAUAAAAIoAAACJAAAAUgAAAFQAAACLAAAAUgAAAIsAAACKAAAAVAAAAFYAAACMAAAAVAAAAIwAAACLAAAAVgAAAFgAAACNAAAAVgAAAI0AAACMAAAAWAAAAFoAAACOAAAAWAAAAI4AAACNAAAAWgAAAFwAAACPAAAAWgAAAI8AAACOAAAAXAAAAF4AAACQAAAAXAAAAJAAAACPAAAAXgAAAGAAAACRAAAAXgAAAJEAAACQAAAAYAAAAGIAAACSAAAAYAAAAJIAAACRAAAAYgAAAGQAAACTAAAAYgAAAJMAAACSAAAAZAAAAGYAAACUAAAAZAAAAJQAAACTAAAAZgAAAGcAAACVAAAAZgAAAJUAAACUAAAAZwAAAGkAAACWAAAAZwAAAJYAAACVAAAAaQAAAGsAAACXAAAAaQAAAJcAAACWAAAAawAAAG0AAACYAAAAawAAAJgAAACXAAAAbQAAAG8AAACZAAAAbQAAAJkAAACYAAAAbwAAAHEAAACaAAAAbwAAAJoAAACZAAAAcQAAAHMAAACbAAAAcQAAAJsAAACaAAAAcwAAAHUAAACcAAAAcwAAAJwAAACbAAAAdQAAAHcAAACdAAAAdQAAAJ0AAACcAAAAdwAAAHkAAACeAAAAdwAAAJ4AAACdAAAAeQAAAHsAAACfAAAAeQAAAJ8AAACeAAAAewAAADkAAAB9AAAAewAAAH0AAACfAAAAfQAAAHwAAACgAAAAfQAAAKAAAAChAAAAfAAAAH4AAACiAAAAfAAAAKIAAACgAAAAfgAAAH8AAACjAAAAfgAAAKMAAACiAAAAfwAAAIAAAACkAAAAfwAAAKQAAACjAAAAgAAAAIEAAAClAAAAgAAAAKUAAACkAAAAgQAAAIIAAACmAAAAgQAAAKYAAAClAAAAggAAAIMAAACnAAAAggAAAKcAAACmAAAAgwAAAIQAAACoAAAAgwAAAKgAAACnAAAAhAAAAIUAAACpAAAAhAAAAKkAAACoAAAAhQAAAIYAAACqAAAAhQAAAKoAAACpAAAAhgAAAIcAAAA0AAAAhgAAADQAAACqAAAAhwAAAIgAAACrAAAAhwAAAKsAAAA0AAAAiAAAAIkAAACsAAAAiAAAAKwAAACrAAAAiQAAAIoAAACtAAAAiQAAAK0AAACsAAAAigAAAIsAAACuAAAAigAAAK4AAACtAAAAiwAAAIwAAACvAAAAiwAAAK8AAACuAAAAjAAAAI0AAACwAAAAjAAAALAAAACvAAAAjQAAAI4AAACxAAAAjQAAALEAAACwAAAAjgAAAI8AAACyAAAAjgAAALIAAACxAAAAjwAAAJAAAACzAAAAjwAAALMAAACyAAAAkAAAAJEAAAC0AAAAkAAAALQAAACzAAAAkQAAAJIAAAC1AAAAkQAAALUAAAC0AAAAkgAAAJMAAAC2AAAAkgAAALYAAAC1AAAAkwAAAJQAAAC3AAAAkwAAALcAAAC2AAAAlAAAAJUAAAA1AAAAlAAAADUAAAC3AAAAlQAAAJYAAAC4AAAAlQAAALgAAAA1AAAAlgAAAJcAAAC5AAAAlgAAALkAAAC4AAAAlwAAAJgAAAC6AAAAlwAAALoAAAC5AAAAmAAAAJkAAAC7AAAAmAAAALsAAAC6AAAAmQAAAJoAAAC8AAAAmQAAALwAAAC7AAAAmgAAAJsAAAC9AAAAmgAAAL0AAAC8AAAAmwAAAJwAAAC+AAAAmwAAAL4AAAC9AAAAnAAAAJ0AAAC\/AAAAnAAAAL8AAAC+AAAAnQAAAJ4AAADAAAAAnQAAAMAAAAC\/AAAAngAAAJ8AAADBAAAAngAAAMEAAADAAAAAnwAAAH0AAAChAAAAnwAAAKEAAADBAAAANgAAAKEAAACgAAAANgAAAKAAAAA3AAAANwAAAKAAAACiAAAANwAAAKIAAAA6AAAAOgAAAKIAAACjAAAAOgAAAKMAAAA8AAAAPAAAAKMAAACkAAAAPAAAAKQAAAA+AAAAPgAAAKQAAAClAAAAPgAAAKUAAABAAAAAQAAAAKUAAACmAAAAQAAAAKYAAABCAAAAQgAAAKYAAACnAAAAQgAAAKcAAABEAAAARAAAAKcAAACoAAAARAAAAKgAAABGAAAARgAAAKgAAACpAAAARgAAAKkAAABIAAAASAAAAKkAAACqAAAASAAAAKoAAABKAAAASgAAAKoAAAA0AAAASgAAADQAAAAyAAAAMgAAADQAAACrAAAAMgAAAKsAAABNAAAATQAAAKsAAACsAAAATQAAAKwAAABPAAAATwAAAKwAAACtAAAATwAAAK0AAABRAAAAUQAAAK0AAACuAAAAUQAAAK4AAABTAAAAUwAAAK4AAACvAAAAUwAAAK8AAABVAAAAVQAAAK8AAACwAAAAVQAAALAAAABXAAAAVwAAALAAAACxAAAAVwAAALEAAABZAAAAWQAAALEAAACyAAAAWQAAALIAAABbAAAAWwAAALIAAACzAAAAWwAAALMAAABdAAAAXQAAALMAAAC0AAAAXQAAALQAAABfAAAAXwAAALQAAAC1AAAAXwAAALUAAABhAAAAYQAAALUAAAC2AAAAYQAAALYAAABjAAAAYwAAALYAAAC3AAAAYwAAALcAAABlAAAAZQAAALcAAAA1AAAAZQAAADUAAAAxAAAAMQAAADUAAAC4AAAAMQAAALgAAABoAAAAaAAAALgAAAC5AAAAaAAAALkAAABqAAAAagAAALkAAAC6AAAAagAAALoAAABsAAAAbAAAALoAAAC7AAAAbAAAALsAAABuAAAAbgAAALsAAAC8AAAAbgAAALwAAABwAAAAcAAAALwAAAC9AAAAcAAAAL0AAAByAAAAcgAAAL0AAAC+AAAAcgAAAL4AAAB0AAAAdAAAAL4AAAC\/AAAAdAAAAL8AAAB2AAAAdgAAAL8AAADAAAAAdgAAAMAAAAB4AAAAeAAAAMAAAADBAAAAeAAAAMEAAAB6AAAAegAAAMEAAAChAAAAegAAAKEAAAA2AAAAwgAAAMMAAADEAAAAwgAAAMQAAADFAAAAwwAAAMYAAADHAAAAwwAAAMcAAADEAAAAxgAAAMgAAADJAAAAxgAAAMkAAADHAAAAyAAAAMoAAADLAAAAyAAAAMsAAADJAAAAygAAAMwAAADNAAAAygAAAM0AAADLAAAAzAAAAM4AAADPAAAAzAAAAM8AAADNAAAAzgAAANAAAADRAAAAzgAAANEAAADPAAAA0AAAANIAAADTAAAA0AAAANMAAADRAAAA0gAAANQAAADVAAAA0gAAANUAAADTAAAA1AAAANYAAADXAAAA1AAAANcAAADVAAAA1gAAANgAAADZAAAA1gAAANkAAADXAAAA2AAAAEQAAADaAAAA2AAAANoAAADZAAAARAAAANsAAADcAAAARAAAANwAAADaAAAA2wAAAN0AAADeAAAA2wAAAN4AAADcAAAA3QAAAN8AAADgAAAA3QAAAOAAAADeAAAA3wAAAOEAAADiAAAA3wAAAOIAAADgAAAA4QAAAOMAAADkAAAA4QAAAOQAAADiAAAA4wAAADYAAADlAAAA4wAAAOUAAADkAAAANgAAAOYAAADnAAAANgAAAOcAAADlAAAA5gAAAOgAAADpAAAA5gAAAOkAAADnAAAA6AAAAOoAAADrAAAA6AAAAOsAAADpAAAA6gAAAOwAAADtAAAA6gAAAO0AAADrAAAA7AAAAO4AAADvAAAA7AAAAO8AAADtAAAA7gAAAG4AAADwAAAA7gAAAPAAAADvAAAAbgAAAPEAAADyAAAAbgAAAPIAAADwAAAA8QAAAPMAAAD0AAAA8QAAAPQAAADyAAAA8wAAAPUAAAD2AAAA8wAAAPYAAAD0AAAA9QAAAPcAAAD4AAAA9QAAAPgAAAD2AAAA9wAAAPkAAAD6AAAA9wAAAPoAAAD4AAAA+QAAAPsAAAD8AAAA+QAAAPwAAAD6AAAA+wAAAP0AAAD+AAAA+wAAAP4AAAD8AAAA\/QAAAP8AAAAAAQAA\/QAAAAABAAD+AAAA\/wAAAAEBAAACAQAA\/wAAAAIBAAAAAQAAAQEAAAMBAAAEAQAAAQEAAAQBAAACAQAAAwEAAAUBAAAGAQAAAwEAAAYBAAAEAQAABQEAAMIAAADFAAAABQEAAMUAAAAGAQAAxQAAAMQAAAAHAQAAxQAAAAcBAAAIAQAAxAAAAMcAAAAJAQAAxAAAAAkBAAAHAQAAxwAAAMkAAAAKAQAAxwAAAAoBAAAJAQAAyQAAAMsAAAALAQAAyQAAAAsBAAAKAQAAywAAAM0AAAAMAQAAywAAAAwBAAALAQAAzQAAAM8AAAANAQAAzQAAAA0BAAAMAQAAzwAAANEAAAAOAQAAzwAAAA4BAAANAQAA0QAAANMAAAAPAQAA0QAAAA8BAAAOAQAA0wAAANUAAAAQAQAA0wAAABABAAAPAQAA1QAAANcAAAARAQAA1QAAABEBAAAQAQAA1wAAANkAAAASAQAA1wAAABIBAAARAQAA2QAAANoAAAATAQAA2QAAABMBAAASAQAA2gAAANwAAAAUAQAA2gAAABQBAAATAQAA3AAAAN4AAAAVAQAA3AAAABUBAAAUAQAA3gAAAOAAAAAWAQAA3gAAABYBAAAVAQAA4AAAAOIAAAAXAQAA4AAAABcBAAAWAQAA4gAAAOQAAAAYAQAA4gAAABgBAAAXAQAA5AAAAOUAAAAZAQAA5AAAABkBAAAYAQAA5QAAAOcAAAAaAQAA5QAAABoBAAAZAQAA5wAAAOkAAAAbAQAA5wAAABsBAAAaAQAA6QAAAOsAAAAcAQAA6QAAABwBAAAbAQAA6wAAAO0AAAAdAQAA6wAAAB0BAAAcAQAA7QAAAO8AAAAeAQAA7QAAAB4BAAAdAQAA7wAAAPAAAAAfAQAA7wAAAB8BAAAeAQAA8AAAAPIAAAAgAQAA8AAAACABAAAfAQAA8gAAAPQAAAAhAQAA8gAAACEBAAAgAQAA9AAAAPYAAAAiAQAA9AAAACIBAAAhAQAA9gAAAPgAAAAjAQAA9gAAACMBAAAiAQAA+AAAAPoAAAAkAQAA+AAAACQBAAAjAQAA+gAAAPwAAAAlAQAA+gAAACUBAAAkAQAA\/AAAAP4AAAAmAQAA\/AAAACYBAAAlAQAA\/gAAAAABAAAnAQAA\/gAAACcBAAAmAQAAAAEAAAIBAAAoAQAAAAEAACgBAAAnAQAAAgEAAAQBAAApAQAAAgEAACkBAAAoAQAABAEAAAYBAAAqAQAABAEAACoBAAApAQAABgEAAMUAAAAIAQAABgEAAAgBAAAqAQAAKwEAAAgBAAAHAQAAKwEAAAcBAAAJAQAAKwEAAAkBAAAKAQAAKwEAAAoBAAALAQAAKwEAAAsBAAAMAQAAKwEAAAwBAAANAQAAKwEAAA0BAAAOAQAAKwEAAA4BAAAPAQAAKwEAAA8BAAAQAQAAKwEAABABAAARAQAAKwEAABEBAAASAQAAKwEAABIBAAATAQAAKwEAABMBAAAUAQAAKwEAABQBAAAVAQAAKwEAABUBAAAWAQAAKwEAABYBAAAXAQAAKwEAABcBAAAYAQAAKwEAABgBAAAZAQAAKwEAABkBAAAaAQAAKwEAABoBAAAbAQAAKwEAABsBAAAcAQAAKwEAABwBAAAdAQAAKwEAAB0BAAAeAQAAKwEAAB4BAAAfAQAAKwEAAB8BAAAgAQAAKwEAACABAAAhAQAAKwEAACEBAAAiAQAAKwEAACIBAAAjAQAAKwEAACMBAAAkAQAAKwEAACQBAAAlAQAAKwEAACUBAAAmAQAAKwEAACYBAAAnAQAAKwEAACcBAAAoAQAAKwEAACgBAAApAQAAKwEAACkBAAAqAQAAKwEAACoBAAAIAQAALAEAAC0BAAAuAQAALAEAAC8BAAAtAQAALAEAADABAAAvAQAALAEAADEBAAAwAQAALAEAADIBAAAxAQAALAEAADMBAAAyAQAALAEAADQBAAAzAQAALAEAADUBAAA0AQAALAEAADYBAAA1AQAALAEAADcBAAA2AQAALAEAADgBAAA3AQAALAEAAKcAAAA4AQAALAEAADkBAACnAAAALAEAADoBAAA5AQAALAEAADsBAAA6AQAALAEAADwBAAA7AQAALAEAAD0BAAA8AQAALAEAAKEAAAA9AQAALAEAAD4BAAChAAAALAEAAD8BAAA+AQAALAEAAEABAAA\/AQAALAEAAEEBAABAAQAALAEAAEIBAABBAQAALAEAALsAAABCAQAALAEAAEMBAAC7AAAALAEAAEQBAABDAQAALAEAAEUBAABEAQAALAEAAEYBAABFAQAALAEAAEcBAABGAQAALAEAAEgBAABHAQAALAEAAEkBAABIAQAALAEAAEoBAABJAQAALAEAAEsBAABKAQAALAEAAEwBAABLAQAALAEAAE0BAABMAQAALAEAAC4BAABNAQAAwgAAAC4BAAAtAQAAwgAAAC0BAADDAAAAwwAAAC0BAAAvAQAAwwAAAC8BAADGAAAAxgAAAC8BAAAwAQAAxgAAADABAADIAAAAyAAAADABAAAxAQAAyAAAADEBAADKAAAAygAAADEBAAAyAQAAygAAADIBAADMAAAAzAAAADIBAAAzAQAAzAAAADMBAADOAAAAzgAAADMBAAA0AQAAzgAAADQBAADQAAAA0AAAADQBAAA1AQAA0AAAADUBAADSAAAA0gAAADUBAAA2AQAA0gAAADYBAADUAAAA1AAAADYBAAA3AQAA1AAAADcBAADWAAAA1gAAADcBAAA4AQAA1gAAADgBAADYAAAA2AAAADgBAACnAAAA2AAAAKcAAABEAAAARAAAAKcAAAA5AQAARAAAADkBAADbAAAA2wAAADkBAAA6AQAA2wAAADoBAADdAAAA3QAAADoBAAA7AQAA3QAAADsBAADfAAAA3wAAADsBAAA8AQAA3wAAADwBAADhAAAA4QAAADwBAAA9AQAA4QAAAD0BAADjAAAA4wAAAD0BAAChAAAA4wAAAKEAAAA2AAAANgAAAKEAAAA+AQAANgAAAD4BAADmAAAA5gAAAD4BAAA\/AQAA5gAAAD8BAADoAAAA6AAAAD8BAABAAQAA6AAAAEABAADqAAAA6gAAAEABAABBAQAA6gAAAEEBAADsAAAA7AAAAEEBAABCAQAA7AAAAEIBAADuAAAA7gAAAEIBAAC7AAAA7gAAALsAAABuAAAAbgAAALsAAABDAQAAbgAAAEMBAADxAAAA8QAAAEMBAABEAQAA8QAAAEQBAADzAAAA8wAAAEQBAABFAQAA8wAAAEUBAAD1AAAA9QAAAEUBAABGAQAA9QAAAEYBAAD3AAAA9wAAAEYBAABHAQAA9wAAAEcBAAD5AAAA+QAAAEcBAABIAQAA+QAAAEgBAAD7AAAA+wAAAEgBAABJAQAA+wAAAEkBAAD9AAAA\/QAAAEkBAABKAQAA\/QAAAEoBAAD\/AAAA\/wAAAEoBAABLAQAA\/wAAAEsBAAABAQAAAQEAAEsBAABMAQAAAQEAAEwBAAADAQAAAwEAAEwBAABNAQAAAwEAAE0BAAAFAQAABQEAAE0BAAAuAQAABQEAAC4BAADCAAAA",
+              "name" : "test-block.stl",
+              "positions" : "AAAAAAAAAAAAAJhBAACgQQAAAAAAAJhBAACgQQAAoEIAAJhBAAAAAAAAoEIAAJhBAAAAAAAAAAAAAAAAAACgQQAAoEIAAAAAAACgQQAAAAAAAAAAAAAAAAAAoEIAAAAAAACMQgAAOUIAAJhBAACMQgAAoEIAAJhBAIBAQgAANEIAAJhBAACCQgAANEIAAJhBAIAnQgAANEIAAJhBAACgQQAAOUIAAJhBAADIQQAANEIAAJhBAACgQQAAB0IAAJhBAADIQQAADEIAAJhBAIAnQgAADEIAAJhBAACMQgAAAAAAAJhBAIBAQgAADEIAAJhBAACMQgAAB0IAAJhBAACCQgAADEIAAJhBAIBAQgAANEIAAOBAAACCQgAANEIAAOBAAIAnQgAANEIAAOBAAADIQQAANEIAAOBAAADIQQAADEIAAOBAAIAnQgAADEIAAOBAAIBAQgAADEIAAOBAAACCQgAADEIAAOBAAAA0QgAAIEIAAOBAAAA0QgAAIEIAAAAAAACMQgAAoEIAAAAAAACMQgAAOUIAAAAAAACgQQAAOUIAAAAAAACgQQAAB0IAAAAAAACMQgAAAAAAAAAAAACMQgAAB0IAAAAAAADIQgAAAAAAAJhBAADIQgAAoEIAAJhBAADIQgAAoEIAAAAAAADIQgAAAAAAAAAAAADIQgAAAAAAAFBBAADUQgAAAAAAAFBBAADUQgAAoEIAAFBBAADIQgAAoEIAAFBBAADUQgAAoEIAAAAAAADUQgAAAAAAAAAAAADUQgAAAAAAAJhBAAACQwAAAAAAAJhBAAACQwAAoEIAAJhBAADUQgAAoEIAAJhBAAACQwAAoEIAAAAAAAACQwAAAAAAAAAAAAAgQwAAIEIAAJhBAAAgQ0vvK0IAAJhBU+wUQxcfI0IAAJhBAAAVQwAAIEIAAJhBAAAgQ1LaOEIAAJhBDbIUQ3kfJkIAAJhBAAAgQzkXSEIAAJhBbVMUQ57jKEIAAJhBAAAgQwAAXEIAAJhBFNQTQ09QK0IAAJhBAAAgQ93LeUIAAJhB5zgTQ7NNLUIAAJhBAAAgQyltmEIAAJhB3ocSQzbILkIAAJhBAAAgQwAAoEIAAJhBj2YSQ6HwLkIAAJhB3fQYQwAAoEIAAJhBxscRQ0yxL0IAAJhBAAARQwAAoEIAAJhBAAARQwAAMEIAAJhBIwsJQwAAoEIAAJhBOjgQQ0yxL0IAAJhBcZkPQ6HwLkIAAJhBAAACQyltmEIAAJhBIngPQzbILkIAAJhBAAACQ93LeUIAAJhBGccOQ7NNLUIAAJhBAAACQwAAXEIAAJhB7CsOQ09QK0IAAJhBAAACQzkXSEIAAJhBk6wNQ57jKEIAAJhBAAACQ1LaOEIAAJhB800NQ3kfJkIAAJhBAAACQ0vvK0IAAJhBrRMNQxcfI0IAAJhBAAACQwAAIEIAAJhBAAANQwAAIEIAAJhBAAACQ7UQFEIAAJhBrRMNQ+ngHEIAAJhBAAACQ64lB0IAAJhB800NQ4fgGUIAAJhBAAACQ43R70EAAJhBk6wNQ2IcF0IAAJhBAAACQwAAyEEAAJhB7CsOQ7GvFEIAAJhBAAACQ0VojEEAAJhBGccOQ02yEkIAAJhBAAACQ+BackAAAJhBIngPQ8o3EUIAAJhBcZkPQ18PEUIAAJhBIwsJQwAAAAAAAJhBOjgQQ7ROEEIAAJhBAAARQwAAAAAAAJhBAAARQwAAEEIAAJhB3fQYQwAAAAAAAJhBxscRQ7ROEEIAAJhBAAAgQwAAAAAAAJhBj2YSQ18PEUIAAJhBAAAgQ+BackAAAJhB3ocSQ8o3EUIAAJhBAAAgQ0VojEEAAJhB5zgTQ02yEkIAAJhBAAAgQwAAyEEAAJhBFNQTQ7GvFEIAAJhBAAAgQ43R70EAAJhBbVMUQ2IcF0IAAJhBAAAgQ64lB0IAAJhBDbIUQ4fgGUIAAJhBAAAgQ7UQFEIAAJhBU+wUQ+ngHEIAAJhBU+wUQxcfI0IAAAAAAAAVQwAAIEIAAAAADbIUQ3kfJkIAAAAAbVMUQ57jKEIAAAAAFNQTQ09QK0IAAAAA5zgTQ7NNLUIAAAAA3ocSQzbILkIAAAAAj2YSQ6HwLkIAAAAAxscRQ0yxL0IAAAAAAAARQwAAMEIAAAAAOjgQQ0yxL0IAAAAAcZkPQ6HwLkIAAAAAIngPQzbILkIAAAAAGccOQ7NNLUIAAAAA7CsOQ09QK0IAAAAAk6wNQ57jKEIAAAAA800NQ3kfJkIAAAAArRMNQxcfI0IAAAAAAAANQwAAIEIAAAAArRMNQ+ngHEIAAAAA800NQ4fgGUIAAAAAk6wNQ2IcF0IAAAAA7CsOQ7GvFEIAAAAAGccOQ02yEkIAAAAAIngPQ8o3EUIAAAAAcZkPQ18PEUIAAAAAOjgQQ7ROEEIAAAAAAAARQwAAEEIAAAAAxscRQ7ROEEIAAAAAj2YSQ18PEUIAAAAA3ocSQ8o3EUIAAAAA5zgTQ02yEkIAAAAAFNQTQ7GvFEIAAAAAbVMUQ2IcF0IAAAAADbIUQ4fgGUIAAAAAU+wUQ+ngHEIAAAAAAAAgQ0vvK0IAAAAAAAAgQwAAIEIAAAAAAAAgQ1LaOEIAAAAAAAAgQzkXSEIAAAAAAAAgQwAAXEIAAAAAAAAgQ93LeUIAAAAAAAAgQyltmEIAAAAAAAAgQwAAoEIAAAAA3fQYQwAAoEIAAAAAAAARQwAAoEIAAAAAIwsJQwAAoEIAAAAAAAACQyltmEIAAAAAAAACQ93LeUIAAAAAAAACQwAAXEIAAAAAAAACQzkXSEIAAAAAAAACQ1LaOEIAAAAAAAACQ0vvK0IAAAAAAAACQwAAIEIAAAAAAAACQ7UQFEIAAAAAAAACQ64lB0IAAAAAAAACQ43R70EAAAAAAAACQwAAyEEAAAAAAAACQ0VojEEAAAAAAAACQ+BackAAAAAAIwsJQwAAAAAAAAAAAAARQwAAAAAAAAAA3fQYQwAAAAAAAAAAAAAgQwAAAAAAAAAAAAAgQ+BackAAAAAAAAAgQ0VojEEAAAAAAAAgQwAAyEEAAAAAAAAgQ43R70EAAAAAAAAgQ64lB0IAAAAAAAAgQ7UQFEIAAAAAAABIQwAAIEIAAJhBAABIQ7rpL0IAAJhBaOc4Q93mI0IAAJhBAAA5QwAAIEIAAJhBAABIQxgjQUIAAJhBkZ44Q1enJ0IAAJhBAABIQ0x0VUIAAJhBSCg4Q4UcK0IAAJhBAABIQwAAcEIAAJhBGYk3Q2MkLkIAAJhBAABIQz7di0IAAJhBIcc2QyChMEIAAJhBAABIQwAAoEIAAJhB4zk2QxvPMUIAAJhBjJFEQwAAoEIAAJhB1uk1Q0N6MkIAAJhB3fQ7QwAAoEIAAJhBt\/k0Q5+dM0IAAJhBAAA0QwAAoEIAAJhBAAA0QwAANEIAAJhBIwssQwAAoEIAAJhBSQYzQ5+dM0IAAJhBdG4jQwAAoEIAAJhBKhYyQ0N6MkIAAJhBHcYxQxvPMUIAAJhBAAAgQz7di0IAAJhB3zgxQyChMEIAAJhBAAAgQwAAcEIAAJhB53YwQ2MkLkIAAJhBAAAgQ0x0VUIAAJhBuNcvQ4UcK0IAAJhBAAAgQxgjQUIAAJhBb2EvQ1enJ0IAAJhBAAAgQ7rpL0IAAJhBmBgvQ93mI0IAAJhBAAAvQwAAIEIAAJhBAAAgQ0YWEEIAAJhBmBgvQyMZHEIAAJhBAAAgQ9C5\/UEAAJhBb2EvQ6lYGEIAAJhBAAAgQ2cX1UEAAJhBuNcvQ3vjFEIAAJhBAAAgQwAAoEEAAJhB53YwQ53bEUIAAJhBAAAgQw4WIUEAAJhB3zgxQ+BeD0IAAJhBHcYxQ+UwDkIAAJhBdG4jQwAAAAAAAJhBKhYyQ72FDUIAAJhBIwssQwAAAAAAAJhBSQYzQ2FiDEIAAJhBAAA0QwAAAAAAAJhBAAA0QwAADEIAAJhB3fQ7QwAAAAAAAJhBt\/k0Q2FiDEIAAJhBjJFEQwAAAAAAAJhB1uk1Q72FDUIAAJhBAABIQwAAAAAAAJhB4zk2Q+UwDkIAAJhBAABIQw4WIUEAAJhBIcc2Q+BeD0IAAJhBAABIQwAAoEEAAJhBGYk3Q53bEUIAAJhBAABIQ2cX1UEAAJhBSCg4Q3vjFEIAAJhBAABIQ9C5\/UEAAJhBkZ44Q6lYGEIAAJhBAABIQ0YWEEIAAJhBaOc4QyMZHEIAAJhBaOc4Q93mI0IAABBBAAA5QwAAIEIAABBBkZ44Q1enJ0IAABBBSCg4Q4UcK0IAABBBGYk3Q2MkLkIAABBBIcc2QyChMEIAABBB4zk2QxvPMUIAABBB1uk1Q0N6MkIAABBBt\/k0Q5+dM0IAABBBAAA0QwAANEIAABBBSQYzQ5+dM0IAABBBKhYyQ0N6MkIAABBBHcYxQxvPMUIAABBB3zgxQyChMEIAABBB53YwQ2MkLkIAABBBuNcvQ4UcK0IAABBBb2EvQ1enJ0IAABBBmBgvQ93mI0IAABBBAAAvQwAAIEIAABBBmBgvQyMZHEIAABBBb2EvQ6lYGEIAABBBuNcvQ3vjFEIAABBB53YwQ53bEUIAABBB3zgxQ+BeD0IAABBBHcYxQ+UwDkIAABBBKhYyQ72FDUIAABBBSQYzQ2FiDEIAABBBAAA0QwAADEIAABBBt\/k0Q2FiDEIAABBB1uk1Q72FDUIAABBB4zk2Q+UwDkIAABBBIcc2Q+BeD0IAABBBGYk3Q53bEUIAABBBSCg4Q3vjFEIAABBBkZ44Q6lYGEIAABBBaOc4QyMZHEIAABBBAAA0QwAAIEIAABBBAAA0QwAAIEIAAAAAAABIQ7rpL0IAAAAAAABIQwAAIEIAAAAAAABIQxgjQUIAAAAAAABIQ0x0VUIAAAAAAABIQwAAcEIAAAAAAABIQz7di0IAAAAAAABIQwAAoEIAAAAAjJFEQwAAoEIAAAAA3fQ7QwAAoEIAAAAAAAA0QwAAoEIAAAAAIwssQwAAoEIAAAAAdG4jQwAAoEIAAAAAAAAgQz7di0IAAAAAAAAgQwAAcEIAAAAAAAAgQ0x0VUIAAAAAAAAgQxgjQUIAAAAAAAAgQ7rpL0IAAAAAAAAgQ0YWEEIAAAAAAAAgQ9C5\/UEAAAAAAAAgQ2cX1UEAAAAAAAAgQwAAoEEAAAAAAAAgQw4WIUEAAAAAdG4jQwAAAAAAAAAAIwssQwAAAAAAAAAAAAA0QwAAAAAAAAAA3fQ7QwAAAAAAAAAAjJFEQwAAAAAAAAAAAABIQwAAAAAAAAAAAABIQw4WIUEAAAAAAABIQwAAoEEAAAAAAABIQ2cX1UEAAAAAAABIQ9C5\/UEAAAAAAABIQ0YWEEIAAAAA"
+            },
+            "topOffset" : 0,
+            "upAxis" : "z"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Block",
+      "position" : {
+        "x" : 150,
+        "y" : 100
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "derived" : {
+        "clearance" : 0.01,
+        "feature" : {
+          "outline" : {
+
+          }
+        },
+        "model" : "180B0000-0000-4000-8000-000000000002"
+      },
+      "id" : "180B0000-0000-4000-8000-000000000010",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 250.0134,
+                  "y" : 59.9789
+                },
+                {
+                  "x" : 250.0227,
+                  "y" : 59.9895
+                },
+                {
+                  "x" : 250.025,
+                  "y" : 60
+                },
+                {
+                  "x" : 250.025,
+                  "y" : 140
+                },
+                {
+                  "x" : 250.0211,
+                  "y" : 140.0134
+                },
+                {
+                  "x" : 250.0105,
+                  "y" : 140.0227
+                },
+                {
+                  "x" : 250,
+                  "y" : 140.025
+                },
+                {
+                  "x" : 50,
+                  "y" : 140.025
+                },
+                {
+                  "x" : 49.9866,
+                  "y" : 140.0211
+                },
+                {
+                  "x" : 49.9773,
+                  "y" : 140.0105
+                },
+                {
+                  "x" : 49.975,
+                  "y" : 140
+                },
+                {
+                  "x" : 49.975,
+                  "y" : 60
+                },
+                {
+                  "x" : 49.9789,
+                  "y" : 59.9866
+                },
+                {
+                  "x" : 49.9895,
+                  "y" : 59.9773
+                },
+                {
+                  "x" : 50,
+                  "y" : 59.975
+                },
+                {
+                  "x" : 250,
+                  "y" : 59.975
+                }
+              ]
+            },
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 194.2243,
+                  "y" : 96.1015
+                },
+                {
+                  "x" : 193.6067,
+                  "y" : 96.2889
+                },
+                {
+                  "x" : 193.4787,
+                  "y" : 96.3277
+                },
+                {
+                  "x" : 192.7918,
+                  "y" : 96.6948
+                },
+                {
+                  "x" : 192.1893,
+                  "y" : 97.1893
+                },
+                {
+                  "x" : 191.6948,
+                  "y" : 97.7918
+                },
+                {
+                  "x" : 191.3277,
+                  "y" : 98.4787
+                },
+                {
+                  "x" : 191.1015,
+                  "y" : 99.2243
+                },
+                {
+                  "x" : 191.0251,
+                  "y" : 100
+                },
+                {
+                  "x" : 191.1015,
+                  "y" : 100.7756
+                },
+                {
+                  "x" : 191.3277,
+                  "y" : 101.5212
+                },
+                {
+                  "x" : 191.6948,
+                  "y" : 102.2081
+                },
+                {
+                  "x" : 192.1893,
+                  "y" : 102.8106
+                },
+                {
+                  "x" : 192.7918,
+                  "y" : 103.3051
+                },
+                {
+                  "x" : 193.4787,
+                  "y" : 103.6722
+                },
+                {
+                  "x" : 193.6067,
+                  "y" : 103.7111
+                },
+                {
+                  "x" : 194.2243,
+                  "y" : 103.8984
+                },
+                {
+                  "x" : 195,
+                  "y" : 103.9748
+                },
+                {
+                  "x" : 195.7756,
+                  "y" : 103.8984
+                },
+                {
+                  "x" : 196.3933,
+                  "y" : 103.7111
+                },
+                {
+                  "x" : 196.5212,
+                  "y" : 103.6722
+                },
+                {
+                  "x" : 197.2081,
+                  "y" : 103.3051
+                },
+                {
+                  "x" : 197.8106,
+                  "y" : 102.8106
+                },
+                {
+                  "x" : 198.3051,
+                  "y" : 102.2081
+                },
+                {
+                  "x" : 198.6722,
+                  "y" : 101.5212
+                },
+                {
+                  "x" : 198.8984,
+                  "y" : 100.7756
+                },
+                {
+                  "x" : 198.9748,
+                  "y" : 100
+                },
+                {
+                  "x" : 198.8984,
+                  "y" : 99.2243
+                },
+                {
+                  "x" : 198.6722,
+                  "y" : 98.4787
+                },
+                {
+                  "x" : 198.3051,
+                  "y" : 97.7918
+                },
+                {
+                  "x" : 197.8106,
+                  "y" : 97.1893
+                },
+                {
+                  "x" : 197.2081,
+                  "y" : 96.6948
+                },
+                {
+                  "x" : 196.5212,
+                  "y" : 96.3277
+                },
+                {
+                  "x" : 196.3933,
+                  "y" : 96.2889
+                },
+                {
+                  "x" : 195.7756,
+                  "y" : 96.1015
+                },
+                {
+                  "x" : 195,
+                  "y" : 96.0251
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "From model · Outline",
+      "name" : "Block outline",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "derived" : {
+        "clearance" : 0.01,
+        "feature" : {
+          "slice" : {
+            "height" : 13
+          }
+        },
+        "madeAt" : 6,
+        "model" : "180B0000-0000-4000-8000-000000000002"
+      },
+      "id" : "180B0000-0000-4000-8000-000000000011",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 250.0134,
+                  "y" : 59.9789
+                },
+                {
+                  "x" : 250.0227,
+                  "y" : 59.9895
+                },
+                {
+                  "x" : 250.025,
+                  "y" : 60
+                },
+                {
+                  "x" : 250.025,
+                  "y" : 140
+                },
+                {
+                  "x" : 250.0211,
+                  "y" : 140.0134
+                },
+                {
+                  "x" : 250.0105,
+                  "y" : 140.0227
+                },
+                {
+                  "x" : 250,
+                  "y" : 140.025
+                },
+                {
+                  "x" : 50,
+                  "y" : 140.025
+                },
+                {
+                  "x" : 49.9866,
+                  "y" : 140.0211
+                },
+                {
+                  "x" : 49.9773,
+                  "y" : 140.0105
+                },
+                {
+                  "x" : 49.975,
+                  "y" : 140
+                },
+                {
+                  "x" : 49.975,
+                  "y" : 60
+                },
+                {
+                  "x" : 49.9789,
+                  "y" : 59.9866
+                },
+                {
+                  "x" : 49.9895,
+                  "y" : 59.9773
+                },
+                {
+                  "x" : 50,
+                  "y" : 59.975
+                },
+                {
+                  "x" : 250,
+                  "y" : 59.975
+                }
+              ]
+            },
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 75.025,
+                  "y" : 95.025
+                },
+                {
+                  "x" : 75.025,
+                  "y" : 104.975
+                },
+                {
+                  "x" : 114.975,
+                  "y" : 104.975
+                },
+                {
+                  "x" : 114.975,
+                  "y" : 95.025
+                }
+              ]
+            },
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 229.0293,
+                  "y" : 95.1207
+                },
+                {
+                  "x" : 228.096,
+                  "y" : 95.4038
+                },
+                {
+                  "x" : 227.9733,
+                  "y" : 95.4695
+                },
+                {
+                  "x" : 227.9733,
+                  "y" : 95.4696
+                },
+                {
+                  "x" : 227.7857,
+                  "y" : 95.5698
+                },
+                {
+                  "x" : 227.7856,
+                  "y" : 95.5697
+                },
+                {
+                  "x" : 227.2363,
+                  "y" : 95.8634
+                },
+                {
+                  "x" : 226.4822,
+                  "y" : 96.4822
+                },
+                {
+                  "x" : 225.8634,
+                  "y" : 97.2362
+                },
+                {
+                  "x" : 225.4038,
+                  "y" : 98.096
+                },
+                {
+                  "x" : 225.2907,
+                  "y" : 98.4691
+                },
+                {
+                  "x" : 225.1207,
+                  "y" : 99.0292
+                },
+                {
+                  "x" : 225.0251,
+                  "y" : 100
+                },
+                {
+                  "x" : 225.1207,
+                  "y" : 100.9707
+                },
+                {
+                  "x" : 225.2338,
+                  "y" : 101.3433
+                },
+                {
+                  "x" : 225.4038,
+                  "y" : 101.9039
+                },
+                {
+                  "x" : 225.8634,
+                  "y" : 102.7637
+                },
+                {
+                  "x" : 226.1107,
+                  "y" : 103.065
+                },
+                {
+                  "x" : 226.4822,
+                  "y" : 103.5177
+                },
+                {
+                  "x" : 227.2363,
+                  "y" : 104.1365
+                },
+                {
+                  "x" : 227.7856,
+                  "y" : 104.4302
+                },
+                {
+                  "x" : 227.7857,
+                  "y" : 104.4302
+                },
+                {
+                  "x" : 227.9108,
+                  "y" : 104.497
+                },
+                {
+                  "x" : 227.9108,
+                  "y" : 104.4971
+                },
+                {
+                  "x" : 228.096,
+                  "y" : 104.5961
+                },
+                {
+                  "x" : 229.0293,
+                  "y" : 104.8792
+                },
+                {
+                  "x" : 230,
+                  "y" : 104.9748
+                },
+                {
+                  "x" : 230.9706,
+                  "y" : 104.8792
+                },
+                {
+                  "x" : 231.9039,
+                  "y" : 104.5961
+                },
+                {
+                  "x" : 232.0267,
+                  "y" : 104.5305
+                },
+                {
+                  "x" : 232.0267,
+                  "y" : 104.5304
+                },
+                {
+                  "x" : 232.2143,
+                  "y" : 104.4302
+                },
+                {
+                  "x" : 232.7636,
+                  "y" : 104.1365
+                },
+                {
+                  "x" : 233.5177,
+                  "y" : 103.5177
+                },
+                {
+                  "x" : 234.1365,
+                  "y" : 102.7637
+                },
+                {
+                  "x" : 234.5961,
+                  "y" : 101.9039
+                },
+                {
+                  "x" : 234.7093,
+                  "y" : 101.5309
+                },
+                {
+                  "x" : 234.8792,
+                  "y" : 100.9707
+                },
+                {
+                  "x" : 234.9748,
+                  "y" : 100
+                },
+                {
+                  "x" : 234.8792,
+                  "y" : 99.0292
+                },
+                {
+                  "x" : 234.7662,
+                  "y" : 98.6567
+                },
+                {
+                  "x" : 234.5961,
+                  "y" : 98.096
+                },
+                {
+                  "x" : 234.1365,
+                  "y" : 97.2362
+                },
+                {
+                  "x" : 233.8893,
+                  "y" : 96.935
+                },
+                {
+                  "x" : 233.5177,
+                  "y" : 96.4822
+                },
+                {
+                  "x" : 232.7636,
+                  "y" : 95.8634
+                },
+                {
+                  "x" : 232.2143,
+                  "y" : 95.5697
+                },
+                {
+                  "x" : 232.2143,
+                  "y" : 95.5698
+                },
+                {
+                  "x" : 232.0892,
+                  "y" : 95.503
+                },
+                {
+                  "x" : 232.0892,
+                  "y" : 95.5029
+                },
+                {
+                  "x" : 231.9039,
+                  "y" : 95.4038
+                },
+                {
+                  "x" : 230.9706,
+                  "y" : 95.1207
+                },
+                {
+                  "x" : 230,
+                  "y" : 95.0251
+                }
+              ]
+            },
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 194.2243,
+                  "y" : 96.1015
+                },
+                {
+                  "x" : 193.8026,
+                  "y" : 96.2295
+                },
+                {
+                  "x" : 193.6067,
+                  "y" : 96.2889
+                },
+                {
+                  "x" : 193.4787,
+                  "y" : 96.3277
+                },
+                {
+                  "x" : 193.0079,
+                  "y" : 96.5794
+                },
+                {
+                  "x" : 192.7918,
+                  "y" : 96.6948
+                },
+                {
+                  "x" : 192.3789,
+                  "y" : 97.0338
+                },
+                {
+                  "x" : 192.1893,
+                  "y" : 97.1893
+                },
+                {
+                  "x" : 191.6948,
+                  "y" : 97.7918
+                },
+                {
+                  "x" : 191.3277,
+                  "y" : 98.4787
+                },
+                {
+                  "x" : 191.1015,
+                  "y" : 99.2243
+                },
+                {
+                  "x" : 191.0492,
+                  "y" : 99.7561
+                },
+                {
+                  "x" : 191.0251,
+                  "y" : 100
+                },
+                {
+                  "x" : 191.1015,
+                  "y" : 100.7756
+                },
+                {
+                  "x" : 191.3277,
+                  "y" : 101.5212
+                },
+                {
+                  "x" : 191.5794,
+                  "y" : 101.9921
+                },
+                {
+                  "x" : 191.6948,
+                  "y" : 102.2081
+                },
+                {
+                  "x" : 192.0338,
+                  "y" : 102.6211
+                },
+                {
+                  "x" : 192.1893,
+                  "y" : 102.8106
+                },
+                {
+                  "x" : 192.7918,
+                  "y" : 103.3051
+                },
+                {
+                  "x" : 193.4787,
+                  "y" : 103.6722
+                },
+                {
+                  "x" : 193.5656,
+                  "y" : 103.6986
+                },
+                {
+                  "x" : 193.6067,
+                  "y" : 103.7111
+                },
+                {
+                  "x" : 194.0311,
+                  "y" : 103.8398
+                },
+                {
+                  "x" : 194.2243,
+                  "y" : 103.8984
+                },
+                {
+                  "x" : 194.7561,
+                  "y" : 103.9508
+                },
+                {
+                  "x" : 195,
+                  "y" : 103.9748
+                },
+                {
+                  "x" : 195.7756,
+                  "y" : 103.8984
+                },
+                {
+                  "x" : 196.1974,
+                  "y" : 103.7705
+                },
+                {
+                  "x" : 196.3933,
+                  "y" : 103.7111
+                },
+                {
+                  "x" : 196.5212,
+                  "y" : 103.6722
+                },
+                {
+                  "x" : 196.9921,
+                  "y" : 103.4206
+                },
+                {
+                  "x" : 197.2081,
+                  "y" : 103.3051
+                },
+                {
+                  "x" : 197.6211,
+                  "y" : 102.9662
+                },
+                {
+                  "x" : 197.8106,
+                  "y" : 102.8106
+                },
+                {
+                  "x" : 198.3051,
+                  "y" : 102.2081
+                },
+                {
+                  "x" : 198.6722,
+                  "y" : 101.5212
+                },
+                {
+                  "x" : 198.8984,
+                  "y" : 100.7756
+                },
+                {
+                  "x" : 198.9508,
+                  "y" : 100.2439
+                },
+                {
+                  "x" : 198.9748,
+                  "y" : 99.9999
+                },
+                {
+                  "x" : 198.8984,
+                  "y" : 99.2243
+                },
+                {
+                  "x" : 198.6722,
+                  "y" : 98.4787
+                },
+                {
+                  "x" : 198.4206,
+                  "y" : 98.0079
+                },
+                {
+                  "x" : 198.3051,
+                  "y" : 97.7918
+                },
+                {
+                  "x" : 197.9662,
+                  "y" : 97.3789
+                },
+                {
+                  "x" : 197.8106,
+                  "y" : 97.1893
+                },
+                {
+                  "x" : 197.2081,
+                  "y" : 96.6948
+                },
+                {
+                  "x" : 196.5212,
+                  "y" : 96.3277
+                },
+                {
+                  "x" : 196.4344,
+                  "y" : 96.3014
+                },
+                {
+                  "x" : 196.3933,
+                  "y" : 96.2889
+                },
+                {
+                  "x" : 195.9689,
+                  "y" : 96.1602
+                },
+                {
+                  "x" : 195.7756,
+                  "y" : 96.1015
+                },
+                {
+                  "x" : 195.2439,
+                  "y" : 96.0492
+                },
+                {
+                  "x" : 194.9999,
+                  "y" : 96.0251
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "From model · Slice 6.000 mm",
+      "name" : "Block slice 6.000 mm down",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "180B0000-0000-4000-8000-000000000080",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 40,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Small part",
+      "position" : {
+        "x" : 150,
+        "y" : 168.5
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 10,
+    "height" : 200,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialKind" : "mdf",
+    "materialName" : "MDF",
+    "plungeHeight" : 2,
+    "thickness" : 19.049999999999997,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

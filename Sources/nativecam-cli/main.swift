@@ -1330,6 +1330,13 @@ case "from-model":
             }
         }
         print(line)
+        if result.moved.contains(id) {
+            let ops = project.operations.filter { $0.shapeIDs.contains(id) }.map { "“\($0.name)”" }
+            if !ops.isEmpty {
+                print("  It's back at the depth it was made at, so \(ops.joined(separator: ", ")) now \(ops.count == 1 ? "cuts" : "cut") that"
+                      + " cross-section again, not the one the model's change of depth had moved it to.")
+            }
+        }
     }
     if !result.reclearanced.isEmpty {
         let names = result.reclearanced.compactMap { project.shape(id: $0)?.name }.map { "“\($0)”" }.joined(separator: ", ")
