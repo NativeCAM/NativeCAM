@@ -80,6 +80,21 @@ public enum TurningGenerator {
             notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
                 + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
         }
+        // #331: the blank entered at its measured size, off the size the profile was drawn on.
+        let faces = blank.shape == .squareBar ? "faces are" : "surface is"
+        for m in profile.measuredSpans {
+            warnings.append("The profile from \(at(m.span.lowerBound)) to \(fmt(stock.workAlong(m.span.upperBound))) is drawn "
+                + "\(fmt(m.drawn)) from the axis, but the blank's \(faces) \(fmt(blank.radius)) from it: the drawing and the blank "
+                + "you entered differ by \(fmt(abs(m.drawn - blank.radius))). It's read as drawn on the surface and left uncut"
+                + (blank.shape == .squareBar ? " (square)" : "") + ". If it's meant to be turned, draw it more than "
+                + "\(fmt(TurnedProfile.measuredSlack)) under the blank's \(blank.shape == .squareBar ? "faces" : "surface").")
+        }
+        for r in profile.nearFaceRuns {
+            warnings.append("The profile from \(at(r.span.lowerBound)) to \(fmt(stock.workAlong(r.span.upperBound))) is drawn "
+                + "\(fmt(r.drawn)) from the axis, \(fmt(blank.radius - r.drawn)) under the square bar's faces: it's turned round "
+                + "there, and the corners are cut away. If it's meant to stay square, draw it on the faces, or enter the blank's "
+                + "measured size.")
+        }
         // A thin neck or a slender part flexes away from the cut or snaps: heuristics, to be tuned on real turnings.
         let neck = 3.0
         if profile.minRadius < neck {
