@@ -602,7 +602,8 @@ public enum SetupSheet {
                 let placed = models.compactMap { m -> String? in
                     guard let e = m.rotaryExtent, let spec = m.modelSpec else { return nil }
                     let axis = (spec.rotary ?? RotaryPlacement(longestOf: spec.mesh)).alongAxis.rawValue.uppercased()
-                    return "“\(esc(m.name))” (its \(axis) axis along the blank, X \(len(e.minX)) to \(len(e.maxX)), "
+                    let along = RotaryFrame(project).alignment.axisName
+                    return "“\(esc(m.name))” (its \(axis) axis along the blank, \(along) \(len(stock.workAlong(e.minX))) to \(len(stock.workAlong(e.maxX))), "
                         + "\(len(2 * e.radius)) across at most)"
                 }.joined(separator: ", ")
                 switch op.kind {
@@ -642,7 +643,7 @@ public enum SetupSheet {
                     case .lines: finishHow = "passes along the blank \(len(p.finish.stepover(op.tool))) apart round it"
                     }
                     h += "<li><b>\(esc(op.name))</b> turns a part \(len(pr.maxX - pr.minX)) long and \(len(2 * pr.maxRadius)) across at most, "
-                        + "from X \(len(pr.minX)) to \(len(pr.maxX)) along the blank: \(rough)finished with T\(op.tool.number) as \(finishHow). "
+                        + "from \(RotaryFrame(project).alignment.axisName) \(len(stock.workAlong(pr.minX))) to \(len(stock.workAlong(pr.maxX))) along the blank: \(rough)finished with T\(op.tool.number) as \(finishHow). "
                         + "It leaves a stub of \(len(pr.minX)) at the chuck end (\(len(blank.grip)) of it in the jaws, \(len(pr.minX - blank.grip)) "
                         + "showing) and \(len(blank.length - pr.maxX)) at the tailstock end; the cutter keeps \(len(p.chuckGap)) clear of the "
                         + "jaw face and \(len(p.tailstockGap)) clear of the tailstock end. Climb and conventional assume +A rolls the top of "

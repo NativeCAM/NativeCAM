@@ -737,7 +737,8 @@ enum Rotary3DGenerator {
         let u = ctx.units
         let share = Double(hidden + outside) / Double(all.count) * 100
         let percent = share < 1 ? "under 1" : "\(Int(share.rounded()))"
-        let where_ = "between X \(u.format(from)) and \(u.format(lastX)) \(u.symbol)"
+        let axis = RotaryFrame(stock: ctx.stock, machine: ctx.machine).alignment.axisName
+        let where_ = "between \(axis) \(u.format(ctx.stock.workAlong(from))) and \(u.format(ctx.stock.workAlong(lastX))) \(u.symbol)"
         if hidden >= outside {
             return ["Parts of the model are hidden from the tool behind other parts of it (undercuts a tool pointing at the axis "
                 + "can't reach), \(where_): about \(percent)% of the directions round it. The finish leaves them as the tool's shadow."]

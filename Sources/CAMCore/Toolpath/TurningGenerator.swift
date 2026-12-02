@@ -28,6 +28,9 @@ public enum TurningGenerator {
                                tolerance: Double = 0.01, finishTolerance: Double = 0.005, units: LengthUnit = .mm,
                                inscribed: Bool = false, segments: Int? = nil) -> Result<Surface, Refusal> {
         func fmt(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
+        // Positions along the blank as the G-code gives them, from X zero (#296); lengths stay lengths.
+        let axis = machine.map { RotaryFrame(stock: stock, machine: $0).alignment.axisName } ?? "X"
+        func at(_ x: Double) -> String { "\(axis) \(fmt(stock.workAlong(x)))" }
         guard let blank = stock.rotary else { return .failure(.init(message: "A Turned Profile needs a rotary blank.")) }
         guard let shape = shapes.first(where: { $0.id == params.profileID }) else {
             return .failure(.init(message: "Choose the turning's profile: the open vector drawn along the blank as its half-profile."))
@@ -51,12 +54,12 @@ public enum TurningGenerator {
         }
         let near = grip + params.chuckGap, far = blank.length - params.tailstockGap
         if profile.minX < near - 1e-6 {
-            return .failure(.init(message: "The profile starts at X \(fmt(profile.minX)), \(fmt(near - profile.minX)) inside the chuck "
+            return .failure(.init(message: "The profile starts at \(at(profile.minX)), \(fmt(near - profile.minX)) inside the chuck "
                 + "clearance: the jaws hold the first \(fmt(grip)) of the blank, and the cutter keeps \(fmt(params.chuckGap)) clear of "
                 + "the jaw face. Move the profile along the blank, or use a longer blank."))
         }
         if profile.maxX > far + 1e-6 {
-            return .failure(.init(message: "The profile ends at X \(fmt(profile.maxX)), \(fmt(profile.maxX - far)) inside the tailstock "
+            return .failure(.init(message: "The profile ends at \(at(profile.maxX)), \(fmt(profile.maxX - far)) inside the tailstock "
                 + "clearance: the cutter keeps \(fmt(params.tailstockGap)) clear of the blank's end at \(fmt(blank.length)), where the "
                 + "live centre is. Move the profile along the blank, or use a longer blank."))
         }
@@ -74,7 +77,7 @@ public enum TurningGenerator {
         var notes: [String] = []
         var warnings: [String] = []
         for span in profile.surfaceSpans {
-            notes.append("Left uncut from X \(fmt(span.lowerBound)) to \(fmt(span.upperBound)), where the profile is drawn on the "
+            notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
                 + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
         }
         // A thin neck or a slender part flexes away from the cut or snaps: heuristics, to be tuned on real turnings.
@@ -131,7 +134,7 @@ public enum TurningGenerator {
             tp.id = VCarveGenerator.deterministicID(op.id, salt: 1)
             tp.name = "\(op.name) – roughing"
             tp.warnings = ownWarnings(tp.warnings, surface: s.shape)
-            if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units) { tp.errors = (tp.errors ?? []) + [e] }
+            if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }
             out.append(tp)
             if let grid = result.left {
                 left = grid
@@ -159,7 +162,7 @@ public enum TurningGenerator {
         }
         tp.warnings = s.warnings + ownWarnings(tp.warnings, surface: s.shape)
         tp.notes = (tp.notes ?? []) + s.notes
-        if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units) { tp.errors = (tp.errors ?? []) + [e] }
+        if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }
         out.append(tp)
         return Output(toolpaths: out, left: left)
     }
@@ -249,14 +252,16 @@ public enum TurningGenerator {
 
     /// An error when any cutting move's cutter reaches outside `envelope` along the blank: checked on the output, so a
     /// generator that ran past its range is caught as well as a profile placed too close to an end.
-    static func envelopeError(_ tp: Toolpath, envelope: ClosedRange<Double>, units: LengthUnit) -> String? {
+    /// Positions are given as the G-code gives them (`along`, design X to X from X zero: `Stock.workAlong`).
+    static func envelopeError(_ tp: Toolpath, envelope: ClosedRange<Double>, units: LengthUnit,
+                              along: (Double) -> Double = { $0 }) -> String? {
         guard let ext = tp.cuttingExtents else { return nil }
         let r = tp.tool.radius
         let lo = ext.min.x - r, hi = ext.max.x + r
         guard lo < envelope.lowerBound - 1e-6 || hi > envelope.upperBound + 1e-6 else { return nil }
         func fmt(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
-        return "Cuts from X \(fmt(lo)) to \(fmt(hi)) with the cutter's edge, outside the turning's clearances (X \(fmt(envelope.lowerBound)) "
-            + "to \(fmt(envelope.upperBound))): too close to the chuck's jaws or the tailstock."
+        return "Cuts from X \(fmt(along(lo))) to \(fmt(along(hi))) with the cutter's edge, outside the turning's clearances "
+            + "(X \(fmt(along(envelope.lowerBound))) to \(fmt(along(envelope.upperBound)))): too close to the chuck's jaws or the tailstock."
     }
 }
 
