@@ -433,7 +433,60 @@ enum VCarveGenerator {
             }
         }
         if let first = out.first { out.append(first) }
-        return out
+        guard tip > 1e-9 else { return out }
+
+        // #279: a flat-tipped bit's safe depth at a centre whose nearest outline is D away is max(0, (D − tip)/t), which
+        // has a knee at D = tip. A straight move from a point below the top to one at the top (rising into a convex
+        // corner, to the corner itself or to a circle there smaller than the tip, and the descent after it) is linear in
+        // depth, so it runs below that knee: the flat reaches past the outline while still below the top, nicking the
+        // corner. Resample those moves, keep each point at or above the true inscribed-circle depth, and add the knee
+        // itself where the centre comes within a tip radius of the outline. Moves wholly below the top follow the
+        // inscribed circles' centres, where the depth has no knee, and are left as they are.
+        func safeDepth(_ c: Vec2) -> Double {
+            let candidates = grid.map { $0.query(c, radius: rCap + 1e-6, scratch: &scratch) } ?? Array(segments.indices)
+            var d = rCap
+            for idx in candidates {
+                let (a, b) = segments[idx]
+                let ab = b - a
+                let l2 = ab.lengthSquared
+                let u = l2 > 1e-18 ? min(1, max(0, (c - a).dot(ab) / l2)) : 0
+                d = min(d, c.distance(to: a + ab * u))
+            }
+            return max(0, (d - tip) / t)
+        }
+        let step = max(0.005, min(spacing, tip) / 4)
+        var refined: [Vec3] = [out[0]]
+        for j in 1..<out.count {
+            let p = out[j - 1], q = out[j]
+            guard (p.z < 0) != (q.z < 0) else { refined.append(q); continue }
+            let count = max(1, Int((p.xy.distance(to: q.xy) / step).rounded(.up)))
+            func point(_ u: Double) -> (Vec3, Bool) {
+                let xy = p.xy + (q.xy - p.xy) * u
+                let linear = -(p.z + (q.z - p.z) * u)
+                let safe = safeDepth(xy)
+                return (Vec3(xy, -min(linear, safe)), safe <= 0)
+            }
+            var (_, prevAtKnee) = point(0)
+            var prevU = 0.0
+            for k in 1...count {
+                let u = Double(k) / Double(count)
+                let (pt, atKnee) = k == count ? (q, safeDepth(q.xy) <= 0 || q.z >= 0) : point(u)
+                if atKnee != prevAtKnee {
+                    // The centre crosses D = tip between prevU and u: find it, and put the knee (depth 0) there.
+                    var lo = prevU, hi = u
+                    for _ in 0..<40 {
+                        let mid = (lo + hi) / 2
+                        if (safeDepth(p.xy + (q.xy - p.xy) * mid) <= 0) == prevAtKnee { lo = mid } else { hi = mid }
+                    }
+                    let knee = (p.xy + (q.xy - p.xy) * ((lo + hi) / 2))
+                    refined.append(Vec3(knee, 0))
+                }
+                refined.append(k == count ? q : pt)
+                prevAtKnee = atKnee
+                prevU = u
+            }
+        }
+        return refined
     }
 
     /// Radius of the largest circle centred on p + r·n (|n| = 1) that touches the boundary at p and no closer.
