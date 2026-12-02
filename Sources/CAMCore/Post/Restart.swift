@@ -424,7 +424,13 @@ public enum Restart {
         }
         out.append("Load T\(tp.tool.number) \(tp.tool.name), the same bit")
         out.append("After a power cut or E-stop: re-home, check XY zero on setup sheet")
-        out.append("Re-zero Z with the touch plate at the tool change, same bit or not")
+        // A rotary job's Z zero is the rotation axis, not the blank's top (#325): as the full program's tool change says.
+        if project.stock.rotary != nil {
+            let avid = Dialect.for(project.machine)?.id == Dialect.avidMach4.id
+            out.append("Re-zero Z on the rotation axis at the tool change, not on the blank" + (avid ? " (Avid: Rotary tab > Z Axis Touch)" : ""))
+        } else {
+            out.append("Re-zero Z with the touch plate at the tool change, same bit or not")
+        }
         out.append("Jog Z clear of the work before Cycle Start")
         if let rotary, let a = expectedA {
             let turns = Int((a / 360).rounded(.towardZero))

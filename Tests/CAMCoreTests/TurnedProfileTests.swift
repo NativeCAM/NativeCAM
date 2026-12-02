@@ -555,7 +555,16 @@ struct TurnedProfileTests {
         let blank = try #require(p.stock.rotary)
         let s = try Self.surface(p)
         var finish = try #require(job.toolpaths.last)
-        let mid = try #require(finish.motions.indices.filter { finish.motions[$0].kind == .feed }.dropFirst(finish.motions.count / 3).first)
+        // A feed move ending on a level stretch of the profile (within 0.1 mm of it), a third of the way through those: not one passing over a
+        // stub, which is far enough clear that 0.1 mm lower is still clear (#324).
+        let onProfile = finish.motions.indices.filter { i in
+            let e = finish.motions[i].end
+            return finish.motions[i].kind == .feed && e.x > s.profile.minX && e.x < s.profile.maxX
+                && Self.ballClearance(s.profile, x: e.x, r: blank.topRadius + e.z, R: Self.ball.radius) < 0.1
+                // ...where the profile is nearly level across the ball, so 0.1 mm toward the axis is 0.1 mm into it.
+                && abs((s.profile.radius(at: e.x - Self.ball.radius) ?? 0) - (s.profile.radius(at: e.x + Self.ball.radius) ?? 1)) < 0.01
+        }
+        let mid = try #require(onProfile.dropFirst(onProfile.count / 3).first)
         var m = finish.motions[mid]
         m.end.z -= 0.1
         finish.motions[mid] = m

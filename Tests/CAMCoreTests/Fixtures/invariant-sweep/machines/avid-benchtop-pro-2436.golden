@@ -1,0 +1,10 @@
+# Invariant sweep (#303): what Avid CNC Benchtop PRO 2436 trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "The file has 0 cutting moves" after a refused rotary job: #318.
+# "the Custom work area": #319.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 7.5350 in more than the machine's 37.8400 in of Y travel.
+demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 21.3750 in more than the machine's 26.0000 in of X travel.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-pawn | error: G-code: The file has 0 cutting moves and dwells, but the toolpaths have 6776.
+demo: demo-pawn | error: Round to 1.55": Centroid CNC12 has no inverse-time feed (G93), and what F means there when the rotary axis turns isn't documented, so NativeCAM can't give cuts that turn the blank the right feed.
