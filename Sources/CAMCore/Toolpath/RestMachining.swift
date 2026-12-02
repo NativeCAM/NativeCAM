@@ -60,7 +60,7 @@ public enum RestMachining {
         var out = References()
         let tool = op.tool
         guard tool.shape == .ballNose || tool.shape == .taperedBallNose else {
-            out.refusal = "Rest finishing needs a ball nose or a tapered ball nose: '\(label(tool))' is a \(tool.shape.label.lowercased())."
+            out.refusal = "Rest finishing needs a ball nose or a tapered ball nose: '\(label(tool))' is \(tool.shape.withArticle)."
             return out
         }
         let ops = project.operations

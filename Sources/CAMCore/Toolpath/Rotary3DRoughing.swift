@@ -69,8 +69,8 @@ enum Rotary3DRoughing {
         switch tool.shape {
         case .flatEndMill, .surfacing, .bullNose: break
         default:
-            warnings.append("3D rotary roughing is meant for a flat or bull-nose end mill: '\(tool.name)' is a "
-                + "\(tool.shape.label.lowercased()), which clears slowly and leaves ridges between its passes. Rough with an end "
+            warnings.append("3D rotary roughing is meant for a flat or bull-nose end mill: '\(tool.name)' is "
+                + "\(tool.shape.withArticle), which clears slowly and leaves ridges between its passes. Rough with an end "
                 + "mill and finish with the ball nose.")
         }
 

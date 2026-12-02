@@ -161,8 +161,10 @@ extension Project {
                 // Larger than the material in X or Y shows in `fitsMaterial`; thicker than it, only here.
                 let size = spec.naturalSize
                 if spec.depth > sheetStock.thickness + 1e-6 {
-                    warnings.append(String(format: "at its true size the model is %.3f mm thick, more than the material's %.3f mm:"
-                                           + " set the material's thickness to at least the model's", size.z, sheetStock.thickness))
+                    // In the project's own unit (#292), as the rest of its numbers are.
+                    let u = displayUnits
+                    warnings.append("at its true size the model is \(u.format(size.z)) \(u.symbol) thick, more than the material's "
+                                    + "\(u.format(sheetStock.thickness)) \(u.symbol): set the material's thickness to at least the model's")
                 }
             }
             file = ImportedFile(fileName: url.lastPathComponent, kind: .model, unit: Self.unit(mmPerUnit: result.unitScale),

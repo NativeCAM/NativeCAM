@@ -28,7 +28,7 @@ enum VCarveGenerator {
         let tool = op.tool
         var warnings: [String] = []
         if !tool.shape.isTapered {
-            warnings.append("V-carving needs a V-bit or engraving bit; '\(tool.name)' is a \(tool.shape.label).")
+            warnings.append("V-carving needs a V-bit or engraving bit; '\(tool.name)' is \(tool.shape.withArticle).")
         }
         let t = tool.shape.isTapered ? tool.halfAngleTangent : 1
         let tip = tool.shape.isTapered ? tool.tipDiameter / 2 : 0
@@ -205,7 +205,7 @@ enum VCarveGenerator {
         }
         var errors: [String] = []
         if !detail.shape.isTapered {
-            errors.append("The detail bit \(bit(detail)) is a \(detail.shape.label.lowercased()); a detail bit must be a V-bit or "
+            errors.append("The detail bit \(bit(detail)) is \(detail.shape.withArticle); a detail bit must be a V-bit or "
                 + "engraving bit.")
         } else if detail.includedAngle > main.includedAngle + 0.01 {
             errors.append("The detail bit \(bit(detail)) (\(angle(detail))) is blunter than the main bit \(bit(main)) "

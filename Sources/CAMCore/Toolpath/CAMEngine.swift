@@ -885,7 +885,7 @@ public enum CAMEngine {
         func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         func bit(_ t: Tool) -> String {
             let name = t.name.isEmpty ? "T\(t.number)" : t.name
-            guard t.shape.isTapered else { return "\(name) (a \(t.shape.label.lowercased()))" }
+            guard t.shape.isTapered else { return "\(name) (\(t.shape.withArticle))" }
             return "\(name) (\(Int(t.includedAngle.rounded()))°\(t.tipDiameter > 1e-6 ? ", \(fmt(t.tipDiameter)) tip" : ""))"
         }
         var issues: [JobIssue] = []
