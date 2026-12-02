@@ -272,16 +272,19 @@ public struct GenericGCodePost: PostProcessor {
         }
         if usesM6 {
             w.comment("Change to T\(tool.number) \(tool.name)")
+            if let note = tp.toolChangeNote { w.comment(note) }
             if stock.rotary != nil { w.comment("Rotary job: \(RotaryOutput.rezero(stock, avid: false)), not on the blank") }
             w.line("T\(tool.number) M6")
             if appliesLengthOffset { w.line("G43 H\(tool.number)") }
         } else if first {
             w.comment("Load T\(tool.number) \(tool.name) and zero Z\(stock.rotary == nil ? "" : " on the rotation axis") before starting")
+            if let note = tp.toolChangeNote { w.comment(note) }
         } else {
             let park = frame.toWork(stock.parkPosition)
             w.line("G0 Z\(fmt(round(park.z)))")
             w.line("G0 X\(fmt(round(park.x))) Y\(fmt(round(park.y)))")
             w.comment("Change to T\(tool.number) \(tool.name), \(stock.rotary == nil ? "re-zero Z" : RotaryOutput.rezero(stock, avid: false)), then resume")
+            if let note = tp.toolChangeNote { w.comment(note) }
             w.line("M0")
         }
         // A tool-change macro or wizard may leave relative moves behind.

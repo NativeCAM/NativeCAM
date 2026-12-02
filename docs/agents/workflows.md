@@ -185,6 +185,25 @@ Estimated run time: 0:02:48 (cutting 0:02:40, rapids 0:00:07, tool changes/pause
 
 **Check:** no warnings. At a `capHeight` of 76.2 (3 in) the same word is wider than the 18 in board, and `post` warns that the toolpath extends beyond the material. Fix the size; don't hand that file over. For a cut-out round the sign, add a profile as in recipe 1.
 
+### A detail V-bit
+
+A V-bit's flat tip leaves a ribbon along the bottom of each groove, rounds the last of every corner and serif point, and stops short of the flat depth in a band of strokes. A **detail V-bit** sharpens what it leaves: add `detailTool` (a full tool) to the `vcarve` toolpath.
+
+- It must be a V-bit or engraving bit **no blunter than the main bit**: a 60° or 30° bit after a 90° one. A blunter bit, an end mill, an inlay or rotary stock (#281) is an error, and `post` refuses the job.
+- It's cut **after** the main bit (after a clearance end mill, if any), as the toolpath "‹name› – detail", at the main bit's angle. It never goes below the walls the main bit carves, and never deeper than the main bit's cut. Neighbouring V-carves with the same clearance and detail bits cut all their clearing, then all their main passes, then all their detail passes.
+- **The tip flats come from the tools.** When the main bit is entered as pointed, or no wider at the tip than the detail bit, there's nothing to sharpen: an info line says so and no detail toolpath is written. A detail bit entered with a tip of 0 is a warning: a real tip never is, and a wider real tip than entered cuts below the walls.
+- Its tool change carries the comment `(Detail V-bit: zero Z on the uncut material top, not in the carving.)`, and the setup sheet has a **Detail V-bits** section saying the same.
+
+```python
+# The demo's 60° bit is entered as pointed: give it the tip flat the human measured, or there's nothing to sharpen.
+MAIN = dict(VBIT, tipDiameter=0.5)
+DETAIL = dict(VBIT, number=7, name="1/4in 30deg V-bit, 0.1 mm tip", includedAngle=30, tipDiameter=0.1, diameter=6.35,
+              fluteLength=10, id="177DE7A1-0000-0000-0000-000000000007")
+s["operations"] = [op("V-carve title", "vcarve", {"sampleSpacing": 0.25, "detailTool": DETAIL}, [word], MAIN)]
+```
+
+**Check:** the run order ends with `V-carve title – detail` on T7; no `below the carving's walls` error. Tell the human to measure both bits' tip flats (a loupe against a rule) and enter them, and that the detail pass is unverified on a real machine. See `Tests/CAMCoreTests/Fixtures/vcarve-detail/` for examples.
+
 ## 3. An inlay pair
 
 An inlay is two V-carves on the **same shapes with the same V-bit**: the `pocket` side in the main board and the `plug` side, mirrored by the toolpath itself, on a second board. They're cut on separate boards, so only one is enabled in each posted file. The app's **Add Toolpath ▸ Inlay…** makes both; headlessly, write them as below. Leave the design as drawn; the plug toolpath mirrors it. See [V-carve inlays](../using-nativecam.md#v-carve-inlays) for what P, G and C mean.

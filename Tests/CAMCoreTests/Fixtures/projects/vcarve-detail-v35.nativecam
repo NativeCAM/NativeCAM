@@ -1,0 +1,249 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 35,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : false,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "V-carve detail: flat clearing",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "177DE7A1-0000-0000-0000-000000000011",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "clearanceTool" : {
+              "cornerRadius" : 0,
+              "cutting" : {
+                "feedRate" : 1200,
+                "plungeRate" : 400,
+                "spindleRPM" : 18000,
+                "stepdown" : 1,
+                "stepoverFraction" : 0.1
+              },
+              "diameter" : 3.175,
+              "fluteCount" : 2,
+              "fluteDirection" : "upcut",
+              "fluteLength" : 12,
+              "id" : "177DE7A1-0000-0000-0000-000000000905",
+              "includedAngle" : 90,
+              "name" : "1\/8\" end mill",
+              "notes" : "",
+              "number" : 2,
+              "shankDiameter" : 3.175,
+              "shape" : "flatEndMill",
+              "stickout" : 24.7,
+              "tipDiameter" : 0
+            },
+            "detailTool" : {
+              "cornerRadius" : 0,
+              "cutting" : {
+                "feedRate" : 1200,
+                "plungeRate" : 400,
+                "spindleRPM" : 18000,
+                "stepdown" : 1,
+                "stepoverFraction" : 0.1
+              },
+              "diameter" : 6.35,
+              "fluteCount" : 2,
+              "fluteDirection" : "upcut",
+              "fluteLength" : 10,
+              "id" : "177DE7A1-0000-0000-0000-000000000911",
+              "includedAngle" : 60,
+              "name" : "1\/4\" 60° V-bit, 0.1 mm tip",
+              "notes" : "",
+              "number" : 7,
+              "shankDiameter" : 6.35,
+              "shape" : "vBit",
+              "stickout" : 22.7,
+              "tipDiameter" : 0.1
+            },
+            "flatDepth" : 1,
+            "sampleSpacing" : 0.25
+          }
+        }
+      },
+      "name" : "V-carve sign",
+      "shapeIDs" : [
+        "177DE7A1-0000-0000-0000-000000000001",
+        "177DE7A1-0000-0000-0000-000000000002",
+        "177DE7A1-0000-0000-0000-000000000003"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2000,
+          "plungeRate" : 500,
+          "spindleRPM" : 18000,
+          "stepdown" : 3,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 25.4,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 13,
+        "id" : "177DE7A1-0000-0000-0000-000000000901",
+        "includedAngle" : 90,
+        "name" : "1\" 90° V-bit, 0.8 mm flat",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 25.4,
+        "shape" : "vBit",
+        "stickout" : 25.7,
+        "tipDiameter" : 0.8
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "177DE7A1-0000-0000-0000-000000000001",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 20,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "NC"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Text",
+      "position" : {
+        "x" : 30,
+        "y" : 45
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "177DE7A1-0000-0000-0000-000000000002",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 55.569219381653056,
+                  "y" : 8
+                },
+                {
+                  "x" : 68.43078061834694,
+                  "y" : 8
+                },
+                {
+                  "x" : 62,
+                  "y" : 32
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Point",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "177DE7A1-0000-0000-0000-000000000003",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 95,
+                  "y" : 34
+                },
+                {
+                  "x" : 92.30583221987423,
+                  "y" : 25.708203823281053
+                },
+                {
+                  "x" : 83.58732180445816,
+                  "y" : 25.70820393249937
+                },
+                {
+                  "x" : 90.64074496036166,
+                  "y" : 20.583592176718945
+                },
+                {
+                  "x" : 87.94657697249032,
+                  "y" : 12.291796067500632
+                },
+                {
+                  "x" : 95,
+                  "y" : 17.416408
+                },
+                {
+                  "x" : 102.05342302750968,
+                  "y" : 12.291796067500629
+                },
+                {
+                  "x" : 99.35925503963834,
+                  "y" : 20.583592176718945
+                },
+                {
+                  "x" : 106.41267819554184,
+                  "y" : 25.708203932499366
+                },
+                {
+                  "x" : 97.69416778012577,
+                  "y" : 25.708203823281053
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Star",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 70,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19,
+    "width" : 125,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -236,6 +236,7 @@ public struct AvidMach4Post: Sendable {
         switch machine.toolChange {
         case .manualM6, .atc:
             w.comment("Change to Tool: T\(tool.number) \(tool.name)")
+            if let note = tp.toolChangeNote { w.comment(note) }
             if stock.rotary != nil, machine.toolChange == .manualM6 {
                 w.comment("Rotary job: \(RotaryOutput.rezero(stock, avid: true)), not on the blank")
             }
@@ -244,11 +245,13 @@ public struct AvidMach4Post: Sendable {
         case .manualPause:
             if first {
                 w.comment("Load T\(tool.number) \(tool.name) and zero Z\(stock.rotary == nil ? "" : " on the rotation axis") before starting")
+                if let note = tp.toolChangeNote { w.comment(note) }
             } else {
                 let park = frame.toWork(stock.parkPosition)
                 w.line("G00 Z\(num(park.z, isZ: true))")
                 w.line("G00 X\(num(park.x)) Y\(num(park.y))")
                 w.comment("Change to T\(tool.number) \(tool.name), \(stock.rotary == nil ? "re-zero Z with the touch plate" : RotaryOutput.rezero(stock, avid: true)), then Cycle Start")
+                if let note = tp.toolChangeNote { w.comment(note) }
                 w.line("M00")
             }
         }
