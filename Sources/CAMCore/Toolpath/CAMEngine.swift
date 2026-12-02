@@ -478,6 +478,11 @@ public enum CAMEngine {
                         twins = [Rotary3DRoughing.generate(op: op, params: q, shapes: shapes, context: opContext).toolpath]
                     }
                     if let left = result.left { roughed = left }
+                } else if case let .turning(p) = op.kind {
+                    // A turning's roughing hands its stock to its finish itself, and on to the toolpaths after it.
+                    let result = TurningGenerator.generate(op: op, params: p, shapes: shapes, context: opContext)
+                    generated = result.toolpaths
+                    if let left = result.left { roughed = left }
                 } else {
                     generated = generate(op, shapes: shapes, context: opContext)
                     if let kind = op.kind.cutBothWays {
@@ -1049,6 +1054,8 @@ public enum CAMEngine {
             return [EdgeProfileGenerator.generate(op: op, params: p, shapes: shapes, context: context)]
         case let .moulding(p):
             return MouldingGenerator.generate(op: op, params: p, shapes: shapes, context: context)
+        case let .turning(p):
+            return TurningGenerator.generate(op: op, params: p, shapes: shapes, context: context).toolpaths
         }
     }
 
