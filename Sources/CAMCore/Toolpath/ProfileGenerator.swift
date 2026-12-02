@@ -95,19 +95,30 @@ enum ProfileGenerator {
         return closest.map { (lines[$0.a].0, lines[$0.b].0, $0.gap) }
     }
 
-    /// Each drawn region's name, for messages: its shapes' names, found from a point on each one's outline.
+    /// Each drawn region's name, for messages: its shapes' names, found from a point on each of their closed loops. A
+    /// shape whose loops make several regions names each "<shape> (part k of n)".
     static func regionNames(_ regions: [Region], shapes: [DesignShape], context: GenerationContext) -> [String] {
         var names = [[String]](repeating: [], count: regions.count)
         for shape in shapes where !shape.isKeepOut {
-            guard let p = shape.polylines(tolerance: context.flattenTolerance).first(where: { $0.isClosed })?.points.first else { continue }
-            var best: (Int, Double)?
-            for (i, region) in regions.enumerated() {
-                for loop in region.loops {
-                    let d = loop.closestPoint(to: p).distance
-                    if d < (best?.1 ?? .infinity) { best = (i, d) }
+            // Each of the shape's closed loops goes to the region it bounds, so a shape whose loops make several regions
+            // (a slice of a model that splits in two, #320) names every one of them.
+            var mine: [Int] = []
+            for loop in shape.polylines(tolerance: context.flattenTolerance) where loop.isClosed {
+                guard let p = loop.points.first else { continue }
+                var best: (Int, Double)?
+                for (i, region) in regions.enumerated() {
+                    for edge in region.loops {
+                        let d = edge.closestPoint(to: p).distance
+                        if d < (best?.1 ?? .infinity) { best = (i, d) }
+                    }
                 }
+                if let best, !mine.contains(best.0) { mine.append(best.0) }
             }
-            if let best, !names[best.0].contains(shape.name) { names[best.0].append(shape.name) }
+            mine.sort()
+            for (k, i) in mine.enumerated() {
+                let name = mine.count > 1 ? "\(shape.name) (part \(k + 1) of \(mine.count))" : shape.name
+                if !names[i].contains(name) { names[i].append(name) }
+            }
         }
         return names.map { $0.isEmpty ? "a part" : $0.joined(separator: "” + “") }
     }

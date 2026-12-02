@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The fixture is the refusal (#320): both regions of the one vector are named.
+error: Cut out: Refused: “Two blocks (part 1 of 2)” and “Two blocks (part 2 of 2)” are
