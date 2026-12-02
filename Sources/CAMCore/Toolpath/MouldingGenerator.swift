@@ -51,6 +51,8 @@ public enum MouldingGenerator {
             roughOp.tool = rough.tool
             var tp = Model3DGenerator.rough(op: roughOp, params: rough.rough3D, shapes: [model], context: context)
             tp.id = VCarveGenerator.deterministicID(op.id, salt: 1)
+            // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
+            tp.operationID = op.id
             tp.name = "\(op.name) – roughing"
             out.append(tp)
         }

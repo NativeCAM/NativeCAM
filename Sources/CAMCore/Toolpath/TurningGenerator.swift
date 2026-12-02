@@ -143,6 +143,8 @@ public enum TurningGenerator {
             let result = Rotary3DRoughing.generate(op: roughOp, params: p, shapes: [s.shape], context: ctx)
             var tp = result.toolpath
             tp.id = VCarveGenerator.deterministicID(op.id, salt: 1)
+            // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
+            tp.operationID = op.id
             tp.name = "\(op.name) – roughing"
             tp.warnings = ownWarnings(tp.warnings, surface: s.shape)
             if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }

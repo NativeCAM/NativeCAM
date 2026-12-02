@@ -111,6 +111,8 @@ enum VCarveGenerator {
             var tp = cb.build(id: UUID(), name: "\(op.name) – flat clearing", tool: clear, rpm: clear.cutting.spindleRPM,
                               warnings: w)
             tp.id = deterministicID(op.id, salt: 1)
+            // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
+            tp.operationID = op.id
             toolpaths.append(tp)
         }
 

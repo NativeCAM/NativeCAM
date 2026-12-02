@@ -955,8 +955,8 @@ public enum CAMEngine {
             // Both sides in one file, on top of each other: the plug would cut away the pocket.
             if pocket.enabled && plug.enabled {
                 func extents(_ op: CAMOperation) -> Rect2 {
-                    let ids: Set<UUID> = [op.id, VCarveGenerator.deterministicID(op.id, salt: 1)]
-                    return toolpaths.filter { ids.contains($0.sourceOperationID) }.compactMap(\.cuttingExtents)
+                    // The V-carve's own toolpath and its flat clearing (which carries its ID, #311).
+                    return toolpaths.filter { $0.sourceOperationID == op.id }.compactMap(\.cuttingExtents)
                         .reduce(Rect2.empty) { $0.union(Rect2(x: $1.min.x, y: $1.min.y, width: $1.max.x - $1.min.x, height: $1.max.y - $1.min.y)) }
                 }
                 let p = extents(pocket), q = extents(plug)
