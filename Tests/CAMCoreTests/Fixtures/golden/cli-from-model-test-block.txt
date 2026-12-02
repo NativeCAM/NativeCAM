@@ -6,5 +6,5 @@ Added “test-block section 0.2500 in down” on layer “From model · Section 
 Added toolpath “Cut out test-block”: an outside profile through the material with T1 1/4" Upcut End Mill, tabs on
 No changes: every toolpath that finds its vectors by layer or kind already has them.
 Kept as chosen by hand: Hand-picked V-carve (1 vector), Cut out test-block (1 vector)
-Wrote <out>/derived.nativecam (format 36)
+Wrote <out>/derived.nativecam (format 37)
 exit 0

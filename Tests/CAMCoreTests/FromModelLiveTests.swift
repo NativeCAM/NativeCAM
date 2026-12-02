@@ -4,7 +4,7 @@ import Testing
 @testable import CAMCore
 
 /// The CAM test catalog for 2.5D from a 3D model, part 2 (#180): shapes derived from a model that follow it
-/// (`DesignShape.derived`, format 36), the gouge gate on their toolpaths (`DerivedModelCheck`), the deviation map
+/// (`DesignShape.derived`, format 37), the gouge gate on their toolpaths (`DerivedModelCheck`), the deviation map
 /// judging them against the model, and `nativecam-cli from-model`. The meshes are part 1's (`Fixtures/from-model`).
 struct FromModelLiveTests {
     static func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "180B0000-0000-4000-8000-%012d", n))! }
@@ -55,16 +55,16 @@ struct FromModelLiveTests {
 
     // MARK: Format
 
-    @Test func derivedShapesAreFormat36AndNothingElseIs() throws {
+    @Test func derivedShapesAreFormat37AndNothingElseIs() throws {
         let plain = try Self.job("test-block.stl")
         #expect(plain.formatVersion < DerivedFeature.formatVersion)
         let p = Self.derived(plain, depths: [6])
-        #expect(p.formatVersion == 36)
-        #expect(Project.demoSign().formatVersion < 36)
+        #expect(p.formatVersion == 37)
+        #expect(Project.demoSign().formatVersion < 37)
         // Read back, it's the same project; a newer format is refused.
         #expect(try Project.decode(p.encoded()) == p)
         let text = String(decoding: try p.encoded(), as: UTF8.self)
-        let future = Data(text.replacingOccurrences(of: "\"formatVersion\" : 36", with: "\"formatVersion\" : \(Project.currentFormatVersion + 1)").utf8)
+        let future = Data(text.replacingOccurrences(of: "\"formatVersion\" : 37", with: "\"formatVersion\" : \(Project.currentFormatVersion + 1)").utf8)
         #expect(throws: (any Error).self) { try Project.decode(future) }
     }
 
@@ -251,17 +251,17 @@ struct FromModelLiveTests {
         p.operations.append(CAMOperation(id: id(30), name: "Round the top 6 mm",
                                          kind: .profile(ProfileParams(side: .outside, direction: .climb, depth: DepthSettings(cutDepth: 6))),
                                          shapeIDs: [slice.id], tool: endMill))
-        p.name = "2.5D from a model (format 36)"
-        p.notes = "Saved by the first build with shapes derived from a model, as format 36."
+        p.name = "2.5D from a model (format 37)"
+        p.notes = "Saved by the first build with shapes derived from a model, as format 37."
         return p
     }
 
     @Test func savedProjectDecodesAndPosts() throws {
         // swiftlint:disable:next force_try
-        let p = try GoldenPostTests.savedProject("t16-outline-v36", make: { try! Self.savedProject() })
-        #expect(p.formatVersion == 36)
+        let p = try GoldenPostTests.savedProject("t16-outline-v37", make: { try! Self.savedProject() })
+        #expect(p.formatVersion == 37)
         #expect(p == (try Self.savedProject()))
-        try CutDirectionCatalogTests.checkGolden(p, "decoded-t16-outline-v36")
+        try CutDirectionCatalogTests.checkGolden(p, "decoded-t16-outline-v37")
     }
 
     @Test func apronOutlineGolden() throws {

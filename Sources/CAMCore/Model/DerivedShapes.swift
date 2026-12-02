@@ -40,7 +40,7 @@ public struct DerivedFeature: Hashable, Codable, Sendable {
 
     /// The project format a derived shape needs: an older build would cut its stored loops without following the model,
     /// or checking its toolpaths against it.
-    public static let formatVersion = 36
+    public static let formatVersion = 37
 }
 
 public extension ModelSpec {

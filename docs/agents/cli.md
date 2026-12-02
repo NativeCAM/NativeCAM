@@ -731,10 +731,10 @@ Added “test-block slice 0.2500 in down” on layer “From model · Slice 0.25
 Added “test-block section 0.2500 in down” on layer “From model · Section 0.2500 in”: 4 loops, 7.8740 × 3.1496 in from (8.0630, 7.4252)
 Added toolpath “Cut out test-block”: an outside profile through the material with T1 1/4" Upcut End Mill, tabs on
 …
-Wrote derived.nativecam (format 36)
+Wrote derived.nativecam (format 37)
 ```
 
-**Every toolpath on derived vectors is checked against the model** when it's generated: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). Cutting more than 0.01 mm into the model is an error (`Cuts more than 0.010 mm into the 3D model …`), and `post` refuses the file; more than 0.002 mm is a warning. `sim --deviation` compares such a job with the model, gouges only. A project with derived shapes is format 36.
+**Every toolpath on derived vectors is checked against the model** when it's generated: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). Cutting more than 0.01 mm into the model is an error (`Cuts more than 0.010 mm into the 3D model …`), and `post` refuses the file; more than 0.002 mm is a warning. `sim --deviation` compares such a job with the model, gouges only. A project with derived shapes is format 37.
 
 ## rebind
 

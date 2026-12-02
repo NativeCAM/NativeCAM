@@ -1,6 +1,6 @@
 {
   "displayUnits" : "inch",
-  "formatVersion" : 36,
+  "formatVersion" : 37,
   "machine" : {
     "arcFitTolerance" : 0.01,
     "dustCollection" : true,
@@ -21,8 +21,8 @@
       "z" : 203.2
     }
   },
-  "name" : "2.5D from a model (format 36)",
-  "notes" : "Saved by the first build with shapes derived from a model, as format 36.",
+  "name" : "2.5D from a model (format 37)",
+  "notes" : "Saved by the first build with shapes derived from a model, as format 37.",
   "operations" : [
     {
       "enabled" : true,

@@ -52,8 +52,10 @@ public enum RotaryIndex {
                     + "or clear the angles.", operation: op.name))
             }
             for op in ops where op.kind.turnsWholeBlank {
-                issues.append(JobIssue(.error, (op.kind.needsShapes ? "3D rotary finishing cuts a model on a rotary blank"
-                    : "Rounding turns a rotary blank") + ", but the material isn't one. Set up rotary stock.", operation: op.name))
+                let what: String
+                if case .turning = op.kind { what = "A Turned Profile turns a rotary blank" }
+                else { what = op.kind.needsShapes ? "3D rotary finishing cuts a model on a rotary blank" : "Rounding turns a rotary blank" }
+                issues.append(JobIssue(.error, what + ", but the material isn't one. Set up rotary stock.", operation: op.name))
             }
             return issues
         }
@@ -134,7 +136,7 @@ public enum RotaryIndex {
             case .rough3D, .finish3D, .moulding:
                 issues.append(JobIssue(.error, "3D Roughing and 3D Finishing cut flat sheets: on rotary stock, use 3D Rotary "
                     + "Roughing and Finishing.", operation: op.name))
-            case .rounding, .rotaryFinish, .rotaryRough: continue
+            case .rounding, .rotaryFinish, .rotaryRough, .turning: continue
             default: break
             }
             let angles = op.rotaryAngles
@@ -294,6 +296,7 @@ public enum RotaryIndex {
             switch op.kind {
             case .rotaryFinish: what = "3D rotary finishing"
             case .rotaryRough: what = "3D rotary roughing"
+            case .turning: what = "A Turned Profile"
             default: what = "Rounding"
             }
             issues.append(JobIssue(.error, "\(what) turns the whole blank, so index angles don't apply. Clear them.", operation: op.name))
