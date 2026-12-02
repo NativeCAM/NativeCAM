@@ -157,7 +157,12 @@ enum VCarveGenerator {
         if tool.shape.isTapered {
             let found = VCarveSurfaceCheck.violations(own, regions: regions, start: start, tip: tip, tanHalfAngle: t,
                                                       rCap: rCap, step: min(spacing, max(tip, 0.05)) / 2)
-            if let issue = VCarveSurfaceCheck.issue(found, units: context.units, spacing: spacing) {
+            // A flat deeper than the V reaches (#321) is the design's: say so, not "a NativeCAM bug".
+            let deeper = flatDepth.flatMap { flat -> VCarveSurfaceCheck.DeeperThanV? in
+                start + flat > maxDepthByTool + 1e-6
+                    ? .init(depth: start + flat, reach: maxDepthByTool, plug: params.inlay?.role == .plug) : nil
+            }
+            if let issue = VCarveSurfaceCheck.issue(found, units: context.units, spacing: spacing, deeperThanV: deeper) {
                 if issue.severity == .error { own.errors = (own.errors ?? []) + [issue.message] } else { own.warnings.append(issue.message) }
             }
         }
