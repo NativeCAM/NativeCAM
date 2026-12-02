@@ -1,0 +1,42 @@
+# Invariant sweep (#303): what Tormach xsTECH trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "the Custom work area": #319.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: G-code: The program moves 17.1250 in in Y, retracts and park included, 10.8250 in more than the machine's 6.3000 in of Y travel.
+demo: demo-sign | error: G-code: The program moves 23.1250 in in X, retracts and park included, 14.5250 in more than the machine's 8.6000 in of X travel.
+demo: demo-sign | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 0.8700 in more than the machine's 2.4000 in of Z travel.
+demo: demo-sign | error: Pocket plaque: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: V-carve title: Toolpath is larger than the Custom work area.
+demo: demo-sign | warning: Cut out sign: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-sign | warning: Drill mounting holes: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-sign | warning: Pocket plaque: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-sign | warning: V-carve title: Spindle speed 18000 RPM is outside the spindle's 3000–15000 RPM range.
+demo: demo-relief | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 0.8700 in more than the machine's 2.4000 in of Z travel.
+demo: demo-relief | warning: Cut out medallion: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-relief | warning: Finish relief: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-relief | warning: Rough relief: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 39.0750 in more than the machine's 6.3000 in of Y travel.
+demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 38.7750 in more than the machine's 8.6000 in of X travel.
+demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.9950 in more than the machine's 2.4000 in of Z travel.
+demo: demo-nesting | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.9950 in more than the machine's 2.4000 in of Z travel.
+demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting-sheets | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+demo: demo-pawn | error: G-code: The program spans 1.7176 in in Z; with 1.5000 in of tool sticking out that's 0.8176 in more than the machine's 2.4000 in of Z travel.
+flip/meet-through.nativecam | error: G-code: The program moves 10.3750 in in X, retracts and park included, 1.7750 in more than the machine's 8.6000 in of X travel.
+flip/meet-through.nativecam | error: G-code: The program moves 11.0000 in in Y, retracts and park included, 4.7000 in more than the machine's 6.3000 in of Y travel.
+flip/meet-through.nativecam | error: G-code: The program moves 16.5000 in in X, retracts and park included, 7.9000 in more than the machine's 8.6000 in of X travel.
+flip/meet-through.nativecam | error: G-code: The program moves 7.8750 in in Y, retracts and park included, 1.5750 in more than the machine's 6.3000 in of Y travel.
+flip/meet-through.nativecam | error: G-code: The program spans 1.4000 in in Z; with 1.5000 in of tool sticking out that's 0.5000 in more than the machine's 2.4000 in of Z travel.
+flip/meet-through.nativecam | error: G-code: The program spans 2.0000 in in Z; with 1.5000 in of tool sticking out that's 1.1000 in more than the machine's 2.4000 in of Z travel.
+flip/meet-through.nativecam | warning: Back pocket: Side B: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+flip/meet-through.nativecam | warning: Front pocket: Side A: Material + clearance + tool stickout may exceed the Z travel (2.4000 in).
+chamfer/overcut-laps-stepped.nativecam | warning: Stepped laps: Spindle speed 18000 RPM is outside the spindle's 3000–15000 RPM range.
