@@ -1,0 +1,84 @@
+# Invariant sweep (#303): what FoxAlien 4040-XE trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "the Custom work area": #319.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: G-code: The program moves 17.1250 in in Y, retracts and park included, 1.3770 in more than the machine's 15.7480 in of Y travel.
+demo: demo-sign | error: G-code: The program moves 17.4060 in in X, retracts and park included, 1.6580 in more than the machine's 15.7480 in of X travel.
+demo: demo-sign | error: G-code: The program moves 23.1250 in in X, retracts and park included, 7.3770 in more than the machine's 15.7480 in of X travel.
+demo: demo-sign | error: G-code: The program spans 1.4330 in in Z; with 0.9330 in of tool sticking out that's 0.2006 in more than the machine's 2.1654 in of Z travel.
+demo: demo-sign | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 1.1046 in more than the machine's 2.1654 in of Z travel.
+demo: demo-sign | warning: Cut out sign: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: Cut out sign: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-sign | warning: Cut out sign: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-sign | warning: Drill mounting holes: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-sign | warning: Drill mounting holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-sign | warning: G-code: Feed F2032.0 is above the machine's maximum of 78.7402 in/min. (72 more lines like this.)
+demo: demo-sign | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (9 more lines like this.)
+demo: demo-sign | warning: Pocket plaque: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: Pocket plaque: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-sign | warning: Pocket plaque: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-sign | warning: V-carve title: Feed 80.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: V-carve title: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-sign | warning: V-carve title: Spindle speed 18000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-relief | error: G-code: The program spans 1.3800 in in Z; with 1.5000 in of tool sticking out that's 0.7146 in more than the machine's 2.1654 in of Z travel.
+demo: demo-relief | error: G-code: The program spans 1.4000 in in Z; with 1.2500 in of tool sticking out that's 0.4846 in more than the machine's 2.1654 in of Z travel.
+demo: demo-relief | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 1.1046 in more than the machine's 2.1654 in of Z travel.
+demo: demo-relief | warning: Cut out medallion: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Cut out medallion: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-relief | warning: Cut out medallion: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-relief | warning: Finish relief: Feed 250.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Finish relief: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-relief | warning: Finish relief: Spindle speed 15000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-relief | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (10 more lines like this.)
+demo: demo-relief | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (5 more lines like this.)
+demo: demo-relief | warning: G-code: Feed F6350.0 is above the machine's maximum of 78.7402 in/min. (172 more lines like this.)
+demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Rough relief: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-relief | warning: Rough relief: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 29.6270 in more than the machine's 15.7480 in of Y travel.
+demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 31.6270 in more than the machine's 15.7480 in of X travel.
+demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 1.2296 in more than the machine's 2.1654 in of Z travel.
+demo: demo-nesting | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting | warning: Cut hand hold: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting | warning: Cut out parts: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting | warning: Drill shelf-pin holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (58 more lines like this.)
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 1.2296 in more than the machine's 2.1654 in of Z travel.
+demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting-sheets | warning: Cut hand hold: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting-sheets | warning: Cut out parts: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (110 more lines like this.)
+demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
+demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
+demo: demo-pawn | error: G-code: The program spans 1.1000 in in Z; with 1.5000 in of tool sticking out that's 0.4346 in more than the machine's 2.1654 in of Z travel.
+demo: demo-pawn | error: G-code: The program spans 1.7176 in in Z; with 1.2500 in of tool sticking out that's 0.8022 in more than the machine's 2.1654 in of Z travel.
+demo: demo-pawn | error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
+demo: demo-pawn | warning: Finish pawn: Spindle speed 15000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-pawn | warning: Round to 1.55": Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+flip/meet-through.nativecam | error: G-code: The program moves 16.5000 in in X, retracts and park included, 0.7520 in more than the machine's 15.7480 in of X travel.
+flip/meet-through.nativecam | error: G-code: The program spans 1.4000 in in Z; with 1.5000 in of tool sticking out that's 0.7346 in more than the machine's 2.1654 in of Z travel.
+flip/meet-through.nativecam | error: G-code: The program spans 2.0000 in in Z; with 1.5000 in of tool sticking out that's 1.3346 in more than the machine's 2.1654 in of Z travel.
+flip/meet-through.nativecam | warning: Back pocket: Side B: Feed 220.0000 in/min exceeds the machine's configured maximum.
+flip/meet-through.nativecam | warning: Back pocket: Side B: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+flip/meet-through.nativecam | warning: Back pocket: Side B: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+flip/meet-through.nativecam | warning: Front pocket: Side A: Feed 220.0000 in/min exceeds the machine's configured maximum.
+flip/meet-through.nativecam | warning: Front pocket: Side A: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
+flip/meet-through.nativecam | warning: Front pocket: Side A: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
+flip/meet-through.nativecam | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (3 more lines like this.)
+chamfer/overcut-laps-stepped.nativecam | warning: G-code: Feed F2032.0 is above the machine's maximum of 78.7402 in/min. (42 more lines like this.)
+chamfer/overcut-laps-stepped.nativecam | warning: Stepped laps: Feed 80.0000 in/min exceeds the machine's configured maximum.
+chamfer/overcut-laps-stepped.nativecam | warning: Stepped laps: Spindle speed 18000 RPM is outside the spindle's 6000–10000 RPM range.

@@ -1436,6 +1436,8 @@ case "flip":
     if axis == nil && project.flip == nil {
         fail("The job is one-sided: turn two sides on with --axis x|y first.\n" + usage)
     }
+    // Refused before anything is written: the job would only be refused at post (#326).
+    if let why = project.twoSidesConflicts.first { fail("Not written: \(why)") }
     if axis == nil && copies.isEmpty && !settingsGiven { fail("Nothing to do: give --axis, a dowel setting or --copy-to-other-side.\n" + usage) }
     if let axis {
         let had = project.flip

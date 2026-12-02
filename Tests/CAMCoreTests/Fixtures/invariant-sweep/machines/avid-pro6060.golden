@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what Avid CNC PRO 6060 trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.

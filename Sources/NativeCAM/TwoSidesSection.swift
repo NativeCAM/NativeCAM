@@ -14,8 +14,12 @@ struct TwoSidesSection: View {
                 Text("Rotary jobs can't be cut on two sides: the blank turns on its own axis instead.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
+                // Tiling or several sheets can't be combined with two sides (#326): say so before it's turned on, not at export.
+                let conflicts = project.twoSidesConflicts
                 Toggle("Cut on two sides", isOn: Binding(get: { project.isTwoSided }, set: { $0 ? turnOn() : turnOff() }))
                     .help("Cut side A, turn the board over onto dowels in holes side A bores, then cut side B: two files and one setup sheet")
+                    .disabled(!project.isTwoSided && !conflicts.isEmpty)
+                if let why = conflicts.first { SectionNote(text: why, warning: project.isTwoSided) }
                 if let flip = project.flip { settings(flip) }
             }
         } header: {

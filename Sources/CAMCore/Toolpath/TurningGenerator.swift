@@ -78,7 +78,8 @@ public enum TurningGenerator {
         var warnings: [String] = []
         for span in profile.surfaceSpans {
             notes.append("Left uncut from \(at(span.lowerBound)) to \(fmt(stock.workAlong(span.upperBound))), where the profile is drawn on the "
-                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : "").")
+                + "blank's surface\(blank.shape == .squareBar ? " (it stays square there)" : ""); the bit passes \(fmt(TurnedProfile.aboveStock)) "
+                + "clear of the blank\(blank.shape == .squareBar ? "'s corners" : "") there, so stock that much oversize isn't cut.")
         }
         // A thin neck or a slender part flexes away from the cut or snaps: heuristics, to be tuned on real turnings.
         let neck = 3.0
@@ -142,6 +143,8 @@ public enum TurningGenerator {
             let result = Rotary3DRoughing.generate(op: roughOp, params: p, shapes: [s.shape], context: ctx)
             var tp = result.toolpath
             tp.id = VCarveGenerator.deterministicID(op.id, salt: 1)
+            // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
+            tp.operationID = op.id
             tp.name = "\(op.name) – roughing"
             tp.warnings = ownWarnings(tp.warnings, surface: s.shape)
             if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }
