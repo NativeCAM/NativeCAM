@@ -75,8 +75,8 @@ public extension OperationKind {
             return "Edge Profile needs a form bit (roundover, cove, ogee or custom), not \(bit), a V-bit. To bevel an edge, use "
                 + "a Chamfer toolpath."
         case .ballNose, .bullNose, .taperedBallNose, .drill:
-            return "Edge Profile needs a form bit (roundover, cove, ogee or custom), not \(bit), a "
-                + "\(tool.shape.label.lowercased())."
+            return "Edge Profile needs a form bit (roundover, cove, ogee or custom), not \(bit), "
+                + "\(tool.shape.withArticle)."
         }
     }
 }
@@ -101,6 +101,6 @@ public extension CAMOperation {
         }
         guard let clear = clearing, clear.shape.requiredFormatVersion > 1 else { return nil }
         let name = clear.name.isEmpty ? "T\(clear.number)" : clear.name
-        return "The clearance tool '\(name)' is a \(clear.shape.label.lowercased()), which can't clear flat areas. Use an end mill."
+        return "The clearance tool '\(name)' is \(clear.shape.withArticle), which can't clear flat areas. Use an end mill."
     }
 }

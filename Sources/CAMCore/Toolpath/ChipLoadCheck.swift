@@ -46,7 +46,7 @@ extension CAMEngine {
         guard let auto = ChipLoad.automaticSpindle(for: tp.tool, material: project.stock.material, machine: project.machine,
                                                    feed: tp.tool.cutting.feedRate, thinning: inputs.thinning, depth: inputs.depth,
                                                    crossSection: inputs.passArea, passDepth: inputs.passDepth) else {
-            tp.notes = (tp.notes ?? []) + ["Automatic spindle speed: no chip-load chart covers a \(tp.tool.shape.label.lowercased()), "
+            tp.notes = (tp.notes ?? []) + ["Automatic spindle speed: no chip-load chart covers \(tp.tool.shape.withArticle), "
                 + "so this toolpath runs at its tool's \(Int(tp.spindleRPM.rounded()).formatted()) RPM."]
             return tp
         }

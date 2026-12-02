@@ -794,7 +794,7 @@ public enum Calibration {
         if let refused = noPost(machine) { return refused }
         let tool = options.tool
         guard ChipLoad.applies(to: tool) else {
-            return Refused("No chip-load chart covers a \(tool.shape.label), so there's nothing for the ladder to step through.")
+            return Refused("No chip-load chart covers \(tool.shape.withArticle), so there's nothing for the ladder to step through.")
         }
         if tool.shape == .form {
             return Refused("A form bit cuts an edge, not a slot, so the ladder's slots can't test it. Try it on an edge with a profile toolpath.")

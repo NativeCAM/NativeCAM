@@ -76,8 +76,8 @@ enum ChamferGenerator {
                 .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: w)
         }
         guard tool.shape.isTapered || tool.shape == .form else {
-            return empty(["Chamfers need a V-bit, an engraving bit or a form bit (a roundover, cove or ogee); '\(tool.name)' is a "
-                + "\(tool.shape.label.lowercased())."])
+            return empty(["Chamfers need a V-bit, an engraving bit or a form bit (a roundover, cove or ogee); '\(tool.name)' is "
+                + "\(tool.shape.withArticle)."])
         }
         let polys = shapes.flatMap { $0.polylines(tolerance: context.flattenTolerance) }
         let open = polys.filter { !$0.isClosed && $0.count >= 2 }.count
@@ -447,7 +447,7 @@ enum PrismGenerator {
                 .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: w)
         }
         guard tool.shape.isTapered else {
-            return empty(["Prism carving needs a V-bit; '\(tool.name)' is a \(tool.shape.label)."])
+            return empty(["Prism carving needs a V-bit; '\(tool.name)' is \(tool.shape.withArticle)."])
         }
         var warnings: [String] = []
         let polys = shapes.flatMap { $0.polylines(tolerance: context.flattenTolerance) }
