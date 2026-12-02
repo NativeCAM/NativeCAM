@@ -3,7 +3,7 @@ import Testing
 @testable import CAMCore
 
 /// The deviation map's sloped 2.5D targets (#256): a V-carve's surface (inlay pockets and plugs too), a prism's, a
-/// chamfer's and an edge profile's, worked out from the drawn outline and the bit, judged for gouges only. Fixtures in `Fixtures/deviation/` (see its
+/// chamfer's, an edge profile's and a flute's, worked out from the drawn vectors and the bit, judged for gouges only. Fixtures in `Fixtures/deviation/` (see its
 /// README).
 struct DeviationSlopeTests {
     static func load(_ name: String) throws -> Project {
@@ -265,6 +265,104 @@ struct DeviationSlopeTests {
         #expect(g.deviation < -0.2)
     }
 
+    // MARK: Flutes
+
+    /// The swept flute on a ramp, found exactly: never shallower than the most a fine sampling of the piece finds, and
+    /// no deeper than it by more than the sampling's own error.
+    @Test func aFlutesSweepIsExactOnARamp() {
+        let r = 3.0
+        let ball = { (h: Double) in h >= r ? r : (max(0, r * r - (r - h) * (r - h))).squareRoot() }
+        let piece = DeviationTarget.FluteSweep.Piece(a: Vec2(0, 0), b: Vec2(20, 0), za: 0, zb: 4)
+        var sweep = DeviationTarget.FluteSweep(pieces: [piece], play: 0, radius: ball)
+        for p in [Vec2(10, 1), Vec2(10, 2.5), Vec2(19, 0.5), Vec2(21.5, 1)] {
+            var sampled = -Double.infinity
+            for k in 0...20_000 {
+                let t = Double(k) / 20_000, c = Vec2(20 * t, 0), rho = c.distance(to: p)
+                guard rho <= r else { continue }
+                sampled = max(sampled, 4 * t - (r - (r * r - rho * rho).squareRoot()))
+            }
+            let d = sweep.depth(p)!.depth
+            #expect(d >= sampled - 1e-4 && d <= sampled + 0.003, "\(p): \(d) vs \(sampled)")
+        }
+        #expect(sweep.depth(Vec2(10, 3.5)) == nil)
+    }
+
+    /// Flutes on a flat job: the catalog's ball-nose flutes (a ramp at the start, from a start depth) and V-bit flutes
+    /// with smooth ramps both ends. Clean, and each flute's middle at its full depth.
+    @Test func flatFlutesCompareClean() throws {
+        let p = try Self.load("flute-2d.nativecam")
+        let c = try DeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        let op = p.operations[try DeviationDesignTests.op(p, "V flutes, smooth")]
+        guard case let .fluting(fp) = op.kind else { Issue.record("not flutes"); return }
+        let line = try #require(p.shapes(for: op).first).polylines(tolerance: 0.01)[0]
+        let mid = line.points[0].lerp(to: line.points[line.count - 1], 0.5)
+        let i = Self.index(of: c, at: mid)
+        #expect(c.target.kind[i] == .part)
+        // The cell's centre is up to half a cell off the line, that much up the V's wall, less the bit's play (the
+        // 0.01 mm flattening and 0.01 mm arc fitting it's allowed to reach past the design).
+        let off = line.closestPoint(to: c.target.center(i % c.target.columns, i / c.target.columns)).distance
+        let play = 0.01 + p.machine.arcFitTolerance
+        #expect(abs(Double(-c.target.z[i]) - (fp.startDepth + fp.depth - max(0, off - play) / op.tool.halfAngleTangent)) < 0.005)
+    }
+
+    /// A plunge 0.5 mm below a V flute's middle: caught, named for the flutes.
+    @Test func aFluteCutTooDeepIsCaught() throws {
+        let p = try Self.load("flute-2d.nativecam")
+        let clean = try DeviationTests.compare(p)
+        let k = try DeviationDesignTests.op(p, "V flutes, smooth")
+        let index = try #require(clean.toolpaths.firstIndex { $0.id == p.operations[k].id })
+        let line = try #require(p.shapes(for: p.operations[k]).first).polylines(tolerance: 0.01)[0]
+        let at = line.points[0].lerp(to: line.points[line.count - 1], 0.5)
+        let z = Double(clean.target.z[Self.index(of: clean, at: at)]) - 0.5
+        let (toolpaths, move) = DeviationTests.planted(clean.toolpaths, index: index, at: at, z: z)
+        let c = try DeviationTests.compare(p, toolpaths: toolpaths)
+        #expect(c.summary.gouges.count == 1)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.toolpath == "V flutes, smooth" && g.move == move)
+        // The plunge's cone has the flute's own slope, so the gouge is as deep right across the groove: the worst cell
+        // can be anywhere across it.
+        guard case let .fluting(fp) = p.operations[k].kind else { return }
+        let t = p.operations[k].tool.halfAngleTangent
+        #expect(Vec2(g.x, g.y).distance(to: at) < (fp.depth + 0.5) * t + 2 * c.grid.cellSize)
+    }
+
+    /// A flute that follows the relief after its finish: the groove replaces the model's target under it (#256), so
+    /// it reads as no gouge, and the target along the flute's middle is below the model's surface by about its depth.
+    @Test func aFluteOnTheModelReplacesTheModelUnderIt() throws {
+        let p = try Self.load("flute-model-2d.nativecam")
+        let c = try DeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.summary.gouges.first.map { "\($0.value) at \($0.point)" } ?? "")")
+        let op = p.operations[try DeviationDesignTests.op(p, "Flute on the relief")]
+        guard case let .fluting(fp) = op.kind else { Issue.record("not flutes"); return }
+        let line = try #require(p.shapes(for: op).first).polylines(tolerance: 0.01)[0]
+        let mid = line.points[0].lerp(to: line.points[line.count - 1], 0.5)
+        let i = Self.index(of: c, at: mid)
+        #expect(c.target.kind[i] == .model)
+        let models = p.shapes.filter { $0.modelSpec != nil }
+        let raster = ModelRaster.surface(of: models, over: Rect2(min: c.target.center(i % c.target.columns, i / c.target.columns),
+                                                                   max: c.target.center(i % c.target.columns, i / c.target.columns)),
+                                         cellSize: c.grid.cellSize)
+        let below = Double(raster.heights[0]) - Double(c.target.z[i])
+        #expect(below > fp.depth * 0.5, "\(below)")
+        // Without the flute's groove the same simulation would gouge the model there.
+        var plain = p
+        plain.operations[try DeviationDesignTests.op(p, "Flute on the relief")].kind = .fluting({ var q = fp; q.surfaceModelID = nil; q.startDepth = 0; return q }())
+        let target = try DeviationTarget.build(project: plain, job: CAMEngine.generate(plain), grid: c.grid)
+        #expect(target.z[i] > c.target.z[i] + Float(fp.depth * 0.5))
+    }
+
+    /// Flutes that follow a model no 3D toolpath cuts, running off its start, end and edge (the catalog's fixtures):
+    /// the grooves are compared as a 2.5D design, gouges only, and clean.
+    @Test func flutesOnAnUncutModelCompareClean() throws {
+        for name in ["runs-off-start", "runs-off-end", "runs-off-edge"] {
+            let p = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("flutes-on-model/\(name).nativecam")))
+            let c = try DeviationTests.compare(p)
+            #expect(c.target.designCells > 1000, "\(name)")
+            #expect(c.summary.gouges.isEmpty, "\(name)")
+        }
+    }
+
     // MARK: The command line
 
     /// The posted sign with a dip 0.02" below the title's floor written into the file: `--fail-on-gouge` exits 1 and
@@ -297,7 +395,7 @@ struct DeviationSlopeTests {
         #expect(cut.status == 0 && !cut.text.contains("[warning]") && !cut.text.contains("[error]"), "\(cut.text)")
         let posted = try CLIImportTests.run(["sim", "<out>/prism.tap", "--project", "deviation/prism-cut-2d.nativecam", "--fail-on-gouge"], out: out)
         #expect(posted.status == 0, "\(posted.text)")
-        for f in ["chamfer-2d", "edge-profile-2d"] {
+        for f in ["chamfer-2d", "edge-profile-2d", "flute-2d"] {
             let r = try CLIImportTests.run(["sim", "deviation/\(f).nativecam", "--fail-on-gouge"], out: out)
             #expect(r.status == 0, "\(r.text)")
         }

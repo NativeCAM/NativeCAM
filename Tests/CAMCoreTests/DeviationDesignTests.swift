@@ -111,9 +111,9 @@ struct DeviationDesignTests {
         #expect(abs(g.deviation + pp.depth.cutDepth) < 0.05)
     }
 
-    /// Only what nothing designs is refused: a job that's only fluted.
+    /// Only what nothing designs is refused: a job that's only fluted, with a flat end mill.
     @Test func aJobWithNoDesignToJudgeIsRefused() throws {
-        let p = try DeviationTests.onlyFluted()
+        let p = try DeviationTests.nothingToJudge()
         #expect(DeviationTarget.refusal(for: p) == .nothing)
         #expect(throws: DeviationTarget.Refusal.nothing) {
             try DeviationTarget.build(project: p, job: CAMEngine.generate(p), grid: HeightGrid(stock: p.stock))

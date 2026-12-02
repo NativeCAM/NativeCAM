@@ -34,10 +34,13 @@ struct DeviationTests {
         return Compared(grid: grid, target: target, map: map, summary: map.summary(), report: report, toolpaths: toolpaths)
     }
 
-    /// The catalog's shaped project with only its flutes on: a job the map has no target for yet.
-    static func onlyFluted() throws -> Project {
+    /// The catalog's shaped project with only its flutes on, cut with a flat end mill: square-bottomed flutes, a bit
+    /// fluting isn't meant for, so the map has no target for them.
+    static func nothingToJudge() throws -> Project {
         var p = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/shaped-v8.nativecam")))
-        for i in p.operations.indices { if case .fluting = p.operations[i].kind {} else { p.operations[i].enabled = false } }
+        for i in p.operations.indices {
+            if case .fluting = p.operations[i].kind { p.operations[i].tool.shape = .flatEndMill } else { p.operations[i].enabled = false }
+        }
         return p
     }
 
@@ -79,9 +82,9 @@ struct DeviationTests {
     }
 
     @Test func aJobWithNothingToCompareIsRefused() throws {
-        // Only fluted: no model and no 2.5D design to judge yet (`DeviationDesignTests` and `DeviationSlopeTests` have
-        // the profiles, pockets, holes, V-carves and prisms).
-        let fluted = try Self.onlyFluted()
+        // Only fluted with a flat end mill: no model and no 2.5D design to judge (`DeviationDesignTests` and
+        // `DeviationSlopeTests` have the rest).
+        let fluted = try Self.nothingToJudge()
         let job = CAMEngine.generate(fluted)
         let grid = HeightGrid(stock: fluted.stock)
         #expect(throws: DeviationTarget.Refusal.nothing) { try DeviationTarget.build(project: fluted, job: job, grid: grid) }
@@ -262,8 +265,8 @@ struct DeviationTests {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("deviation-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: out) }
-        // A job that's only fluted has nothing to judge yet.
-        try Self.onlyFluted().encoded().write(to: out.appendingPathComponent("fluted.nativecam"))
+        // A job that's only fluted with a flat end mill has nothing to judge.
+        try Self.nothingToJudge().encoded().write(to: out.appendingPathComponent("fluted.nativecam"))
         let flat = try CLIImportTests.run(["sim", "<out>/fluted.nativecam", "--fail-on-gouge"], out: out)
         #expect(flat.status == 1 && flat.text.contains("nothing to compare"), "\(flat.text)")
         let rotary = try CLIImportTests.run(["sim", "projects/rotary-finish-v7.nativecam", "--deviation"], out: out)
