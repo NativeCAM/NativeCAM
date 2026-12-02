@@ -49,8 +49,10 @@ public struct Project: Hashable, Sendable {
     /// sheet names. A V-carve without one doesn't raise it. Format 36 adds Turned Profile toolpaths
     /// (`OperationKind.turning`, #176), which an older build can't read. Format 37 adds shapes derived from a 3D model
     /// (`DesignShape.derived`, #180), which follow the model; an older build would cut their stored loops where the model
-    /// was, without checking their toolpaths against it. A project without them doesn't raise it.
-    public static let currentFormatVersion = 37
+    /// was, without checking their toolpaths against it. A project without them doesn't raise it. Format 38 adds
+    /// floors and holes derived from a model and depths that follow it (`DepthSettings.followsModel`), which a format-37
+    /// build can't read.
+    public static let currentFormatVersion = 38
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.
@@ -67,7 +69,8 @@ public struct Project: Hashable, Sendable {
         let sheets = sheetCount > 1 ? 16 : 1
         let strips = HoldingTabs.Job(self).hasStrips ? CAMOperation.holdsTabsFormatVersion : 1
         let sides = flip != nil || usesSideB ? FlipSetup.formatVersion : 1
-        let derived = shapes.contains { $0.derived != nil } ? DerivedFeature.formatVersion : 1
+        let derived = shapes.contains { $0.derived?.feature.isFloorOrHoles == true } || operations.contains(where: \.followsModel)
+            ? DerivedFeature.floorsFormatVersion : shapes.contains { $0.derived != nil } ? DerivedFeature.formatVersion : 1
         return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips, sides,
                                 derived), max)
     }

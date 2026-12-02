@@ -12,7 +12,9 @@ struct FromModelLiveTests {
 
     /// A part-1 fixture mesh, with a fixed ID.
     static func mesh(_ name: String, id n: Int) throws -> MeshModel {
-        var m = try STLImporter.importSTL(data: Data(contentsOf: FromModelSectionsTests.url(name)), name: name).mesh
+        let data = try Data(contentsOf: FromModelSectionsTests.url(name))
+        var m = name.hasSuffix(".3mf") ? try ThreeMFImporter.import3MF(data: data, name: name).mesh
+            : try STLImporter.importSTL(data: data, name: name).mesh
         m.id = id(n)
         return m
     }
@@ -99,7 +101,7 @@ struct FromModelLiveTests {
                 switch s.derived!.feature {
                 case .outline: want = wantOutline
                 case .slice: want = wantSlice
-                case .section: continue
+                case .section, .floor, .holes: continue
                 }
                 if s.polylines() != want { failures.append("\(what): \(s.name) didn't follow") }
             }

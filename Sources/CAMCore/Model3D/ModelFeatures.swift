@@ -81,6 +81,9 @@ public struct ModelFeatures: Sendable {
         public var verdict: Verdict
 
         public var isHole: Bool { verdict == .hole }
+
+        /// Its diameter by `size`: the inscribed or the vertex one, design mm.
+        public func diameter(_ size: DerivedFeature.HoleSize) -> Double { size == .vertex ? vertexDiameter : inscribedDiameter }
     }
 
     /// A slice at one depth.

@@ -710,16 +710,19 @@ These files are the test fixtures in `Tests/CAMCoreTests/Fixtures/import`, impor
 
 ```text
 nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]
-    [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+    [--slices d1,d2,…] [--section] [--floors] [--holes] [--hole-size inscribed|vertex] [--clearance x]
+    [--bit n] [--drill-bit n] [--vectors-only]
 ```
 
-2.5D from a 3D model (#180), first part: vectors that **follow a flat 3D model**, so a profile on them can't cut into it. Flat floors and holes come next.
+2.5D from a 3D model (#180): vectors that **follow a flat 3D model**, and toolpaths on them that can't cut into it. With none of `--outline`, `--slices`, `--floors` or `--holes` it makes the outline, the floors and the holes.
 
-- **Outline** (the default, or `--outline`): the model's outline from above, exact, kept `--clearance` clear (0.01 mm, or 0.0004 in, by default; in display units). Unless `--vectors-only`, an outside profile through the material round it (0.02 in into the spoilboard, tabs on) with `--bit n` (a tool in the project, or the starter library; T1 by default). Through holes in the outline are cut out too.
+- **Outline** (`--outline`): the model's outline from above, exact, kept `--clearance` clear (0.01 mm, or 0.0004 in, by default; in display units). Unless `--vectors-only`, an outside profile through the material round it (0.02 in into the spoilboard, tabs on) with `--bit n` (a tool in the project, or the starter library; T1 by default). Through holes in the outline are cut out too.
 - **Slices** (`--slices d1,d2,…`, depths below the material top in display units): at each depth, the area with nothing of the model above it, kept the same clearance clear. Cut round a slice to its depth for a part thicker than the bit. No toolpaths are made for slices.
 - `--section` adds the true cross-section at each slice depth, as a reference vector. Where the model overhangs it (an undercut), it warns with the area: cut round the slice, not the section.
+- **Floors** (`--floors`): each flat floor below the model's top (faces within 0.5° of flat, within 0.01 mm of each other), as the area a pocket may clear at it, kept the clearance clear of the model, and a **Pocket** to the floor's highest point with `--bit`. A deeper floor inside one is part of it (a stepped pocket). The pocket's depth **follows the model** (`followsModel`). A blind round hole's own floor is drilled, not pocketed. It warns when a floor isn't quite flat (what's left standing), when it's too narrow for the bit, when flat areas face down (not cut) and when faces are nearly flat (left standing), and notes that inside corners keep the bit's radius.
+- **Holes** (`--holes`): round holes straight along Z (8 sides or more, every corner within max(0.01 mm, 0.5%) of a circle), grouped by size and depth, cut at the **inscribed** size (the largest circle inside the facets; `--hole-size vertex` for the circle through their corners, which the gouge check refuses wherever the facets stand out more than 0.01 mm) less the clearance. Each group gets a **Drill**: plunged with `--drill-bit n` when it's 0.95 to 1 × the hole, else bored on a helix with `--bit` when the hole is at least 1.05 × the bit, else plunged with `--bit` if it fits, else **listed and not drilled**. Blind holes' depths follow the model; through holes go 0.02 in into the spoilboard. A counterbore is two holes. Openings that aren't holes (a hexagon socket, a slanted hole) are listed with why.
 
-The shapes go on layers `From model · Outline`, `From model · Slice <depth>` and `From model · Section <depth>`. They follow the model: move, turn, scale it or change its depth and they're worked out again (on reading, saving and generating), and so are the toolpaths on them. Running `from-model` again keeps the features already made, with their IDs and toolpaths, and adds the new ones.
+New toolpaths go before the model's cut-out, floors shallowest first, then holes. The shapes go on layers `From model · Outline`, `From model · Slice <depth>`, `From model · Section <depth>`, `From model · Floor <depth>` and `From model · Holes Ø<d> × <depth>` (or `through`). They follow the model: move, turn, scale it or change its depth and they're worked out again (on reading, saving and generating), and so are the toolpaths on them. Running `from-model` again keeps the features already made, with their IDs and toolpaths, and adds the new ones.
 
 It prints the model's size as placed against its true size and the material, with a warning when it's scaled, carved shallower than its true height or a different thickness from the material (import it with `import --true-size` for a part's real dimensions), then each shape added or kept, and each toolpath added. Refused (exit 1, nothing written): no 3D model, several and no `--model`, a model on the rotary blank, a slice outside the model, `--section` without `--slices`.
 
@@ -734,7 +737,22 @@ Added toolpath “Cut out test-block”: an outside profile through the material
 Wrote derived.nativecam (format 37)
 ```
 
-**Every toolpath on derived vectors is checked against the model** when it's generated: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). Cutting more than 0.01 mm into the model is an error (`Cuts more than 0.010 mm into the 3D model …`), and `post` refuses the file; more than 0.002 mm is a warning. `sim --deviation` compares such a job with the model, gouges only. A project with derived shapes is format 37.
+Floors and holes, the cabinet side with the 1/8" bit (its 5 mm shelf-pin holes bored on a helix):
+
+```text
+$ nativecam-cli from-model cab.nativecam --bit 2 -o cab-d.nativecam
+…
+Added “cabinet-side floor 0.2500 in down” on layer “From model · Floor 0.2500 in”: 1 loop, 24.0000 × 12.0000 in from (0.0000, 3.0000), 0.2500 in deep, 0.0004 in clear of the model
+Added “cabinet-side holes Ø0.1952 in × 0.5000 in” on layer “From model · Holes Ø0.1952 in × 0.5000 in”: 3 holes at the inscribed size, cut at Ø0.1932 in to keep 0.0004 in clear of the walls
+Added toolpath “Pocket floor 0.2500 in down”: a pocket 0.2500 in deep with T2 1/8" Upcut End Mill, following the model's depth
+Added toolpath “Bore holes Ø0.1952 in × 0.5000 in”: holes bored on a helix with T2 1/8" Upcut End Mill, 0.5000 in deep, following the model's depth
+…
+Wrote cab-d.nativecam (format 38)
+```
+
+With the 1/4" bit alone the shelf-pin holes are listed instead: `[warning] Not drilled: 3 holes Ø0.1952 in × 0.5000 in: no bit fits a 0.1932 in hole (T1 0.2500 in). Add a smaller bit (--drill-bit).`
+
+**Every toolpath on derived vectors is checked against the model** when it's generated: the bit's real shape is dropped on the model's triangles along every cutting move (links, leads and ramps too). Cutting more than 0.01 mm into the model is an error (`Cuts more than 0.010 mm into the 3D model …`), and `post` refuses the file; more than 0.002 mm is a warning. `sim --deviation` compares such a job with the model, gouges only. A floor or holes that are no longer in the model (it changed) leave their shape empty, and the toolpath on it is an error. A project with a derived outline or slices is format 37; with floors, holes or a depth that follows the model, 38.
 
 ## rebind
 
@@ -796,7 +814,7 @@ Two-sided machining: the board is cut on side A, turned over onto dowels, and cu
 | `--depth d` | How far the holes go into the spoilboard (default 1/4") |
 | `--offset e` | How far in from the edges the holes go (default 1") |
 | `--limit l` | How deep into the spoilboard before it's an error (default 1/4"). Don't raise it without the human's spoilboard thickness |
-| `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored and is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
+| `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored, nor a shape derived from a model (it follows its model: copy the model and run `from-model` on the copy); each is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
 
 Lengths are in the project's units, or with `in` or `mm` after them (`--dowel 6mm`). Without `--axis`, a one-sided job is refused.
 

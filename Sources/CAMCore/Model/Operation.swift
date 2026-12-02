@@ -51,12 +51,17 @@ public struct DepthSettings: Hashable, Codable, Sendable {
     ///
     /// No new file format: `cutDepth` is always saved fitted to the thickness, so an older build cuts the same depth.
     public var fromBottom: Double?
+    /// The cut depth follows the floor of a 3D model that the toolpath's derived vectors were made from (#180): it's
+    /// set to that floor's depth whenever the model moves up or down or changes depth (`Project.refreshDerived()`),
+    /// and always saved refreshed. nil (never written) = a plain depth. Format 38 when set.
+    public var followsModel: Bool?
 
-    public init(startDepth: Double = 0, cutDepth: Double, passDepth: Double? = nil, fromBottom: Double? = nil) {
+    public init(startDepth: Double = 0, cutDepth: Double, passDepth: Double? = nil, fromBottom: Double? = nil, followsModel: Bool? = nil) {
         self.startDepth = startDepth
         self.cutDepth = cutDepth
         self.passDepth = passDepth
         self.fromBottom = fromBottom
+        self.followsModel = followsModel
     }
 
     /// Z levels (negative, relative to material top) for each pass, evenly distributed, last = final depth.
@@ -564,15 +569,19 @@ public struct DrillParams: Hashable, Codable, Sendable {
     /// (`HelixBore`), and the rest are plunged as before. nil = Plunge, every hole plunged at the bit's size. Format 31
     /// when set: an older build would ignore it and plunge every hole at the bit's size.
     public var helix: HelixBore?
+    /// The hole depth follows a blind hole's floor in the 3D model its derived vectors were made from, as
+    /// `DepthSettings.followsModel` (#180). nil (never written) = a plain depth. Format 38 when set.
+    public var followsModel: Bool?
 
     public init(depth: Double, peckDepth: Double = 0, fullRetract: Bool = true, dwell: Double = 0, fromBottom: Double? = nil,
-                helix: HelixBore? = nil) {
+                helix: HelixBore? = nil, followsModel: Bool? = nil) {
         self.depth = depth
         self.peckDepth = peckDepth
         self.fullRetract = fullRetract
         self.dwell = dwell
         self.fromBottom = fromBottom
         self.helix = helix
+        self.followsModel = followsModel
     }
 
     /// The project file format these settings need: a helical bore is format 31 (`HelixBore.formatVersion`).
@@ -2107,6 +2116,15 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
     /// (`ProfileParams.requiredFormatVersion`). A drill's helical bore is format 31 (`HelixBore.formatVersion`). A bit
     /// with its own holder, overall length or grip is format 32 (`MachineLayoutFormat`). A V-carve's detail V-bit is
     /// format 35 (`VCarveParams.detailFormatVersion`).
+    /// Its depth follows a 3D model's floor (`DepthSettings.followsModel`, `DrillParams.followsModel`, #180).
+    public var followsModel: Bool {
+        switch kind {
+        case let .pocket(p): p.depth.followsModel == true
+        case let .drill(p): p.followsModel == true
+        default: false
+        }
+    }
+
     public var requiredFormatVersion: Int {
         // A bit's holder, length or grip is format 32 (`Tool.requiredFormatVersion`).
         var bits = tool.requiredFormatVersion

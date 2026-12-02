@@ -48,6 +48,10 @@ enum DerivedModelCheck {
             errors.append("“\(s.name)” was made from a 3D model that's no longer in the job (or no longer flat), so it's empty."
                           + " Run 2.5D from 3D Model again, or choose other vectors.")
         }
+        for s in project.vanishedDerived(for: op) {
+            let model = project.sourceModel(of: s)?.name ?? "the model"
+            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Run 2.5D from 3D Model again.")
+        }
         guard !models.isEmpty, !tp.isEmpty else { return (errors, []) }
         let u = project.displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }

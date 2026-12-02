@@ -14,14 +14,50 @@ public struct DerivedFeature: Hashable, Codable, Sendable {
         /// The model's true cross-section at a height (as `slice`): a reference only. Cut round the slice instead,
         /// since the model may overhang the section.
         case section(height: Double)
+        /// A flat floor at a height (as `slice`): the region a pocket cut to that floor may clear
+        /// (`ModelFeatures.Level.regions`), less its round holes, grown by the clearance. A deeper floor inside it is
+        /// part of it (a stepped pocket).
+        case floor(height: Double)
+        /// The model's round holes straight along Z of one size, ending at one floor (`bottom`, as `slice`'s height; the
+        /// model's lowest point for a through hole): a circle at each, the size the rule picks less the clearance, so a
+        /// Drill toolpath on it can't cut a hole's wall. `diameter` is in the model's own frame (before its scale).
+        case holes(bottom: Double, diameter: Double, through: Bool, size: HoleSize)
 
         /// Its height, mm above the model's lowest point, in its own frame; nil for the outline.
         public var height: Double? {
             switch self {
             case .outline: nil
-            case let .slice(h), let .section(h): h
+            case let .slice(h), let .section(h), let .floor(h): h
+            case let .holes(b, _, _, _): b
             }
         }
+
+        /// A floor or holes: format 38 (`DerivedFeature.floorsFormatVersion`).
+        public var isFloorOrHoles: Bool {
+            switch self {
+            case .floor, .holes: true
+            default: false
+            }
+        }
+
+        /// The same feature, its height matched within a micron.
+        func matches(_ other: Feature) -> Bool {
+            switch (self, other) {
+            case (.outline, .outline): true
+            case let (.slice(a), .slice(b)), let (.section(a), .section(b)), let (.floor(a), .floor(b)): abs(a - b) < 1e-6
+            case let (.holes(a, d, t, r), .holes(b, e, u, q)): t == u && r == q && abs(a - b) < 1e-6 && abs(d - e) < 1e-6
+            default: false
+            }
+        }
+    }
+
+    /// Which diameter a derived hole is cut to (#180, owner's Q2).
+    public enum HoleSize: String, Hashable, Codable, Sendable, CaseIterable {
+        /// The largest circle inside the faceted hole: never larger than the hole as the mesh has it.
+        case inscribed
+        /// The circle through the facets' corners: the size the CAD drew. Cuts the facets' corners away, so the gouge
+        /// gate refuses it where they stand out more than its tolerance.
+        case vertex
     }
 
     /// The model shape (`DesignShape.id`) it follows.
@@ -41,6 +77,9 @@ public struct DerivedFeature: Hashable, Codable, Sendable {
     /// The project format a derived shape needs: an older build would cut its stored loops without following the model,
     /// or checking its toolpaths against it.
     public static let formatVersion = 37
+    /// The format that adds floors and holes derived from a model, and depths that follow it (`DepthSettings` and
+    /// `DrillParams.followsModel`): a format-37 build can't read the new features, and would cut a stale depth.
+    public static let floorsFormatVersion = 38
 }
 
 public extension ModelSpec {
@@ -84,9 +123,39 @@ extension DerivedFeature {
         case let .section(h):
             // As a region: loops the mesh's internal walls split it into are merged.
             made = Clipper.union(ModelFeatures.crossSection(corners, at: spec.designZ(height: h)).loops, fill: .evenOdd)
+        case let .floor(h):
+            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance + allowance))
+            made = Self.floorLoops(f, z: spec.designZ(height: h))
+        case let .holes(b, d, through, size):
+            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance))
+            made = Self.holes(f, bottom: spec.designZ(height: b), diameter: d * model.scale, through: through, size: size).map {
+                let r = d * model.scale / 2 - clearance - allowance
+                return Polyline(Curves.circle(center: $0.centre, radius: max(r, 0), tolerance: 0.0005), closed: true)
+            }.filter { $0.count >= 8 }
         }
         DerivedCache.shared.set(key, made)
         return made
+    }
+
+    /// The level of `f` at design Z `z` (not the model's top face), within its level tolerance.
+    static func level(_ f: ModelFeatures, z: Double) -> ModelFeatures.Level? {
+        f.levels.first { !$0.isTop && abs($0.z - z) <= f.settings.levelTolerance + 1e-6 }
+    }
+
+    /// A floor's loops: its level's regions, less those that are one of its round blind holes (drilled instead).
+    static func floorLoops(_ f: ModelFeatures, z: Double) -> [Polyline] {
+        guard let level = level(f, z: z) else { return [] }
+        let holes = f.holes.filter { $0.isHole && !$0.through && abs($0.bottom - level.z) < 1e-6 }
+        return level.regions.filter { r in !(r.holes.isEmpty && holes.contains { r.contains($0.centre) }) }.flatMap(\.loops)
+    }
+
+    /// The holes of `f` a holes feature stands for: drillable, through or ending at `bottom`, of `diameter` (design mm)
+    /// by `size`, to within max(0.01 mm, 0.5%).
+    static func holes(_ f: ModelFeatures, bottom: Double, diameter: Double, through: Bool, size: HoleSize) -> [ModelFeatures.Hole] {
+        f.holes.filter { h in
+            h.isHole && h.through == through && (through || abs(h.bottom - bottom) <= f.settings.levelTolerance + 1e-6)
+                && abs(h.diameter(size) - diameter) <= max(0.01, 0.005 * diameter)
+        }
     }
 
     static func grown(_ loops: [Polyline], by d: Double) -> [Polyline] {
@@ -156,6 +225,27 @@ public extension Project {
                 changed = true
             }
         }
+        // Depths that follow the model: the shallowest floor among the toolpath's derived floors and blind holes.
+        for i in operations.indices where operations[i].followsModel {
+            let depths = shapes(for: operations[i]).compactMap { s -> Double? in
+                guard let f = s.derived, f.feature.isFloorOrHoles, let h = f.feature.height,
+                      let spec = sourceModel(of: s)?.modelSpec else { return nil }
+                if case .holes(_, _, true, _) = f.feature { return nil }
+                return -spec.designZ(height: h)
+            }
+            guard let depth = depths.min(), depth > 0 else { continue }
+            switch operations[i].kind {
+            case var .pocket(p) where abs(p.depth.cutDepth - depth) > 1e-9:
+                p.depth.cutDepth = depth
+                operations[i].kind = .pocket(p)
+                changed = true
+            case var .drill(p) where abs(p.depth - depth) > 1e-9:
+                p.depth = depth
+                operations[i].kind = .drill(p)
+                changed = true
+            default: break
+            }
+        }
         return changed
     }
 
@@ -164,6 +254,15 @@ public extension Project {
         var p = self
         p.refreshDerived()
         return p
+    }
+
+    /// The derived shapes `op` cuts whose model is still there but has nothing of the feature any more (a floor or
+    /// holes that changed, a slice above the model's top): empty, so the toolpath would cut nothing there.
+    func vanishedDerived(for op: CAMOperation) -> [DesignShape] {
+        shapes(for: op).filter { s in
+            guard s.derived != nil, sourceModel(of: s) != nil, case let .paths(loops) = s.kind else { return false }
+            return loops.isEmpty
+        }
     }
 
     /// The flat 3D models whose derived shapes `op` cuts, and the derived shapes whose model is missing.
@@ -181,27 +280,41 @@ public extension Project {
     }
 }
 
-/// What to make from a model (`Project.deriveFromModel`): its outline (and a cut-out round it), and slices at depths.
+/// What to make from a model (`Project.deriveFromModel`): its outline (and a cut-out round it), slices at depths, its
+/// flat floors (a pocket each) and its round holes (a drill for each size and depth).
 public struct DeriveRequest: Sendable {
     public var outline: Bool
     /// Depths below the material top to slice at, mm (positive).
     public var sliceDepths: [Double]
     /// Also the true cross-section at each slice depth, as a reference vector.
     public var sections: Bool
+    /// Every flat floor below the model's top, as a shape (and a Pocket toolpath to its depth).
+    public var floors: Bool
+    /// Every round hole straight along Z, as shapes by size and depth (and a Drill toolpath for each).
+    public var holes: Bool
+    /// The diameter holes are cut to (owner's Q2: inscribed unless the job says otherwise).
+    public var holeSize: DerivedFeature.HoleSize
     public var clearance: Double
-    /// Make the toolpaths too (an outside profile round the outline), not only the vectors.
+    /// Make the toolpaths too, not only the vectors.
     public var toolpaths: Bool
-    /// The bit for the toolpaths.
+    /// The bit for the outline, floors and holes it can bore or plunge.
     public var tool: Tool
+    /// A drill for holes it fits (0.95 to 1 × the hole), plunged.
+    public var drillTool: Tool?
 
-    public init(outline: Bool = true, sliceDepths: [Double] = [], sections: Bool = false,
-                clearance: Double = FromModelSettings().clearance, toolpaths: Bool = true, tool: Tool) {
+    public init(outline: Bool = true, sliceDepths: [Double] = [], sections: Bool = false, floors: Bool = false, holes: Bool = false,
+                holeSize: DerivedFeature.HoleSize = .inscribed, clearance: Double = FromModelSettings().clearance,
+                toolpaths: Bool = true, tool: Tool, drillTool: Tool? = nil) {
         self.outline = outline
         self.sliceDepths = sliceDepths
         self.sections = sections
+        self.floors = floors
+        self.holes = holes
+        self.holeSize = holeSize
         self.clearance = clearance
         self.toolpaths = toolpaths
         self.tool = tool
+        self.drillTool = drillTool
     }
 }
 
@@ -212,6 +325,31 @@ public struct DeriveResult: Sendable {
     public var kept: [UUID] = []
     /// Toolpaths made.
     public var operations: [UUID] = []
+    /// What it left uncut or can't vouch for (holes no bit fits or that aren't drillable, floors not quite flat, faces
+    /// that face down), in the project's units.
+    public var warnings: [String] = []
+    /// Things to know that aren't problems (square inside corners keep the bit's radius).
+    public var notes: [String] = []
+}
+
+/// How a Drill toolpath cuts holes of one size (`DeriveRequest`, owner's Q4).
+public enum DerivedHoleCut: Equatable, Sendable {
+    /// Plunged with this bit: 0.95 to 1 × the hole.
+    case plunge(Tool)
+    /// Bored on a helix with this bit, at least 1.05 × smaller than the hole.
+    case helix(Tool)
+    /// No bit fits: listed, not cut.
+    case skip
+
+    /// The cut for a hole `diameter` mm across (as cut, the clearance taken off), with `tool` and perhaps a `drill`: a
+    /// drill that fits is plunged; else the bit bores it if it's small enough, or plunges it if it fits; else none.
+    public static func choose(diameter d: Double, tool: Tool, drill: Tool?) -> DerivedHoleCut {
+        func fits(_ t: Tool) -> Bool { t.diameter <= d + 1e-9 && t.diameter >= 0.95 * d }
+        if let drill, fits(drill) { return .plunge(drill) }
+        if tool.diameter * HelixBore.plungeRatio <= d + 1e-9 { return .helix(tool) }
+        if fits(tool) { return .plunge(tool) }
+        return .skip
+    }
 }
 
 public extension Project {
@@ -221,59 +359,185 @@ public extension Project {
         let depth = "\(u.format(-spec.designZ(height: h) + 0)) \(u.symbol)"
         switch feature {
         case .section: return ("\(model.name) section \(depth) down", "From model · Section \(depth)")
+        case .floor: return ("\(model.name) floor \(depth) down", "From model · Floor \(depth)")
+        case let .holes(_, d, through, size):
+            let size = "Ø\(u.format(d * model.scale)) \(u.symbol)\(size == .vertex ? " (vertex)" : "")"
+            let deep = through ? "through" : "× \(depth)"
+            return ("\(model.name) holes \(size) \(deep)", "From model · Holes \(size) \(deep)")
         default: return ("\(model.name) slice \(depth) down", "From model · Slice \(depth)")
         }
     }
 
     /// Makes shapes that follow a flat 3D model's features (#180), and the toolpaths that go with them: the outline,
-    /// with an outside profile through the material round it, and slices at depths below the material top (with the
-    /// true cross-section beside each, if asked). A feature already derived from the model is kept, ID and toolpaths and
-    /// all, so running it again after the model changes adds only what's new. Doesn't rebind other toolpaths.
+    /// with an outside profile through the material round it; slices at depths below the material top (with the true
+    /// cross-section beside each, if asked); each flat floor below its top, with a Pocket to that floor's depth; and its
+    /// round holes by size and depth, each group with a Drill (plunged or bored, or listed when no bit fits). Pockets
+    /// and blind holes follow the model's depth (`followsModel`). A feature already derived from the model is kept, ID
+    /// and toolpaths and all, so running it again after the model changes adds only what's new. New toolpaths go before
+    /// the cut-out, shallowest first. Doesn't rebind other toolpaths.
     @discardableResult
     mutating func deriveFromModel(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
         var result = DeriveResult()
-        guard let model = shape(id: modelID), let spec = model.modelSpec, spec.rotary == nil else { return result }
+        guard let model = shape(id: modelID), let spec = model.modelSpec, spec.rotary == nil,
+              let found = ModelFeatures.analyse(model, settings: FromModelSettings(clearance: request.clearance)) else { return result }
+        let u = displayUnits
+        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
         var features: [DerivedFeature.Feature] = request.outline ? [.outline] : []
         for d in request.sliceDepths {
             let h = spec.height(designZ: -d)
             features.append(.slice(height: h))
             if request.sections { features.append(.section(height: h)) }
         }
-        var outlineID: UUID?
-        for feature in features {
-            func same(_ f: DerivedFeature.Feature) -> Bool {
-                switch (f, feature) {
-                case (.outline, .outline): true
-                case let (.slice(a), .slice(b)), let (.section(a), .section(b)): abs(a - b) < 1e-6
-                default: false
+        if request.floors {
+            for level in found.levels where !level.isTop {
+                features.append(.floor(height: spec.height(designZ: level.z)))
+            }
+        }
+        if request.holes {
+            var groups: [(bottom: Double, d: Double, through: Bool)] = []
+            for h in found.holes where h.isHole {
+                let d = h.diameter(request.holeSize)
+                if !groups.contains(where: { $0.through == h.through && abs($0.bottom - h.bottom) <= found.settings.levelTolerance
+                    && abs($0.d - d) <= max(0.01, 0.005 * d) }) {
+                    groups.append((h.through ? found.bottom : h.bottom, d, h.through))
                 }
             }
+            for g in groups {
+                features.append(.holes(bottom: spec.height(designZ: g.bottom), diameter: g.d / model.scale, through: g.through,
+                                       size: request.holeSize))
+            }
+        }
+        var outlineID: UUID?
+        var newShapes: [UUID] = []
+        for feature in features {
             var clearance = request.clearance
             if case .section = feature { clearance = 0 }
-            if let i = shapes.firstIndex(where: { $0.derived?.model == modelID && $0.derived.map { same($0.feature) } == true }) {
+            if let i = shapes.firstIndex(where: { $0.derived?.model == modelID && $0.derived.map { $0.feature.matches(feature) } == true }) {
                 shapes[i].derived?.clearance = clearance
                 result.kept.append(shapes[i].id)
                 if case .outline = feature { outlineID = shapes[i].id }
                 continue
             }
-            let (name, layer) = Self.derivedName(feature, model: model, units: displayUnits)
+            let (name, layer) = Self.derivedName(feature, model: model, units: u)
             var s = DesignShape(name: name, kind: .paths([]), position: .zero, layer: layer)
             s.derived = DerivedFeature(model: modelID, feature: feature, clearance: clearance)
             shapes.append(s)
-            result.added.append(s.id)
+            newShapes.append(s.id)
             if case .outline = feature { outlineID = s.id }
         }
         refreshDerived()
-        if request.toolpaths, let id = outlineID, !operations.contains(where: { $0.shapeIDs.contains(id) }) {
-            let through = 0.02.inch
-            let op = CAMOperation(name: "Cut out \(model.name)",
-                                  kind: .profile(ProfileParams(side: .outside, direction: .climb,
-                                                               depth: DepthSettings(cutDepth: stock.thickness + through, fromBottom: -through),
-                                                               tabs: TabSettings(enabled: true))),
-                                  shapeIDs: [id], tool: request.tool)
-            operations.append(op)
-            result.operations.append(op.id)
+        // A floor that's all round holes (a blind hole's own floor) has nothing to pocket: it's drilled instead.
+        shapes.removeAll { s in
+            guard newShapes.contains(s.id), case .floor = s.derived?.feature, case let .paths(loops) = s.kind else { return false }
+            return loops.isEmpty
         }
+        result.added = newShapes.filter { id in shapes.contains { $0.id == id } }
+
+        // Notes on what the job leaves.
+        let allowance = DerivedFeature.toolpathAllowance(machine)
+        for id in result.added + result.kept {
+            guard let s = shape(id: id), case let .floor(h) = s.derived?.feature,
+                  let level = DerivedFeature.level(found, z: spec.designZ(height: h)), level.proud > 0.001 else { continue }
+            result.warnings.append("“\(s.name)” isn't quite flat: up to \(len(level.proud)) is left standing on it.")
+        }
+        if request.holes {
+            let pocketed = request.floors ? "; its floor is pocketed instead" : "; pocket its floor instead"
+            for h in found.holes where !h.isHole {
+                let at = "(\(u.format(h.centre.x)), \(u.format(h.centre.y)))"
+                let instead = h.through ? "" : pocketed
+                let why = switch h.verdict {
+                case let .tooFewSides(n): "it has \(n) sides\(instead)"
+                case .notRound: "it isn't round\(instead)"
+                case .notVertical: "it isn't straight along Z"
+                case .hole: ""
+                }
+                result.warnings.append("Not drilled: the opening at \(at), about Ø\(len(h.vertexDiameter)): \(why).")
+            }
+            if request.holeSize == .vertex,
+               let worst = found.holes.filter(\.isHole).map({ ($0.vertexDiameter - $0.inscribedDiameter) / 2 }).max(),
+               worst > DerivedModelCheck.errorTolerance {
+                result.warnings.append("Holes at the vertex size cut the facets' corners away, up to \(len(worst)) into the model:"
+                                       + " the gouge check refuses any deeper than \(len(DerivedModelCheck.errorTolerance)).")
+            }
+        }
+        if request.floors {
+            if found.downFacing.count > 0 {
+                result.warnings.append("\(found.downFacing.count) flat area\(found.downFacing.count == 1 ? " faces" : "s face") down: not cut (the part"
+                                       + " would need turning over).")
+            }
+            if found.nearlyFlat.count > 0 {
+                result.warnings.append("\(found.nearlyFlat.count) nearly flat face\(found.nearlyFlat.count == 1 ? " isn't" : "s aren't")"
+                                       + " a floor (tilted under \(u.format(found.settings.flatAngle, decimals: 1))°): left standing.")
+            }
+        }
+
+        guard request.toolpaths else { return result }
+        var made: [CAMOperation] = []
+        let ordered = (result.added + result.kept).compactMap { shape(id: $0) }.filter { s in
+            s.derived?.feature.isFloorOrHoles == true && !operations.contains { $0.shapeIDs.contains(s.id) }
+        }.sorted { a, b in
+            let ka = a.derived!.feature, kb = b.derived!.feature
+            if case .holes = ka, case .floor = kb { return false }
+            if case .floor = ka, case .holes = kb { return true }
+            return (ka.height ?? 0) > (kb.height ?? 0)
+        }
+        let through = 0.02.inch
+        var cornerNote = false
+        for s in ordered {
+            guard let f = s.derived, let h = f.feature.height else { continue }
+            let depth = -spec.designZ(height: h)
+            switch f.feature {
+            case .floor:
+                made.append(CAMOperation(name: "Pocket \(s.name.replacingOccurrences(of: model.name + " ", with: ""))",
+                                         kind: .pocket(PocketParams(depth: DepthSettings(cutDepth: depth, followsModel: true))),
+                                         shapeIDs: [s.id], tool: request.tool))
+                cornerNote = true
+                let loops = s.polylines()
+                let inside = Clipper.offset(loops, delta: -request.tool.radius, join: .round, arcTolerance: 0.005)
+                if inside.reduce(0, { $0 + $1.signedArea }) < 1e-6 {
+                    result.warnings.append("“\(s.name)” is too narrow for T\(request.tool.number) (\(len(request.tool.diameter))): its pocket"
+                                           + " cuts nothing there. Choose a smaller bit (--bit).")
+                } else if loops.filter({ $0.signedArea > 0 }).count > inside.filter({ $0.signedArea > 0 }).count {
+                    result.warnings.append("Parts of “\(s.name)” are too narrow for T\(request.tool.number) (\(len(request.tool.diameter))):"
+                                           + " they're left uncut.")
+                }
+            case let .holes(_, d, isThrough, _):
+                let count = s.polylines().count
+                let cutD = d * model.scale - 2 * (f.clearance + allowance)
+                let label = s.name.replacingOccurrences(of: model.name + " ", with: "")
+                let params = isThrough
+                    ? DrillParams(depth: stock.thickness + through, fromBottom: -through)
+                    : DrillParams(depth: depth, followsModel: true)
+                switch DerivedHoleCut.choose(diameter: cutD, tool: request.tool, drill: request.drillTool) {
+                case let .plunge(t):
+                    made.append(CAMOperation(name: "Drill \(label)", kind: .drill(params), shapeIDs: [s.id], tool: t))
+                case let .helix(t):
+                    var p = params
+                    p.helix = HelixBore()
+                    made.append(CAMOperation(name: "Bore \(label)", kind: .drill(p), shapeIDs: [s.id], tool: t))
+                case .skip:
+                    let bits = ([request.tool] + (request.drillTool.map { [$0] } ?? [])).map { "T\($0.number) \(len($0.diameter))" }
+                    result.warnings.append("Not drilled: \(count == 1 ? "1 hole" : "\(count) holes") \(label.replacingOccurrences(of: "holes ", with: "")):"
+                                           + " no bit fits a \(len(cutD)) hole (\(bits.joined(separator: ", "))). Add a smaller bit (--drill-bit).")
+                }
+            default: break
+            }
+        }
+        if cornerNote {
+            result.notes.append("Pockets keep the bit's radius (\(len(request.tool.radius))) in inside corners: square corners in the model"
+                                + " are left round (corner reliefs are off).")
+        }
+        if let id = outlineID, request.outline, !operations.contains(where: { $0.shapeIDs.contains(id) }) {
+            made.append(CAMOperation(name: "Cut out \(model.name)",
+                                     kind: .profile(ProfileParams(side: .outside, direction: .climb,
+                                                                  depth: DepthSettings(cutDepth: stock.thickness + through, fromBottom: -through),
+                                                                  tabs: TabSettings(enabled: true))),
+                                     shapeIDs: [id], tool: request.tool))
+        }
+        // Before the model's cut-out, if it's already there, so the part is still held while they're cut.
+        let at = outlineID.flatMap { id in operations.firstIndex { $0.shapeIDs.contains(id) } } ?? operations.count
+        operations.insert(contentsOf: made, at: at)
+        result.operations = made.map(\.id)
         return result
     }
 }
