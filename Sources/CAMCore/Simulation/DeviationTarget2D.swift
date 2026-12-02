@@ -344,6 +344,41 @@ extension DeviationTarget {
         return Slope(zone: zone, shape: area) { q, inside in inside ? sweep.depth(q) ?? (0, 1) : (-1, 1) }
     }
 
+    /// A profile's surface where its bit is wider above its tip than the offset it rides at (a form bit, which rides the
+    /// line with its pilot and shapes the edge above it, #269): the bit's profile swept along the tool centre's path, the
+    /// drawn outline offset by `allowance + effective radius` to the waste side (or the line itself, cut on the line), its
+    /// tip at the cut depth. Judged on the part's side only (both sides on the line); the waste is the kerf's, which the
+    /// flat cut already compares. A negative allowance is the part cut into, so it's measured from no allowance, as the
+    /// wall is. Nil when the bit is no wider above its tip than that offset (its wall is vertical or leans away from the
+    /// part, and the flat cut's wall is exact) or its profile isn't known.
+    static func profileSlope(_ p: ProfileParams, tool: Tool, area: [Polyline], lines: [Polyline], play: Double) -> Slope? {
+        let depth = p.depth.cutDepth
+        guard depth > 1e-6, let radius = bitRadius(tool) else { return nil }
+        let offset = ProfileGenerator.effectiveRadius(tool, cutDepth: depth)
+        let n = max(1, Int((depth / Sweep.step).rounded(.up)))
+        let widest = (0...n).map { radius(min(depth, Double($0) * Sweep.step)) }.max() ?? 0
+        guard widest > offset + 1e-6 else { return nil }
+        let axis: [Polyline]
+        switch p.side {
+        case .outside: axis = Clipper.offset(area, delta: max(0, p.allowance) + offset, arcTolerance: 0.005)
+        case .inside: axis = Clipper.offset(area, delta: -(max(0, p.allowance) + offset), arcTolerance: 0.005)
+        case .on: axis = lines
+        }
+        guard !axis.isEmpty else { return nil }
+        var sweep = Sweep(axis: axis, tipDepth: depth, play: play, radius: radius)
+        let reach = (sweep.radii.max() ?? 0) + play + 0.5
+        let zone = Clipper.union(Clipper.offset(axis, delta: reach, end: .joined, arcTolerance: 0.005))
+        let side = p.side
+        return Slope(zone: zone, shape: area) { q, inside in
+            let part = switch side {
+            case .outside: inside
+            case .inside: !inside
+            case .on: true
+            }
+            return part ? sweep.depth(q) ?? (0, 1) : (-1, 1)
+        }
+    }
+
     /// A flute's surface: the bit swept along straight pieces with its tip going linearly from one depth to the next. At
     /// each point the depth is the most, over every piece within the bit's reach, of the tip's depth less the height of
     /// the bit's profile at that distance from it. That's found exactly on each piece, not by sampling (sampled, the
@@ -655,6 +690,10 @@ extension DeviationTarget {
                     let kerf = stroke(open, r)
                     d.cuts.append((kerf, depth))
                     d.keep += outside(kerf, keepWidth(tool))
+                }
+                if let slope = profileSlope(p, tool: tool, area: area, lines: lines, play: play) {
+                    d.slopes.append(slope)
+                    d.slopeFloor = max(d.slopeFloor, 0.01)
                 }
                 if p.cornerRelief != nil { d.unknown += corners(area, radius: 1.5 * tool.diameter) }
             case let .pocket(p):
