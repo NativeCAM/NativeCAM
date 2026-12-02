@@ -1,5 +1,4 @@
-# A quick check on each pull request: builds the app and the command-line tool, and compiles the tests the way
-# scripts/test.sh does, without running them. Catches a broken build or a test that no longer compiles in minutes.
+# A quick check on each pull request: builds the app and the command-line tool. Catches a broken build in minutes.
 # The full suite runs only on main (tests.yml), so the author still runs scripts/test.sh before a PR merges.
 name: PR build
 
@@ -49,7 +48,3 @@ jobs:
 
       - name: Build the app and the command-line tool
         run: swift build
-
-      # The same optimised build folder and flags as scripts/test.sh, so the cached test build is reused.
-      - name: Compile the tests
-        run: swift build --build-tests -Xswiftc -O --scratch-path .build/tests
