@@ -1,0 +1,34 @@
+# Invariant sweep (#303): what Stepcraft D-Series D.600 trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "the Custom work area": #319.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-sign | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-sign | warning: Cut out sign: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: Pocket plaque: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-relief | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-relief | warning: Cut out medallion: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Finish relief: Feed 250.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-nesting | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-nesting | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-nesting-sheets | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-pawn | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+demo: demo-pawn | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+flip/meet-through.nativecam | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+flip/meet-through.nativecam | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+flip/meet-through.nativecam | warning: Back pocket: Side B: Feed 220.0000 in/min exceeds the machine's configured maximum.
+flip/meet-through.nativecam | warning: Front pocket: Side A: Feed 220.0000 in/min exceeds the machine's configured maximum.
+chamfer/overcut-laps-stepped.nativecam | error: G-code: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.
+chamfer/overcut-laps-stepped.nativecam | error: NativeCAM can't write G-code for UCCNC yet, so this job can't be exported. Supported so far: Avid's Mach4 profile, Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid CNC12, Buildbotics, ShopBot (OpenSBP) and RichAuto, or your own Vectric post.

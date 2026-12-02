@@ -1,0 +1,11 @@
+# Invariant sweep (#303): what Sienci Labs AltMill 4×4 trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# "the Custom work area": #319.
+demo: demo-sign | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
+demo: demo-relief | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (2 more lines like this.)
+demo: demo-nesting | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
+demo: demo-pawn | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
+flip/meet-through.nativecam | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
+chamfer/overcut-laps-stepped.nativecam | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
