@@ -264,7 +264,7 @@ public extension Project {
     /// The name and layer of a derived shape.
     static func derivedName(_ feature: DerivedFeature.Feature, model: DesignShape, units u: LengthUnit) -> (name: String, layer: String) {
         guard let spec = model.modelSpec, let h = feature.height else { return ("\(model.name) outline", "From model · Outline") }
-        let depth = "\(u.format(-spec.designZ(height: h) + 0)) \(u.symbol)"
+        let depth = "\(u.format(-spec.designZ(height: h))) \(u.symbol)"
         switch feature {
         case .section: return ("\(model.name) section \(depth) down", "From model · Section \(depth)")
         default: return ("\(model.name) slice \(depth) down", "From model · Slice \(depth)")

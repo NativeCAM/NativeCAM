@@ -247,6 +247,19 @@ public struct TurnedProfile: Sendable {
         return out
     }
 
+    /// The stretches of the profile that are turned: from its start to its end, less the spans drawn on the blank's
+    /// surface, which are left uncut. Empty when the whole profile is on the surface.
+    public var turnedStretches: [ClosedRange<Double>] {
+        var out: [ClosedRange<Double>] = []
+        var from = minX
+        for span in surfaceSpans.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if span.lowerBound > from + 1e-6 { out.append(from...span.lowerBound) }
+            from = max(from, span.upperBound)
+        }
+        if maxX > from + 1e-6 { out.append(from...maxX) }
+        return out
+    }
+
     /// The drawn radius at `x` (the flattened polyline's), or nil outside the profile.
     public func radius(at x: Double) -> Double? {
         guard x >= minX - 1e-9, x <= maxX + 1e-9 else { return nil }

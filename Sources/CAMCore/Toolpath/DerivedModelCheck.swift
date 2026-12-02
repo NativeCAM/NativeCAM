@@ -83,7 +83,7 @@ enum DerivedModelCheck {
         }
         guard !models.isEmpty else { return (errors, [], []) }
         let u = project.displayUnits
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         let name = models.map { "“\($0.name)”" }.joined(separator: ", ")
         switch wrapped ? .refused : coverage(op) {
         case .refused:
