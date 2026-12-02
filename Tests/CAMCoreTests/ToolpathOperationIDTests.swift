@@ -141,4 +141,26 @@ struct ToolpathOperationIDTests {
         #expect(abs(job.keepOutMargins[0] - byClearing) < 1e-6, "\(job.keepOutMargins) vs \(byClearing)")
         #expect(abs(byClearing - (35.0 / 2 + m.collisionClearance - clearing.radius)) < 1e-6)
     }
+
+    /// The toolpath inspector's Result section lists an operation's toolpaths, and adds up their run time, by
+    /// `sourceOperationID == op.id` (`OperationInspector`). A V-carve's lists its flat clearing first, and the times add
+    /// up to the whole job's. Before #311 it showed only T6 and T7, and its estimated time left the flat clearing out
+    /// (the #312 tryout). A moulding lists its roughing the same way.
+    @Test(arguments: ["vcarve-detail/flat-clear", "moulding/tight-inside-curve"])
+    func theInspectorsResultCountsEveryToolpathOfTheOperation(fixture: String) throws {
+        let url = GoldenPostTests.fixtures.appendingPathComponent(fixture + ".nativecam")
+        let p = try Project.decode(Data(contentsOf: url))
+        let op = try #require(p.operations.first { $0.enabled })
+        let job = CAMEngine.generate(p)
+        let mine = job.toolpaths.filter { $0.sourceOperationID == op.id }
+        #expect(mine.count == 2 + (op.detailTool == nil ? 0 : 1), "\(mine.map(\.name))")
+        #expect(mine.first.map { $0.name.hasSuffix("– flat clearing") || $0.name.hasSuffix("– roughing") } == true, "\(mine.map(\.name))")
+        #expect(mine.map(\.tool.number) == [op.clearanceTool, op.tool, op.detailTool].compactMap { $0?.number })
+        if p.operations.filter(\.enabled).count == 1 {
+            let seconds = mine.compactMap { job.estimatedSeconds(toolpath: $0.id) }
+            #expect(seconds.count == mine.count)
+            let all = job.estimate?.toolpathSeconds.reduce(0, +) ?? -1
+            #expect(abs(seconds.reduce(0, +) - all) < 1e-9, "\(seconds) vs \(all)")
+        }
+    }
 }
