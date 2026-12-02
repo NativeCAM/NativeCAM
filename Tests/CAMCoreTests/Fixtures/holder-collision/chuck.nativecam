@@ -164,6 +164,7 @@
     "materialName" : "Poplar",
     "plungeHeight" : 2.54,
     "rotary" : {
+      "chuckGrip" : 0,
       "diameter" : 101.6,
       "length" : 220,
       "shape" : "cylinder"

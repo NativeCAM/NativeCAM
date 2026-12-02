@@ -21,7 +21,10 @@ struct RotaryBlankRows: View {
     var body: some View {
         Toggle("Rotary blank", isOn: Binding(get: { project.stock.rotary != nil }, set: { on in
             if on {
-                project.stock.setRotary(Self.defaultBlank(units))
+                var blank = Self.defaultBlank(units)
+                // Held in chuck is measured on the blank, never assumed: offer the last rotary job's, if there was one.
+                blank.chuckGrip = Self.lastChuckGrip
+                project.stock.setRotary(blank)
             } else {
                 // Index angles only mean something on a rotary blank; a flat job with angles can't be cut.
                 project.stock.setRotary(nil)
@@ -39,7 +42,15 @@ struct RotaryBlankRows: View {
                         help: blank.shape == .cylinder ? "Measure the blank with calipers" : "Width of the bar from one face to the opposite face",
                         minimum: 1)
             LengthField(title: "Length", mm: value(\.length), units: units,
-                        help: "Along the rotation axis (machine \((project.machine.rotary?.alignment ?? .x).axisName))", minimum: 1)
+                        help: "Along the rotation axis (machine \((project.machine.rotary?.alignment ?? .x).axisName)), including the part held in the chuck", minimum: 1)
+            OptionalLengthField(title: "Held in chuck", mm: Binding(get: { blank.chuckGrip }, set: { grip in
+                value(\.chuckGrip).wrappedValue = grip
+                if let grip { UserDefaults.standard.set(grip, forKey: Self.lastChuckGripKey) }
+            }), units: units, prompt: "Not measured",
+                help: "How much of the length is inside the chuck's jaws: measure it on the blank. X zero at the chuck end is the jaw "
+                    + "face, and nothing is cut inside the jaws. Enter 0 if the length starts at the jaw face. The job won't post "
+                    + "until it's entered.",
+                allowsZero: true)
             Picker("Designs", selection: Binding(get: { blank.layout ?? .faces }, set: { layout in
                 guard var b = project.stock.rotary else { return }
                 b.layout = layout == .faces ? nil : layout
@@ -71,6 +82,11 @@ struct RotaryBlankRows: View {
             }
         }
     }
+
+    static let lastChuckGripKey = "lastRotaryChuckGrip"
+
+    /// The Held in chuck the user last entered on a rotary job (mm), or nil.
+    static var lastChuckGrip: Double? { UserDefaults.standard.object(forKey: lastChuckGripKey) as? Double }
 
     private func value<T>(_ key: WritableKeyPath<RotaryStock, T>) -> Binding<T> {
         Binding(get: { (project.stock.rotary ?? Self.defaultBlank(units))[keyPath: key] }, set: { v in
@@ -150,10 +166,11 @@ enum RotaryXZero: String, CaseIterable, Identifiable {
     }
 
     /// "Left end" or "Front end" (the end at design X = 0, where Avid's chuck is), "Middle", "Right end" or "Back end".
-    func label(_ alignment: RotaryAxis.Alignment) -> String {
+    /// With part of the blank held in the chuck, the chuck end is the jaw face (#284).
+    func label(_ alignment: RotaryAxis.Alignment, held: Bool = false) -> String {
         switch self {
-        case .left: alignment.endName(start: true).capitalized + " end"
-        case .middle: "Middle"
+        case .left: held ? "Jaw face" : alignment.endName(start: true).capitalized + " end"
+        case .middle: held ? "Middle, out of the chuck" : "Middle"
         case .right: alignment.endName(start: false).capitalized + " end"
         }
     }
@@ -171,7 +188,7 @@ struct RotaryZeroRows: View {
         // Avid's Mach4 profile and its EX (CNC12) controller both have a Rotary tab with these touch-off routines.
         let avid = machine.isLegacyAvidMach4 || machine.controller?.family == .centroid
         Picker("\(mounting.axisName) zero", selection: Binding(get: { RotaryXZero(stock.xyOrigin) }, set: { stock.xyOrigin = $0.origin })) {
-            ForEach(RotaryXZero.allCases) { Text($0.label(mounting)).tag($0) }
+            ForEach(RotaryXZero.allCases) { Text($0.label(mounting, held: blank.jawFace > 0)).tag($0) }
         }
         RotaryOriginDiagram(shape: blank.shape, xZero: RotaryXZero(stock.xyOrigin), alignment: mounting)
             .frame(height: mounting == .x ? 70 : 190)
@@ -299,19 +316,21 @@ struct RotaryAxisRows: View {
     }
 }
 
-/// A length that may be unknown: empty shows `prompt`, and clearing the field (or entering 0) sets it back to nil.
+/// A length that may be unknown: empty shows `prompt`, and clearing the field (or entering 0, unless `allowsZero`) sets
+/// it back to nil.
 struct OptionalLengthField: View {
     let title: String
     @Binding var mm: Double?
     let units: LengthUnit
     var prompt: String = ""
     var help: String? = nil
+    var allowsZero = false
 
     var body: some View {
         LabeledContent {
             HStack(spacing: 4) {
                 TextField(title, value: Binding(get: { mm.map { units.fromMM($0) } }, set: { v in
-                    mm = v.map { units.toMM($0) }.flatMap { $0 > 0 ? $0 : nil }
+                    mm = v.map { units.toMM($0) }.flatMap { $0 > 0 || (allowsZero && $0 == 0) ? $0 : nil }
                 }), format: .number.precision(.fractionLength(0...units.displayDecimals)), prompt: Text(prompt))
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)

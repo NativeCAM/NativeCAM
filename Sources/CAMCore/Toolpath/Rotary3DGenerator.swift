@@ -108,15 +108,16 @@ enum Rotary3DGenerator {
             return min(round, surface, roughed?(x, a, r) ?? .infinity)
         }
 
-        // How much of the blank: the model's length, keeping the cutter inside the blank's ends.
-        let x0 = p.startX ?? max(cutter.minX, tool.radius)
+        // How much of the blank: the model's length, keeping the cutter clear of the jaw face and inside the blank's end.
+        let face = blank.jawFace
+        let x0 = p.startX ?? max(cutter.minX, face + tool.radius)
         let x1 = p.endX ?? min(cutter.maxX, blank.length - tool.radius)
         guard x1 > x0 + 1e-6 else {
             tp.warnings = warnings + ["The finish's start and end along the blank leave nothing to cut between them."]
             return tp
         }
-        if p.startX == nil, cutter.minX < tool.radius - 1 {
-            warnings.append("The model starts \(len(tool.radius - cutter.minX)) too close to the chuck end of the blank for the cutter; "
+        if p.startX == nil, cutter.minX < face + tool.radius - 1 {
+            warnings.append("The model starts \(len(face + tool.radius - cutter.minX)) too close to the chuck end of the blank for the cutter; "
                 + "the finish stops short of it. Move the model along the blank or use a longer blank.")
         }
         if p.endX == nil, cutter.maxX > blank.length - tool.radius + 1 {

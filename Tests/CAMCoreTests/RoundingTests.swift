@@ -5,7 +5,7 @@ import Testing
 /// R2, rounding: turning a square bar round, or a round blank down to a smaller diameter, in layers all the way round.
 struct RoundingTests {
     static let lib = ToolLibrary.starter
-    static let bar = RotaryStock(shape: .squareBar, diameter: 50, length: 300)
+    static let bar = RotaryStock(shape: .squareBar, diameter: 50, length: 300, chuckGrip: 0)
 
     /// A 50 mm square bar on faces, on Avid's Mach4 profile in mm, rounded to the size across its faces.
     static func job(method: RoundingParams.Method = .radial, _ configure: (inout Project) -> Void = { _ in }) -> Project {
@@ -109,7 +109,7 @@ struct RoundingTests {
     }
 
     @Test func roundingGolden() throws {
-        let p = Self.job { $0.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 30, length: 60)) }
+        let p = Self.job { $0.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 30, length: 60, chuckGrip: 0)) }
         let tps = CAMEngine.generate(p).toolpaths
         let data = GoldenPostTests.post(p, tps)
         try GoldenPostTests.check(data, golden: "rounding-square-mm")

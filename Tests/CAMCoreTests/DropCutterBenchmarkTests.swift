@@ -72,7 +72,7 @@ struct DropCutterBenchmark {
         report(String(format: "relief whole job: %.3f s", reliefJob))
 
         // The demo pawn: its rotary finish.
-        let pawn = Project.demoPawn()
+        let pawn = Project.demoPawn().heldAtJawFace()
         let rotary = try #require(pawn.operations.first { if case .rotaryFinish = $0.kind { true } else { false } })
         let pctx = Self.context(pawn)
         let pshapes = Self.shapes(pawn, rotary)

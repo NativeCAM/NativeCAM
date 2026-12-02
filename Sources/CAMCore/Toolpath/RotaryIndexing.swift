@@ -58,6 +58,17 @@ public enum RotaryIndex {
             return issues
         }
 
+        // X zero at the chuck end is the jaw face, and the cuts have to stay out of the jaws: neither can be placed until
+        // the length held in the chuck is entered (#284). Never assumed: it's how this blank is held.
+        if blank.chuckGrip == nil {
+            issues.append(JobIssue(.error, "Enter Held in chuck (Job Setup ▸ Rotary blank): how much of the blank's \(fmt(blank.length)) "
+                + "length is inside the chuck's jaws. X zero is the jaw face, and the cuts have to stay out of the jaws, so "
+                + "NativeCAM can't place them along the blank without it. Measure it on the blank; enter 0 if the length "
+                + "starts at the jaw face."))
+        } else if let g = blank.chuckGrip, g < 0 || g >= blank.length {
+            issues.append(JobIssue(.error, "Held in chuck (\(fmt(g))) has to be at least 0 and less than the blank's length "
+                + "(\(fmt(blank.length)))."))
+        }
         if !stock.matchesRotaryBlank {
             issues.append(JobIssue(.error, blank.isWrapped
                 ? "The material size doesn't match the rotary blank: on a wrapped job the design sheet is the blank unrolled, "
@@ -425,11 +436,15 @@ struct RotaryOutput {
     }
 
     /// Where zero along the blank is: X zero, or Y zero on an axis along Y.
+    /// With part of the blank held in the chuck, the chuck end is the jaw face and the middle is that of the part out
+    /// of the jaws (`Stock.originPoint`, #284).
     static func xZero(_ stock: Stock, alignment: RotaryAxis.Alignment = .x) -> String {
-        switch stock.xyOrigin {
-        case .lowerLeft, .upperLeft: "\(alignment.endName(start: true)) end of the blank"
+        let held = (stock.rotary?.jawFace ?? 0) > 0
+        return switch stock.xyOrigin {
+        case .lowerLeft, .upperLeft: held ? "jaw face, the \(alignment.endName(start: true)) end of the blank out of the chuck"
+            : "\(alignment.endName(start: true)) end of the blank"
         case .lowerRight, .upperRight: "\(alignment.endName(start: false)) end of the blank"
-        case .center: "middle of the blank"
+        case .center: held ? "middle of the blank out of the chuck" : "middle of the blank"
         }
     }
 
@@ -447,6 +462,7 @@ struct RotaryOutput {
                 ? "Y ZERO = AXIS CENTRELINE   X ZERO = \(xZero(stock).uppercased())"
                 : "X ZERO = AXIS CENTRELINE   Y ZERO = \(xZero(stock, alignment: mounting).uppercased())",
         ]
+        if blank.jawFace > 0 { lines.append("HELD IN CHUCK = \(num(blank.jawFace)) \(units.symbol) OF L, BEHIND THE JAW FACE") }
         if mounting == .y { lines.append("Rotary axis along Y: A turns about +Y") }
         if blank.isWrapped {
             let sheet = mounting == .x ? "" : "sheet "

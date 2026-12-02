@@ -32,4 +32,4 @@ Goldens, posted from these fixtures and read back clean:
 | `sign-sbp-*.sbp` | `sign` for ShopBot (OpenSBP), one file per tool |
 | `start-depth-linuxcnc.ngc` | `start-depth` for LinuxCNC |
 
-The format pair is `projects/vcarve-detail-v34.nativecam` (the `flat-clear` job) and `golden/decoded-vcarve-detail-v34.tap`.
+The format pair is `projects/vcarve-detail-v35.nativecam` (the `flat-clear` job) and `golden/decoded-vcarve-detail-v35.tap`.

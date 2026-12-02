@@ -10,7 +10,7 @@ struct DeviationViewTests {
         // The demo sign has no model, but its profile, pocket and holes are a 2.5D design to judge.
         #expect(DeviationTarget.refusal(for: Project.demoSign()) == nil)
         var rotary = try DeviationTests.relief()
-        rotary.stock.rotary = RotaryStock()
+        rotary.stock.rotary = RotaryStock(chuckGrip: 0)
         #expect(DeviationTarget.refusal(for: rotary) == .rotary)
         // A 3D toolpath that's turned off doesn't count.
         var off = try DeviationTests.relief()

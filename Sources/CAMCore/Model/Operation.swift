@@ -672,13 +672,13 @@ public struct VCarveParams: Hashable, Sendable {
     /// A second, finer V-bit that follows the main bit's walls (#177): it sharpens what the main bit's flat tip leaves, the
     /// ribbon along the bottom of each groove, the last of each corner and serif point, and the band where the main tip
     /// hasn't reached the flat depth, cut after the main bit at the main bit's angle so it never goes below the walls
-    /// the main bit carves. It must be no blunter than the main bit. nil = none. Saved only when set, as format 34
+    /// the main bit carves. It must be no blunter than the main bit. nil = none. Saved only when set, as format 35
     /// (`detailFormatVersion`).
     public var detailTool: Tool?
 
-    /// The format that adds a detail V-bit: a format-33 build would drop it and cut the job without the detail pass the
+    /// The format that adds a detail V-bit: a format-34 build would drop it and cut the job without the detail pass the
     /// setup sheet names.
-    public static let detailFormatVersion = 34
+    public static let detailFormatVersion = 35
 
     public init(flatDepth: Double? = nil, passDepth: Double? = nil, sampleSpacing: Double = 0.25, clearanceTool: Tool? = nil,
                 startDepth: Double = 0, inlay: VCarveInlay? = nil, flatRaster: VCarveRaster? = nil, cutDirection: PassDirection? = nil,
@@ -721,7 +721,7 @@ public struct VCarveParams: Hashable, Sendable {
 
     /// The project file format these settings need: a start depth or a plug is format 6, since an older build would
     /// ignore them and carve from the surface (a plug as an ordinary V-carve of the design). A whole-board plug is
-    /// format 14: a format-13 build can't read the boundary. A detail V-bit is format 34 (`detailFormatVersion`).
+    /// format 14: a format-13 build can't read the boundary. A detail V-bit is format 35 (`detailFormatVersion`).
     public var requiredFormatVersion: Int {
         if detailTool != nil { return Self.detailFormatVersion }
         if directionInUse != defaultDirection { return PassDirection.formatVersion }
@@ -2101,7 +2101,7 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
     /// separate finishing pass is format 28, and its triangular or hand-placed tabs and chosen start points are format 29
     /// (`ProfileParams.requiredFormatVersion`). A drill's helical bore is format 31 (`HelixBore.formatVersion`). A bit
     /// with its own holder, overall length or grip is format 32 (`MachineLayoutFormat`). A V-carve's detail V-bit is
-    /// format 34 (`VCarveParams.detailFormatVersion`).
+    /// format 35 (`VCarveParams.detailFormatVersion`).
     public var requiredFormatVersion: Int {
         // A bit's holder, length or grip is format 32 (`Tool.requiredFormatVersion`).
         var bits = tool.requiredFormatVersion

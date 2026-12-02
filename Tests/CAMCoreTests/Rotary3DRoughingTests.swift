@@ -30,7 +30,7 @@ struct Rotary3DRoughingTests {
     /// A table leg 90 mm long from a 30 mm square bar 110 mm long: a square pommel the bar's size at the chuck end, a
     /// collar, a bead, a cove, a taper down to 7.2 mm from the axis, and a foot.
     static func legJob(params: RotaryRoughParams = RotaryRoughParams(allowance: legAllowance), _ configure: (inout Project) -> Void = { _ in }) -> Project {
-        job(mesh: MeshModel.tableLeg(width: 30, length: 90, segments: 64), blank: RotaryStock(shape: .squareBar, diameter: 30, length: 110),
+        job(mesh: MeshModel.tableLeg(width: 30, length: 90, segments: 64), blank: RotaryStock(shape: .squareBar, diameter: 30, length: 110, chuckGrip: 0),
             start: 10, params: params, configure)
     }
 
@@ -155,7 +155,7 @@ struct Rotary3DRoughingTests {
         #expect(farFromCorners.isEmpty, "\(farFromCorners.prefix(5))")
         // The round bar the square just fits in, roughed the same way.
         let round = Self.legJob { p in
-            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 30 * 2.0.squareRoot(), length: 110))
+            p.stock.setRotary(RotaryStock(shape: .cylinder, diameter: 30 * 2.0.squareRoot(), length: 110, chuckGrip: 0))
         }
         let roundJob = CAMEngine.generate(round)
         let roundTP = try #require(roundJob.toolpaths.first)
@@ -186,7 +186,7 @@ struct Rotary3DRoughingTests {
     /// the inverse time posted for a turn at one radius is the feed over the arc it really cuts.
     @Test func eachLayerIsExactAtItsRadius() throws {
         func rough(_ pattern: RotaryRoughParams.Pattern) -> Project {
-            Self.job(mesh: Self.cylinder(radius: 8, length: 40), blank: RotaryStock(diameter: 40, length: 80), start: 20,
+            Self.job(mesh: Self.cylinder(radius: 8, length: 40), blank: RotaryStock(diameter: 40, length: 80, chuckGrip: 0), start: 20,
                      params: RotaryRoughParams(pattern: pattern, stepdown: 4, allowance: 0.5)) { p in
                 p.machine.rotary?.turnSpeed = 10_000_000
             }
@@ -263,7 +263,7 @@ struct Rotary3DRoughingTests {
 
     /// On a wrapped job the sheet's radius is the wrap diameter's, not the blank's: the roughing comes out the same.
     @Test func itRoughsOnAWrappedJobToo() throws {
-        let p = Self.job(mesh: Self.cylinder(radius: 8, length: 40), blank: RotaryStock(diameter: 40, length: 80), start: 20,
+        let p = Self.job(mesh: Self.cylinder(radius: 8, length: 40), blank: RotaryStock(diameter: 40, length: 80, chuckGrip: 0), start: 20,
                          params: RotaryRoughParams(allowance: 0.5)) { p in
             var b = p.stock.rotary!
             b.layout = .wrapped
@@ -400,7 +400,7 @@ struct Rotary3DRoughingTests {
         // A square pommel the bar's own size fits the bar: no warning that the model is bigger than the stock.
         #expect(!issues().contains { $0.message.contains("bigger across than the stock") })
         // Nothing to rough when the bar is already the model's size.
-        let thin = CAMEngine.generate(Self.job(mesh: Self.cylinder(radius: 12, length: 40), blank: RotaryStock(diameter: 24.5, length: 80), start: 20))
+        let thin = CAMEngine.generate(Self.job(mesh: Self.cylinder(radius: 12, length: 40), blank: RotaryStock(diameter: 24.5, length: 80, chuckGrip: 0), start: 20))
         #expect(thin.issues.contains { $0.message.contains("Nothing to rough") }, "\(thin.issues.map(\.message))")
     }
 
@@ -424,7 +424,7 @@ struct Rotary3DRoughingTests {
             rings.append((8 + Double(i), { _ in r }))
         }
         let mesh = MeshModel.lofted(name: "Bead", rings: rings, segments: 32)
-        return job(mesh: mesh, blank: RotaryStock(shape: .squareBar, diameter: 20, length: 30), start: 5,
+        return job(mesh: mesh, blank: RotaryStock(shape: .squareBar, diameter: 20, length: 30, chuckGrip: 0), start: 5,
                    params: RotaryRoughParams(stepdown: 3, stepoverFraction: 0.6, allowance: 0.5, sampleSpacing: 1))
     }
 
@@ -462,8 +462,12 @@ struct Rotary3DRoughingTests {
 
     @Test func rotaryRoughSavedByFormatTwelveStillDecodesAndPosts() throws {
         #expect(Self.smallRough().formatVersion == 12)
-        let p = try GoldenPostTests.savedProject("rotary-rough-v12", make: Self.savedRough)
-        #expect(p.formatVersion == 12)
+        let saved = try GoldenPostTests.savedProject("rotary-rough-v12", make: Self.savedRough)
+        #expect(saved.formatVersion == 12)
+        // Saved before Held in chuck (#284): it loads, but won't post until it's entered. At 0 it posts as it did.
+        #expect(saved.stock.rotary?.chuckGrip == nil)
+        #expect(CAMEngine.generate(saved).issues.contains { $0.severity == .error && $0.message.hasPrefix("Enter Held in chuck") })
+        let p = saved.heldAtJawFace()
         #expect(p == Self.savedRough())
         let job = CAMEngine.generate(p)
         #expect(!job.hasErrors, "\(messages(job, .error))")
@@ -478,7 +482,7 @@ struct Rotary3DRoughingTests {
     /// The demo table leg roughs and finishes cleanly, posts a file that reads back clean, and its estimate, simulation
     /// and program agree on the time.
     @Test func theDemoTableLegRoughsAndFinishesCleanly() throws {
-        let p = Project.demoTableLeg()
+        let p = Project.demoTableLeg().heldAtJawFace()
         #expect(p.formatVersion == 12)
         let job = CAMEngine.generate(p)
         // Both slow near the axis for the rotary axis's assumed 90° a second, which the checks say, and which makes their

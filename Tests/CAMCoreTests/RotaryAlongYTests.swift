@@ -282,7 +282,7 @@ struct RotaryAlongYTests {
 
     @Test func theFrameTurnsTheBlankAQuarterTurnAboutZ() {
         var stock = Stock()
-        stock.setRotary(RotaryStock(diameter: 50, length: 300))
+        stock.setRotary(RotaryStock(diameter: 50, length: 300, chuckGrip: 0))
         let x = RotaryFrame(stock: stock, alignment: .x), y = RotaryFrame(stock: stock, alignment: .y)
         let p = Vec3(100, 35, -2)
         #expect(x.toWork(p) == stock.toWork(p))
@@ -300,7 +300,7 @@ struct RotaryAlongYTests {
         var p = Project()
         p.machine.rotary = RotaryAxis(alignment: .y)
         #expect(RotaryFrame(p).alignment == .x)
-        p.stock.setRotary(RotaryStock())
+        p.stock.setRotary(RotaryStock(chuckGrip: 0))
         #expect(RotaryFrame(p).alignment == .y)
     }
 
@@ -354,7 +354,7 @@ struct RotaryAlongYTests {
     /// The blank's length takes the machine's Y travel, its width X: a blank longer than the X travel fits along Y.
     @Test func theTravelChecksUseYForTheBlanksLength() throws {
         let long = RoundingTests.job { p in
-            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 50, length: 1000))
+            p.stock.setRotary(RotaryStock(shape: .squareBar, diameter: 50, length: 1000, chuckGrip: 0))
             p.machine.travel = Vec3(600, 1500, 200)
         }
         #expect(errors(long).contains { $0.contains("larger than") })

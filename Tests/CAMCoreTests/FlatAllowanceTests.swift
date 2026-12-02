@@ -39,7 +39,7 @@ struct FlatAllowanceTests {
         let profile: [(x: Double, r: Double)] = mirrored ? [(0, 16), (40, 16), (40, 8), (80, 8)] : [(0, 8), (40, 8), (40, 16), (80, 16)]
         let mesh = MeshModel.revolved(name: "Shoulder", profile: profile, segments: 256)
         let params = RotaryFinishParams(pattern: pattern, stepoverFraction: stepover, allowance: a)
-        let p = Rotary3DTests.job(mesh: mesh, blank: RotaryStock(diameter: 36, length: 120), params: params, tool: Self.endMill)
+        let p = Rotary3DTests.job(mesh: mesh, blank: RotaryStock(diameter: 36, length: 120, chuckGrip: 0), params: params, tool: Self.endMill)
         let job = CAMEngine.generate(p)
         #expect(!job.hasErrors, "\(job.issues.map(\.message))")
         let finish = try #require(job.toolpaths.first)

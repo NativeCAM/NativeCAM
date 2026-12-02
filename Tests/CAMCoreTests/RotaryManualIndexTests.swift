@@ -124,7 +124,7 @@ struct RotaryManualIndexTests {
     /// A Grbl machine turned by hand: stock Grbl can't stop on M6, so each tool gets its own file, and each file
     /// starts by asking for the angle rather than assuming where the last one left the blank.
     @Test func grblTurnedByHandGolden() throws {
-        let (p, toolpaths) = GoldenPostTests.rotaryJob(blank: RotaryStock(shape: .cylinder, diameter: 50, length: 300),
+        let (p, toolpaths) = GoldenPostTests.rotaryJob(blank: RotaryStock(shape: .cylinder, diameter: 50, length: 300, chuckGrip: 0),
                                                        slotAngles: [0, 180], holeAngles: [0, 90, 180, 270]) { p in
             p.machine.model = .custom
             p.machine.controller = ControllerProfile(family: .grbl)
@@ -209,9 +209,12 @@ struct RotaryManualIndexTests {
             }
         }
         #expect(p.formatVersion == 4)
+        // Saved before Held in chuck (#284): it loads, but won't post until it's entered. At 0 it posts as it did.
+        #expect(p.stock.rotary?.chuckGrip == nil)
+        #expect(CAMEngine.generate(p).issues.contains { $0.severity == .error && $0.message.hasPrefix("Enter Held in chuck") })
         #expect(p.machine.rotary == RotaryAxis(centerHeight: 4.inch, manualIndexing: true, turnSpeed: 3600))
         #expect(p.operations.map(\.name) == ["Mortise", "Pin holes", "Panel"])
-        let data = GoldenPostTests.post(p)
+        let data = GoldenPostTests.post(p.heldAtJawFace())
         try GoldenPostTests.check(data, golden: "decoded-rotary-by-hand-v4")
         let issues = GCodeCheck.run(String(decoding: data, as: UTF8.self), toolpaths: CAMEngine.generate(p).toolpaths, project: p,
                                     dialect: .avidMach4)

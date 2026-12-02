@@ -505,7 +505,7 @@ struct ChamferFlutingTests {
     /// Eight flutes along a 2 in column wrapped on the rotary, 0.1 in deep with smooth 1 in ramps at both ends.
     static func flutingJob() -> Project {
         var stock = Stock(materialName: "Poplar")
-        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, layout: .wrapped))
+        stock.setRotary(RotaryStock(shape: .cylinder, diameter: 2.inch, length: 12.inch, layout: .wrapped, chuckGrip: 0))
         var machine = MachineProfile.avidPRO6060
         machine.rotary = RotaryAxis(centerHeight: 4.inch)
         let around = Double.pi * 2.inch

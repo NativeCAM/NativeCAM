@@ -504,7 +504,7 @@ struct NestPartsTests {
 
     @Test func rotaryJobsAreRefused() throws {
         var project = Self.project([Fixture.rect(50, 50, at: Vec2(100, 100))])
-        project.stock.rotary = RotaryStock()
+        project.stock.rotary = RotaryStock(chuckGrip: 0)
         #expect(throws: NestJob.Refusal.rotary) { try NestJob.prepare(project, selection: [], toolpaths: []) }
     }
 

@@ -306,6 +306,7 @@
     "materialName" : "Maple",
     "plungeHeight" : 2.54,
     "rotary" : {
+      "chuckGrip" : 0,
       "diameter" : 50,
       "layout" : "wrapped",
       "length" : 260,

@@ -75,7 +75,7 @@ struct GoldenPostTests {
 
     /// A hand-built indexed rotary job: a slot along the top of each face with T1, then a radial hole at each angle
     /// with T2. Built by hand, like the coverage job, so it freezes the post rather than the generators.
-    static func rotaryJob(blank: RotaryStock = RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch),
+    static func rotaryJob(blank: RotaryStock = RotaryStock(shape: .squareBar, diameter: 2.inch, length: 12.inch, chuckGrip: 0),
                           slotAngles: [Double] = [0, 90, 180, 270], holeAngles: [Double] = [0, 90, 180, 270],
                           _ configure: (inout Project) -> Void = { _ in }) -> (Project, [Toolpath]) {
         let lib = ToolLibrary.starter

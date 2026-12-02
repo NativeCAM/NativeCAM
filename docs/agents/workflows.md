@@ -395,7 +395,7 @@ Rotary blank, job time 0:00:25:
   Wrapped toolpaths: removed 2.0 cm³ all the way round (heights and PNG show the sheet unrolled)
 ```
 
-**Check and hand over:** pass on the direction note word for word. The human has to jog the axis and confirm it before any wrapped cut. Which controllers can turn the blank, and how, is in [Machines and posts](machines-and-posts.md#the-rotary-axis). For 3D rotary work (rounding, `rotaryRough`, `rotaryFinish`), start from `examples/Demo Pawn.nativecam` or `examples/Demo Table Leg.nativecam`. Their simulations take tens of seconds.
+**Check and hand over:** pass on the direction note word for word. The human has to jog the axis and confirm it before any wrapped cut. Which controllers can turn the blank, and how, is in [Machines and posts](machines-and-posts.md#the-rotary-axis). For 3D rotary work (rounding, `rotaryRough`, `rotaryFinish`), start from `examples/Demo Pawn.nativecam` or `examples/Demo Table Leg.nativecam`, and ask the human for **Held in chuck** (`stock.rotary.chuckGrip`, how much of the blank's length is in the jaws): a rotary job won't post without it, and it's never guessed. Their simulations take tens of seconds.
 
 ## 7. Apply a template
 

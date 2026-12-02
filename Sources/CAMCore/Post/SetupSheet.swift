@@ -378,11 +378,17 @@ public enum SetupSheet {
             }
             // On an axis along Y the blank's length runs along machine Y, and X zero is on the centreline.
             let mounting = RotaryFrame(project).alignment
+            // How much of it the chuck holds (#284): X zero at the chuck end is the jaw face.
+            let heldRow: String = switch blank.chuckGrip {
+            case nil: "<dt>Held in chuck</dt><dd class=\"error\">Not entered: measure how much of the blank is inside the jaws and enter it in Job Setup</dd>\n"
+            case let g? where g > 0: "<dt>Held in chuck</dt><dd>\(len(g)) of its length inside the jaws: zero \(mounting.axisName) at the jaw face, not the blank's end</dd>\n"
+            default: ""
+            }
             let zero = "\(mounting.axisName) at the \(RotaryOutput.xZero(stock, alignment: mounting)), "
                 + "\(mounting.acrossName) on the rotation axis centreline"
             setupRows = """
             <dt>Material</dt><dd>\(esc(stock.materialName)) rotary blank: \(shape), \(len(blank.length)) long\(mounting == .x ? "" : ", along machine Y")</dd>
-            <dt>XY zero</dt><dd>\(zero)</dd>
+            \(heldRow)<dt>XY zero</dt><dd>\(zero)</dd>
             <dt>Z zero</dt><dd class="error">On the rotation axis\(avid ? " (Avid: Rotary tab ▸ Z Axis Touch)" : ""), not the top of the blank</dd>
             \(rotaryRow(blank))
             <dt>Safe Z</dt><dd>\(len(stock.clearanceHeight)) above the \(blank.isWrapped ? "wrap diameter" : "top face") (\(len(blank.topRadius + stock.clearanceHeight)) from the axis)</dd>

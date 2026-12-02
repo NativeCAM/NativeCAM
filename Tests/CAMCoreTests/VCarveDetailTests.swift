@@ -6,7 +6,7 @@ import Testing
 /// bit's angle, that sharpens what the main bit's flat tip leaves without ever going below the walls it carved.
 ///
 /// Fixtures in `Fixtures/vcarve-detail` (see its README), with their goldens beside them; the format pair is
-/// `projects/vcarve-detail-v34.nativecam` and `golden/decoded-vcarve-detail-v34.tap`.
+/// `projects/vcarve-detail-v35.nativecam` and `golden/decoded-vcarve-detail-v35.tap`.
 struct VCarveDetailTests {
     static let folder = GoldenPostTests.fixtures.appendingPathComponent("vcarve-detail")
     static let cutting = CuttingData(spindleRPM: 18000, feedRate: 2000, plungeRate: 500, stepdown: 3, stepoverFraction: 0.1)
@@ -268,19 +268,19 @@ struct VCarveDetailTests {
         }
     }
 
-    /// The format pair: a detail bit saves the project as format 34, and only a detail bit does.
-    @Test func aDetailBitIsFormat34() throws {
-        let p = try GoldenPostTests.savedProject("vcarve-detail-v34", make: Self.madeFlatClear)
+    /// The format pair: a detail bit saves the project as format 35, and only a detail bit does.
+    @Test func aDetailBitIsFormat35() throws {
+        let p = try GoldenPostTests.savedProject("vcarve-detail-v35", make: Self.madeFlatClear)
         #expect(p.formatVersion == VCarveParams.detailFormatVersion)
-        #expect(try p.encoded() == Data(contentsOf: GoldenPostTests.projects.appendingPathComponent("vcarve-detail-v34.nativecam")))
-        try GoldenPostTests.check(GoldenPostTests.post(p), golden: "decoded-vcarve-detail-v34")
+        #expect(try p.encoded() == Data(contentsOf: GoldenPostTests.projects.appendingPathComponent("vcarve-detail-v35.nativecam")))
+        try GoldenPostTests.check(GoldenPostTests.post(p), golden: "decoded-vcarve-detail-v35")
         let plain = Self.withoutDetail(p)
         #expect(plain.formatVersion < VCarveParams.detailFormatVersion)
         #expect(!String(decoding: try plain.encoded(), as: UTF8.self).contains("detailTool"))
         #expect(Project.currentFormatVersion >= VCarveParams.detailFormatVersion)
         // A build that reads format 33 refuses it, as every build refuses a newer format than its own.
         let text = String(decoding: try p.encoded(), as: UTF8.self)
-        let future = Data(text.replacingOccurrences(of: "\"formatVersion\" : 34", with: "\"formatVersion\" : \(Project.currentFormatVersion + 1)").utf8)
+        let future = Data(text.replacingOccurrences(of: "\"formatVersion\" : 35", with: "\"formatVersion\" : \(Project.currentFormatVersion + 1)").utf8)
         #expect { try Project.decode(future) } throws: { ($0 as NSError).localizedDescription.contains("newer version") }
     }
 

@@ -1,6 +1,6 @@
 {
   "displayUnits" : "mm",
-  "formatVersion" : 34,
+  "formatVersion" : 35,
   "machine" : {
     "arcFitTolerance" : 0.01,
     "dustCollection" : true,
