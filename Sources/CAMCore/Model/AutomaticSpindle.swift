@@ -49,7 +49,7 @@ public struct AutomaticSpindle: Hashable, Codable, Sendable {
     public var rangeLow: Double
     public var rangeHigh: Double
     public var target: Double
-    /// How far below the range the chip-load check lets a chip go before it warns (0.9 for end mills, 0.8 otherwise).
+    /// How far below the range the chip-load check lets a chip go before it warns (`ChipLoad.floorShare`).
     public var floorShare: Double
     /// The depth derate taken into the range (`ChipLoad.depthShare`).
     public var depthShare: Double
@@ -61,12 +61,11 @@ public struct AutomaticSpindle: Hashable, Codable, Sendable {
     fileprivate static func rpmText(_ v: Double) -> String { "\(Int(v.rounded()).formatted()) RPM" }
     /// The speed the chart's chip would need, rounded to 100 RPM as the speed picked is: "about 30,500 RPM".
     private var wantedText: String { "about \(Self.rpmText((wanted / 100).rounded() * 100))" }
-    private static func chipText(_ mm: Double) -> String { String(format: "%.4f in", mm / LengthUnit.mmPerInch) }
 
     /// Why this speed, in a sentence: the feed it's for and what held it.
     public func reason(_ units: LengthUnit) -> String {
         let feedText = "\(units.format(feed, decimals: 0)) \(units.feedSymbol)"
-        var s = "\(Self.rpmText(rpm)) puts the chip at \(Self.chipText(chip)) at \(feedText)"
+        var s = "\(Self.rpmText(rpm)) puts the chip at \(ChipLoad.chipText(chip, units)) at \(feedText)"
         s += feedCapped ? " (the machine's cutting cap, below the toolpath's feed)" : ""
         switch limit {
         case nil:
@@ -85,7 +84,7 @@ public struct AutomaticSpindle: Hashable, Codable, Sendable {
     /// The warning when the speed couldn't put the chip in range, or nil.
     public func warning(_ units: LengthUnit) -> String? {
         guard outOfRange else { return nil }
-        let range = "\(Self.chipText(rangeLow))–\(Self.chipText(rangeHigh))"
+        let range = "\(ChipLoad.chipText(rangeLow, units))–\(ChipLoad.chipText(rangeHigh, units))"
         let thin = chip < rangeLow
         var s = "Automatic spindle speed can't keep the chip in the chart's \(range) range: "
         switch limit {
@@ -94,7 +93,7 @@ public struct AutomaticSpindle: Hashable, Codable, Sendable {
         case .bitLimit: s += "it needs \(wantedText), and this bit is rated to \(Self.rpmText(rpm))"
         case nil: s += "at \(Self.rpmText(rpm))"
         }
-        s += ", so the chip is \(Self.chipText(chip))"
+        s += ", so the chip is \(ChipLoad.chipText(chip, units))"
         s += thin ? "; thin chips rub, burn and dull the bit. Raise the feed or use a bit with fewer flutes."
             : "; expect a rougher edge. Lower the feed or use a bit with more flutes."
         return s
@@ -142,6 +141,6 @@ public extension ChipLoad {
         return AutomaticSpindle(rpm: rpm, toolRPM: tool.cutting.spindleRPM, feed: feed, feedCapped: set > machine.maxFeedRate + 1e-6,
                                 wanted: wanted, limit: limit, chip: feed * k / (z * rpm), rangeLow: reading.range.lowerBound,
                                 rangeHigh: reading.range.upperBound, target: reading.target,
-                                floorShare: tool.shape == .flatEndMill ? 0.9 : 0.8, depthShare: reading.depthShare)
+                                floorShare: ChipLoad.floorShare(tool.shape), depthShare: reading.depthShare)
     }
 }

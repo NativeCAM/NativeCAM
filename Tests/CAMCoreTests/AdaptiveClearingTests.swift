@@ -506,13 +506,14 @@ struct AdaptiveClearingTests {
             return CAMEngine.generate(Fixture.project(shapes: [Self.rectangle], ops: [op]))
         }
         func chip(_ job: JobResult) -> [String] { job.issues.map(\.message).filter { $0.hasPrefix("Chip load") } }
-        // The starter 1/8" at 120 in/min, 18,000 RPM: 0.0033 in a tooth, 0.0022 in at 12%.
+        // The starter 1/8" at 120 in/min, 18,000 RPM: 0.0033 in (0.085 mm) a tooth, 0.0022 in (0.055 mm) at 12%. The
+        // fixture is an mm job, so the message is in mm (#297).
         let thin = chip(job(Self.eighth, 0.12))
         #expect(thin.count == 1)
-        let expected = "Chip load 0.0022 in at the 12% adaptive load (a light cut thins the chip to 65% of the feed per tooth) "
-            + "is below the 0.0030 in–0.0050 in range for this bit in plywood"
+        let expected = "Chip load 0.055 mm at the 12% adaptive load (a light cut thins the chip to 65% of the feed per tooth) "
+            + "is below the 0.076 mm–0.127 mm range for this bit in plywood"
         let says = thin.first?.hasPrefix(expected) ?? false
-        #expect(says)
+        #expect(says, "\(thin)")
         let first = try #require(job(Self.eighth, 0.12).toolpaths.first)
         #expect(first.radialLoad == 0.12)
         // At 40% the chip is nearly the feed per tooth, in range.

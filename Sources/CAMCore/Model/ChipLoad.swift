@@ -153,6 +153,24 @@ public enum ChipLoad {
         }
     }
 
+    /// How far below the bottom of its range a bit's chip may go before the chip-load check warns, as a share of the
+    /// range's thin end: 0.9 for end mills and ball, bull and tapered ball noses, 0.8 for form and dovetail bits.
+    /// A ball nose gets no extra slack (#297): at the light stepover it finishes with, chip thinning makes its real chip
+    /// thinner than its feed per tooth, so it rubs and burns sooner than an end mill at the same feed, not later. A form
+    /// or dovetail bit's chart already starts at half the thinnest chip a maker gives, so it gets the wider margin.
+    public static func floorShare(_ shape: ToolShape) -> Double {
+        switch shape {
+        case .form, .dovetail: 0.8
+        default: 0.9
+        }
+    }
+
+    /// A chip load as messages and the inspector give it, in the job's unit (#297): "0.0083 in", "0.211 mm".
+    public static func chipText(_ mm: Double, _ units: LengthUnit) -> String { "\(units.format(mm)) \(units.symbol)" }
+
+    /// The thinnest chip (mm per tooth) the chip-load check lets `shape` cut with before it warns (`floorShare`).
+    public static func chipFloor(_ range: ClosedRange<Double>, shape: ToolShape) -> Double { range.lowerBound * floorShare(shape) }
+
     /// The diameter to read the chart at for `tool` cutting `depth` deep: the widest it cuts with there for a tapered
     /// ball nose, form or dovetail bit (`Tool.cuttingDiameter(atDepth:)`), else its diameter. With no depth, a tapered
     /// ball nose is read at its full diameter and form and dovetail bits at theirs.
