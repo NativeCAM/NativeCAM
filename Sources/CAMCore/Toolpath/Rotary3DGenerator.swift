@@ -110,7 +110,7 @@ enum Rotary3DGenerator {
 
         // How much of the blank: the model's length, keeping the cutter clear of the jaw face and inside the blank's end.
         let face = blank.jawFace
-        let x0 = p.startX ?? max(cutter.minX, face + tool.radius)
+        let x0 = p.startX ?? max(cutter.minX, blank.firstCutterCentre(toolRadius: tool.radius))
         let x1 = p.endX ?? min(cutter.maxX, blank.length - tool.radius)
         guard x1 > x0 + 1e-6 else {
             tp.warnings = warnings + ["The finish's start and end along the blank leave nothing to cut between them."]

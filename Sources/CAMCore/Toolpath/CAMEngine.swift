@@ -798,7 +798,7 @@ public enum CAMEngine {
                 out[op.id] = { x in spans.reduce(outer) { x >= $1.from - 1e-9 && x <= $1.to + 1e-9 ? min($0, $1.radius) : $0 } }
             }
             if case let .rounding(p) = op.kind {
-                rounded.append((p.startX ?? blank.jawFace + op.tool.radius, p.endX ?? blank.length - op.tool.radius,
+                rounded.append((p.startX ?? blank.firstCutterCentre(toolRadius: op.tool.radius), p.endX ?? blank.lastCutterCentre(toolRadius: op.tool.radius),
                                 RoundingGenerator.finishedRadius(p, blank: blank)))
             }
         }
