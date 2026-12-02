@@ -1,0 +1,55 @@
+# Invariant sweep (#303): what TwoTrees TTC450 Pro trips in the machine sample beyond each case's sidecar.
+# Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
+# broken: g93-feed: no warning when a G93 move is over the maximum feed, #317.
+# "the Custom work area": #319.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: G-code: The program moves 23.1250 in in X, retracts and park included, 5.0148 in more than the machine's 18.1102 in of X travel.
+demo: demo-sign | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 0.1204 in more than the machine's 3.1496 in of Z travel.
+demo: demo-sign | warning: Cut out sign: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: Drill mounting holes: Feed 50.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (19 more lines like this.)
+demo: demo-sign | warning: G-code: Feed F935.0 is above the machine's maximum of 31.4961 in/min. (163 more lines like this.)
+demo: demo-sign | warning: Pocket plaque: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-sign | warning: V-carve title: Feed 80.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 0.1204 in more than the machine's 3.1496 in of Z travel.
+demo: demo-relief | warning: Cut out medallion: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: Finish relief: Feed 250.0000 in/min exceeds the machine's configured maximum.
+demo: demo-relief | warning: G-code: Feed F1016.0 is above the machine's maximum of 31.4961 in/min. (837 more lines like this.)
+demo: demo-relief | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (11 more lines like this.)
+demo: demo-relief | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (21 more lines like this.)
+demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 27.2648 in more than the machine's 18.1102 in of Y travel.
+demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 29.2648 in more than the machine's 18.1102 in of X travel.
+demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.2454 in more than the machine's 3.1496 in of Z travel.
+demo: demo-nesting | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting | warning: Drill shelf-pin holes: Feed 50.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (117 more lines like this.)
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.2454 in more than the machine's 3.1496 in of Z travel.
+demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Feed 50.0000 in/min exceeds the machine's configured maximum.
+demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
+demo: demo-nesting-sheets | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (221 more lines like this.)
+demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
+demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
+demo: demo-pawn | error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
+demo: demo-pawn | warning: Finish pawn: Feed 70.1575 in/min exceeds the machine's configured maximum.
+demo: demo-pawn | warning: G-code: Feed F1016.0 is above the machine's maximum of 31.4961 in/min. (4 more lines like this.)
+demo: demo-pawn | warning: Round to 1.55": Feed 75.0787 in/min exceeds the machine's configured maximum.
+demo: demo-pawn | broken: g93-feed@grbl: line 22: moves the tip 37.925 mm at F50.2840, 1907 mm/min, faster than the machine's 800 mm/min
+demo: demo-pawn | broken: g93-feed@grbl: line 23: moves the tip 0.749 mm at F2377.8930, 1771 mm/min, faster than the machine's 800 mm/min
+flip/meet-through.nativecam | error: G-code: The program spans 2.0000 in in Z; with 1.5000 in of tool sticking out that's 0.3504 in more than the machine's 3.1496 in of Z travel.
+flip/meet-through.nativecam | warning: Back pocket: Side B: Feed 220.0000 in/min exceeds the machine's configured maximum.
+flip/meet-through.nativecam | warning: Front pocket: Side A: Feed 220.0000 in/min exceeds the machine's configured maximum.
+flip/meet-through.nativecam | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (7 more lines like this.)
+chamfer/overcut-laps-stepped.nativecam | warning: G-code: Feed F2032.0 is above the machine's maximum of 31.4961 in/min. (42 more lines like this.)
+chamfer/overcut-laps-stepped.nativecam | warning: Stepped laps: Feed 80.0000 in/min exceeds the machine's configured maximum.

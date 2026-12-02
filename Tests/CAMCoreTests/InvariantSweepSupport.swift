@@ -134,6 +134,12 @@ enum InvariantSweep {
         case units = "units"
         /// The header's "Program extents" disagree with the feed moves the file makes.
         case headerExtents = "header-extents"
+        /// A rotary setup sheet's X along the blank (cutting extents, a turned part's ends and stubs) disagrees with the
+        /// X the G-code moves to, or with itself (#296).
+        case sheetX = "sheet-x"
+        /// A feed move of the posted file (after arc fitting and rounding) cuts into the model it finishes, roughs, flutes
+        /// or profiles round, by more than `gougeTolerance` square to its surface.
+        case gouge = "gouge"
     }
 
     struct Violation: Hashable, CustomStringConvertible {
@@ -437,6 +443,294 @@ enum InvariantSweep {
         return [Violation(invariant: .headerExtents, post: dialect.id, detail: off.map {
             String(format: "%@ header %.4f mm, moves %.4f mm", $0.0, $0.1.0, $0.1.1)
         }.joined(separator: "; "))]
+    }
+
+    // MARK: The setup sheet's X
+
+    /// The setup sheet's X along a rotary blank against the posted file's (#296). The operator sets up from the sheet
+    /// and the machine runs the file: where the sheet says the cut starts and ends along the blank, the file must cut
+    /// there. Checked:
+    /// - "Cutting extents X a to b along the blank" against the feed moves' range along the blank;
+    /// - each turned part's "from X a to b along the blank" against that toolpath's feed moves, which must stay within
+    ///   a tool diameter of a…b and reach within one of each end;
+    /// - each turned part's stubs: chuck stub + part + tailstock stub is the blank's length, and the part starts at
+    ///   the chuck stub showing out of the jaws (X zero at the jaw face) or at the whole stub (X zero at the blank's end);
+    /// - each 3D rotary model's "X a to b" lies within the cutting extents, give or take the largest tool diameter.
+    ///
+    /// Tolerance: half the sheet's last digit (0.05 mm, or 0.0005 in), the file's last decimal, and 0.05 mm for arcs
+    /// sampled every millimetre, as for the header extents. Everything in mm.
+    static func sheetX(_ html: String, gcode: [String], project: Project, job: JobResult, dialect: Dialect) -> [Violation] {
+        guard let blank = project.stock.rotary else { return [] }
+        var out: [Violation] = []
+        func add(_ detail: String) { out.append(Violation(invariant: .sheetX, post: dialect.id, detail: detail)) }
+        // Tags become spaces ("<dt>Cutting extents</dt><dd>X …" reads "Cutting extents X …"), runs of spaces one.
+        let text = html.replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "[ \t]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&")
+        let sheetUnits = project.displayUnits
+        let alongY = RotaryFrame(project).alignment == .y
+        let axis = alongY ? "Y" : "X"
+        let quantum = sheetUnits == .inch ? 0.0005 * 25.4 : 0.05
+        let tol = quantum + 0.05 + project.machine.outputUnits.toMM(pow(10, -Double(dialect.coordinateDecimals(project.machine.outputUnits))))
+        let num = #"(-?\d[\d,]*(?:\.\d+)?) (mm|in)"#
+        func mm(_ m: [String], _ i: Int) -> Double? {
+            guard let v = Double(m[i].replacingOccurrences(of: ",", with: "")) else { return nil }
+            return m[i + 1] == "in" ? v * 25.4 : v
+        }
+        func matches(_ pattern: String, in s: String) -> [[String]] {
+            guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let ns = s as NSString
+            return re.matches(in: s, range: NSRange(location: 0, length: ns.length)).map { r in
+                (0..<r.numberOfRanges).map { r.range(at: $0).location == NSNotFound ? "" : ns.substring(with: r.range(at: $0)) }
+            }
+        }
+
+        // The feed moves along the blank, file by file, and by toolpath where the post marks each one.
+        var all: ClosedRange<Double>?
+        var byName: [String: ClosedRange<Double>] = [:]
+        func widen(_ r: inout ClosedRange<Double>?, _ v: Double) { r = r.map { min($0.lowerBound, v)...max($0.upperBound, v) } ?? v...v }
+        for g in gcode {
+            let rows = g.components(separatedBy: "\n")
+            guard let program = parsed(g, project: project, dialect: dialect) else { continue }
+            let starts = toolpathStarts(rows, toolpaths: job.toolpaths)
+            for seg in program.segments {
+                var pos = seg.start
+                for (i, m) in seg.motions.enumerated() {
+                    defer { pos = m.end }
+                    guard m.kind != .rapid, m.kind != .dwell else { continue }
+                    let line = i < seg.lines.count ? seg.lines[i] : 0
+                    let name = starts.last(where: { $0.line <= line })?.name
+                    for p in [pos] + m.samples(from: pos, maxStep: 0.05) {
+                        let v = alongY ? p.y : p.x
+                        widen(&all, v)
+                        if let name { var r = byName[name]; widen(&r, v); byName[name] = r }
+                    }
+                }
+            }
+        }
+        guard let all else { return [] }
+        let tools = job.toolpaths.map { 2 * $0.tool.radius }.max() ?? 0
+
+        // Cutting extents. A sheet that has them along the blank but in words this can't read is reported, so the
+        // check can't go quiet when the sheet's wording changes.
+        let extents = matches("Cutting extents \(axis) \(num) to \(num) along the blank", in: text)
+        if extents.isEmpty, let row = text.components(separatedBy: "\n").first(where: { $0.contains("Cutting extents") && $0.contains("along the blank") }) {
+            add("can't read the sheet's “\(row.trimmingCharacters(in: .whitespaces))”")
+        }
+        for m in extents {
+            guard let a = mm(m, 1), let b = mm(m, 3) else { continue }
+            if abs(a - all.lowerBound) > tol || abs(b - all.upperBound) > tol {
+                add(String(format: "the sheet's cutting extents are %@ %.3f to %.3f mm along the blank; the file cuts %.3f to %.3f mm",
+                           axis, a, b, all.lowerBound, all.upperBound))
+            }
+        }
+        // The blank's length, and where X zero is.
+        let length = matches("rotary blank: [^)]*?\(num) long", in: text).first.flatMap { mm($0, 1) } ?? blank.length
+        let jawZero = text.contains("zero \(axis) at the jaw face")
+        // Turned parts.
+        let turned = matches(#"(?m)^\s*(.+?) turns a part .*? from "# + axis + " \(num) to \(num) along the blank: .*? stub of \(num) at the chuck end "
+                         + "\\(\(num) of it in the jaws, \(num) showing\\) and \(num) at the tailstock end", in: text)
+        if turned.count < text.components(separatedBy: " turns a part ").count - 1 {
+            add("can't read every turned part on the sheet: \(turned.count) of \(text.components(separatedBy: " turns a part ").count - 1)")
+        }
+        for m in turned {
+            // The toolpath's name, the longest the text before "turns a part" ends with.
+            let before = m[1].trimmingCharacters(in: .whitespaces)
+            let name = job.toolpaths.map(\.name).filter { before.hasSuffix($0) }.max { $0.count < $1.count } ?? before
+            guard let a = mm(m, 2), let b = mm(m, 4), let stub = mm(m, 6), let grip = mm(m, 8), let showing = mm(m, 10),
+                  let tail = mm(m, 12) else { continue }
+            let q = 3 * quantum
+            if abs(stub - grip - showing) > q { add("\(name): the chuck stub \(m[6]) \(m[7]) less \(m[8]) \(m[9]) in the jaws isn't \(m[10]) \(m[11])") }
+            if abs(stub + (b - a) + tail - length) > q {
+                add(String(format: "%@: stubs %.3f + %.3f mm and the part %.3f mm make %.3f mm, not the blank's %.3f mm",
+                           name, stub, tail, b - a, stub + (b - a) + tail, length))
+            }
+            let start = jawZero ? showing : stub
+            if project.stock.xyOrigin == .lowerLeft || project.stock.xyOrigin == .upperLeft, abs(a - start) > q {
+                add(String(format: "%@: the part starts at %@ %.3f mm, but its chuck stub puts it at %.3f mm", name, axis, a, start))
+            }
+            guard let posted = byName[name] else { continue }
+            let d = job.toolpaths.first(where: { $0.name == name }).map { 2 * $0.tool.radius } ?? tools
+            if posted.lowerBound < a - d - tol || posted.upperBound > b + d + tol || posted.lowerBound > a + d + tol || posted.upperBound < b - d - tol {
+                add(String(format: "%@: the sheet turns %@ %.3f to %.3f mm; the file cuts %.3f to %.3f mm with a %.3f mm bit",
+                           name, axis, a, b, posted.lowerBound, posted.upperBound, d))
+            }
+        }
+        // 3D rotary models.
+        let models = matches("“([^”]*)” \\(its [XYZ] axis along the blank, \(axis) \(num) to \(num)", in: text)
+        let modelLines = text.components(separatedBy: " axis along the blank, ").count - 1
+        if models.count < modelLines { add("can't read every 3D rotary model on the sheet: \(models.count) of \(modelLines)") }
+        for m in models {
+            guard let a = mm(m, 2), let b = mm(m, 4) else { continue }
+            // A finish or roughing limited along the blank (its start and end X) cuts only part of the model: then
+            // the model need only overlap the cut.
+            let limited = project.operations.contains { op in
+                guard project.shapes(for: op).contains(where: { $0.name == m[1] }) else { return false }
+                switch op.kind {
+                case let .rotaryFinish(p): return p.startX != nil || p.endX != nil
+                case let .rotaryRough(p): return p.startX != nil || p.endX != nil
+                default: return false
+                }
+            }
+            if limited ? (b < all.lowerBound - tol || a > all.upperBound + tol)
+                       : (a < all.lowerBound - tools - tol || b > all.upperBound + tools + tol) {
+                add(String(format: "“%@” sits at %@ %.3f to %.3f mm on the sheet; the file cuts %.3f to %.3f mm",
+                           m[1], axis, a, b, all.lowerBound, all.upperBound))
+            }
+        }
+        return out
+    }
+
+    /// The line (1-based) each toolpath starts on in a posted file: its marker comment, "Toolpath: NAME  Tool: T1 …"
+    /// (Mach4) or "NAME T1" (the other G-code posts). Where names overlap ("Finish" and "Finish 2"), the longest wins.
+    static func toolpathStarts(_ rows: [String], toolpaths: [Toolpath]) -> [(line: Int, name: String)] {
+        var starts: [(line: Int, name: String)] = []
+        for (n, row) in rows.enumerated() {
+            guard let c = GCodeParser.commentText(row)?.lowercased() else { continue }
+            let hits = toolpaths.filter { c.contains($0.name.lowercased()) && c.contains("t\($0.tool.number)") }
+            if let tp = hits.max(by: { $0.name.count < $1.name.count }) { starts.append((n + 1, tp.name)) }
+        }
+        return starts
+    }
+
+    // MARK: Gouges
+
+    /// How far a posted move may go into the model's surface, measured as near square to it as can be (`gougeDepth`),
+    /// mm: 0.025 mm, a quarter of the deviation map's 0.1 mm gouge. What the output is allowed, added up:
+    /// - 0.01 mm: `refineDrops` splits a dropped move whose middle is more than the finish's tolerance (0.01 mm at
+    ///   most, `min(0.01, arcTolerance × 2)`) below the drop-cutter surface;
+    /// - 0.01 mm: `simplify3D` then drops points within that tolerance of the line through their neighbours;
+    /// - 0.0005 mm: what arc fitting may dip below the surface (`ArcFitter.surfaceEpsilon`; fitted arcs are checked
+    ///   against it every 0.02 mm);
+    /// - 0.00127 mm: rounding to the file's last decimal, half of 0.0001 in in an inch file (0.0005 mm in a metric
+    ///   one).
+    /// That's 0.0218 mm. Measured, every fixture's finish stays within 0.015 mm before and after posting, and posting
+    /// adds less than 0.001 mm. Any looser and a real gouge of a few hundredths hides under it; any tighter and it fires
+    /// on what the finish is allowed to do.
+    static let gougeTolerance = 0.025
+    /// Sampling along every feed move, mm. Four times finer than `ArcFitter.surfaceStep`'s check of its own arcs.
+    static let gougeStep = 0.05
+
+    /// The surface a toolpath's tip mustn't go below: the drop-cutter surface of the models it cuts, for its own tool
+    /// and allowance, lowered by a flute's depth. nil for a toolpath that doesn't follow a model. A model standing
+    /// above the material top has nothing there to cut into: `gouges` takes the surface no higher than the top (as the
+    /// finish does, `Finishing.z`).
+    static func gougeSurface(_ tp: Toolpath, project: Project) -> (cutter: TriangleDropCutter, lowered: Double)? {
+        guard let op = project.operations.first(where: { $0.id == tp.sourceOperationID }) else { return nil }
+        if let s = ArcFitter.surface(for: op, tool: tp.tool, project: project) { return (s.cutter, s.lowered) }
+        let models = project.shapes(for: op).filter { !$0.isKeepOut && $0.modelSpec != nil }
+        guard !models.isEmpty else { return nil }
+        let allowance: Double
+        switch op.kind {
+        case let .rough3D(p): allowance = p.allowance
+        // A profile round a model's outline (#183) cuts beside it, down past it: it mustn't touch it.
+        case .profile: allowance = 0
+        default: return nil
+        }
+        return TriangleDropCutter(tool: tp.tool, allowance: allowance, triangles: Model3DGenerator.triangles(of: models)).map { ($0, 0) }
+    }
+
+    /// How far the bit, its tip at `d` and `vertical` below the surface `z`, is into the model, as near square to the
+    /// surface as can be measured: the least of the vertical depth times the cosine of the slope there, and the
+    /// shortest sideways move (in 16 directions) that clears it. Straight down overstates it on a slope, and grossly at
+    /// a wall, where a bit a hair into the wall is the wall's whole height below its top.
+    static func gougeDepth(_ d: Vec3, vertical: Double, z: (Vec2) -> Double) -> Double {
+        let h = 0.05
+        let gx = (z(d.xy + Vec2(h, 0)) - z(d.xy - Vec2(h, 0))) / (2 * h)
+        let gy = (z(d.xy + Vec2(0, h)) - z(d.xy - Vec2(0, h))) / (2 * h)
+        var depth = gx.isFinite && gy.isFinite ? vertical / (1 + gx * gx + gy * gy).squareRoot() : vertical
+        func clear(_ p: Vec2) -> Bool { let s = z(p); return !s.isFinite || s <= d.z }
+        for k in 0..<16 {
+            let dir = Vec2.fromAngle(Double(k) * .pi / 8, length: 1)
+            guard clear(d.xy + dir * depth) else { continue }
+            var lo = 0.0, hi = depth
+            for _ in 0..<24 {
+                let mid = (lo + hi) / 2
+                if clear(d.xy + dir * mid) { hi = mid } else { lo = mid }
+            }
+            depth = hi
+        }
+        return depth
+    }
+
+    /// Where the part is, for a toolpath that follows a model: the model outside it is scrap the job cuts away. A
+    /// toolpath bounded by selected vectors keeps to them (`ModelBoundary.vectors`), and an outside profile round a
+    /// closed vector (a cut-out) cuts away all the model beyond it. nil when the whole model is the part.
+    static func part(_ tp: Toolpath, project: Project) -> [Region]? {
+        guard let op = project.operations.first(where: { $0.id == tp.sourceOperationID }) else { return nil }
+        var loops: [[Polyline]] = []
+        func closed(_ shapes: [DesignShape]) -> [Polyline] {
+            shapes.filter { $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: 0.05) }.filter(\.isClosed)
+        }
+        switch op.kind {
+        case let .rough3D(p) where p.boundary == .vectors: loops.append(closed(project.shapes(for: op)))
+        case let .finish3D(p) where p.boundary == .vectors: loops.append(closed(project.shapes(for: op)))
+        default: break
+        }
+        for cut in project.operations where cut.enabled {
+            guard case let .profile(p) = cut.kind, p.side == .outside else { continue }
+            let l = closed(project.shapes(for: cut))
+            if !l.isEmpty { loops.append(l) }
+        }
+        loops = loops.filter { !$0.isEmpty }
+        guard !loops.isEmpty else { return nil }
+        // Inside all of them.
+        var area = Region.build(from: loops[0], fill: .evenOdd).flatMap(\.loops)
+        for l in loops.dropFirst() {
+            area = Clipper.intersection(area, Region.build(from: l, fill: .evenOdd).flatMap(\.loops), fill: .nonZero)
+        }
+        return Region.nest(area)
+    }
+
+    /// Every toolpath of a posted file that cuts into its model: the worst place, how deep square to the surface, and
+    /// on which line. Flat jobs only: a rotary job's models wrap round the axis.
+    static func gouges(_ gcode: String, toolpaths: [Toolpath], project: Project, dialect: Dialect,
+                       tolerance: Double = gougeTolerance) -> [Violation] {
+        guard project.stock.rotary == nil else { return [] }
+        var surfaces: [String: (cutter: TriangleDropCutter, lowered: Double)] = [:]
+        // Where the bit is wholly over the part (`part`), as a region its centre stays in; nil for anywhere. Near the
+        // part's edge, the model the bit touches may be scrap, so it isn't checked there.
+        var inside: [String: [Region]] = [:]
+        for tp in toolpaths where surfaces[tp.name] == nil {
+            guard let s = gougeSurface(tp, project: project) else { continue }
+            surfaces[tp.name] = s
+            if let part = part(tp, project: project) { inside[tp.name] = part.flatMap { $0.offset(by: -tp.tool.radius) } }
+        }
+        guard !surfaces.isEmpty, let program = parsed(gcode, project: project, dialect: dialect) else { return [] }
+        let starts = toolpathStarts(gcode.components(separatedBy: "\n"), toolpaths: toolpaths)
+        var worst: [String: (depth: Double, line: Int, at: Vec3)] = [:]
+        // The material top: design Z counts from it (`Stock.toWork`).
+        let top = 0.0
+        var hint: Int32 = -1
+        for seg in program.segments {
+            var pos = seg.start
+            for (i, m) in seg.motions.enumerated() {
+                defer { pos = m.end }
+                guard m.kind != .rapid, m.kind != .dwell else { continue }
+                let line = i < seg.lines.count ? seg.lines[i] : 0
+                guard let name = starts.last(where: { $0.line <= line })?.name, let s = surfaces[name] else { continue }
+                for q in samples(m, from: pos, step: gougeStep) {
+                    let d = project.stock.fromWork(q)
+                    if let area = inside[name], !area.contains(where: { $0.contains(d.xy) }) { continue }
+                    let z = min(top, s.cutter.z(at: d.xy, hint: &hint) - s.lowered)
+                    guard z.isFinite, z - d.z > tolerance else { continue }
+                    let depth = gougeDepth(d, vertical: z - d.z) { min(top, s.cutter.z(at: $0) - s.lowered) }
+                    if depth > tolerance, depth > worst[name]?.depth ?? 0 { worst[name] = (depth, line, d) }
+                }
+            }
+        }
+        return worst.sorted { $0.key < $1.key }.map { name, w in
+            Violation(invariant: .gouge, post: dialect.id, detail: String(format: "%@: line %d goes %.4f mm into the model at X%.3f Y%.3f (design)",
+                                                                           name, w.line, w.depth, w.at.x, w.at.y))
+        }
+    }
+
+    /// A posted file read back, G-code or OpenSBP; nil when its dialect can't be read.
+    static func parsed(_ text: String, project: Project, dialect: Dialect) -> GCodeProgram? {
+        if dialect.language == .openSBP { return OpenSBPParser.parse(text, units: project.machine.outputUnits) }
+        guard dialect.readsBack else { return nil }
+        return try? GCodeParser.parse(text, dwellUnit: dialect.dwell.parserUnit, controller: dialect)
     }
 
     // MARK: Units in messages

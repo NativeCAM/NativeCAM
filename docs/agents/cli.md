@@ -808,7 +808,7 @@ Two-sided machining: the board is cut on side A, turned over onto dowels, and cu
 | `--limit l` | How deep into the spoilboard before it's an error (default 1/4"). Don't raise it without the human's spoilboard thickness |
 | `--copy-to-other-side s…` | Puts a copy of each shape (by id or unique name) on the other side, where it lines up through the board, and prints the copy's id and place. Text reads the right way from the back; `--mirrored-text` makes it a mirror image (vectors) instead. A 3D model or a spiral can't be mirrored, nor a shape derived from a model (it follows its model: copy the model and run `from-model` on the copy); each is skipped, with a line saying so. Toolpaths aren't copied: give the copy a toolpath with `"side": "b"` in the JSON |
 
-Lengths are in the project's units, or with `in` or `mm` after them (`--dowel 6mm`). Without `--axis`, a one-sided job is refused.
+Lengths are in the project's units, or with `in` or `mm` after them (`--dowel 6mm`). Without `--axis`, a one-sided job is refused. A rotary job, a tiled job, or one nested onto several sheets is refused (exit 1, nothing written) with the reason, as `post` would refuse it: `Not written: Two sides can't be combined with a rotary blank: …`.
 
 ```text
 $ nativecam-cli flip sign.nativecam --axis x --offset 0.5 -o flip.nativecam
