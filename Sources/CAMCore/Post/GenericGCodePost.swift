@@ -99,7 +99,7 @@ public struct GenericGCodePost: PostProcessor {
         if rotary != nil {
             for line in RotaryOutput.header(stock, units: units, num: { num($0) }, avid: false, axis: machine.rotary,
                                             feeds: RotaryWrap.feedMode(dialect),
-                                            turnsWhileCutting: paths.contains { $0.wrapDiameter != nil }) { w.comment(line) }
+                                            turnsWhileCutting: paths.contains { $0.wrapDiameter != nil }) { w.headerComment(line) }
         } else {
             w.comment("Material: \(stock.materialName) X\(num(stock.width)) Y\(num(stock.height)) Z\(num(stock.thickness)) \(units.symbol)")
             w.comment("Z zero: \(stock.zZero.label)  XY zero: \(stock.xyOrigin.label)")
@@ -465,6 +465,14 @@ public struct GenericGCodePost: PostProcessor {
                 }
             }
             if !current.isEmpty { comment(current) }
+        }
+
+        /// A rotary header line, whole (#292): where the zeros are matters to the operator, so a line longer than the
+        /// controller's limit isn't cut short. It's broken first at its wide gaps ("Y ZERO = …   X ZERO = …"), so each
+        /// zero starts a line of its own, then between words.
+        mutating func headerComment(_ s: String) {
+            guard let limit, s.count > limit - 2 - (lineNumbers ? "N\(n + 1000) ".count : 0) else { return comment(s) }
+            for part in s.components(separatedBy: "   ") where !part.isEmpty { wrappedComment(part) }
         }
     }
 }

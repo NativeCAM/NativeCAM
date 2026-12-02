@@ -38,6 +38,23 @@ public enum ToolShape: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
+    /// The kind of bit as a message names it, lowercased with its article: "an end mill", "a V-bit", "an engraving
+    /// bit" (#292). Write "is \(shape.withArticle)", never "is a \(shape.label)", which reads "is a End Mill".
+    public var withArticle: String {
+        switch self {
+        case .flatEndMill: "an end mill"
+        case .ballNose: "a ball nose"
+        case .bullNose: "a bull nose"
+        case .vBit: "a V-bit"
+        case .engraving: "an engraving bit"
+        case .surfacing: "a surfacing bit"
+        case .drill: "a drill"
+        case .taperedBallNose: "a tapered ball nose"
+        case .form: "a form bit"
+        case .dovetail: "a dovetail bit"
+        }
+    }
+
     public var isTapered: Bool { self == .vBit || self == .engraving }
     /// A flat bottom across the bit's tip (an end mill, a bull nose's flat, a surfacing bit), which can ramp over a
     /// triangular tab and leave it as set.

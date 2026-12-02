@@ -233,7 +233,7 @@ public enum Surfacing {
         let len = { (mm: Double) in Calibration.length(mm, u) }
         var warnings: [String] = []
         guard tool.shape == .surfacing || tool.shape == .flatEndMill else {
-            throw Refused("A \(tool.shape.label.lowercased()) can't surface a board: pick a surfacing bit or a flat end mill.")
+            throw Refused("This bit is \(tool.shape.withArticle), which can't surface a board: pick a surfacing bit or a flat end mill.")
         }
         guard tool.diameter > 0 else { throw Refused("The bit has no diameter.") }
         if tool.shape == .flatEndMill {
