@@ -23,11 +23,40 @@ enum DerivedModelCheck {
     /// Arcs are stepped finely enough that their path strays from each chord by no more than this, mm.
     static let arcSagitta = 0.0005
 
-    /// The kinds checked: those whose regions a derived shape is made for.
-    static func applies(to op: CAMOperation) -> Bool {
+    /// How a toolpath kind on derived vectors is treated.
+    enum Coverage: Equatable {
+        /// Checked against the model, sample by sample (`worst`).
+        case checked
+        /// Meant to cut the part's edge (a chamfer, an edge profile): not checked, and said so.
+        case edge
+        /// Can't be checked (a rotary kind: derived vectors are flat): refused on derived vectors.
+        case refused
+    }
+
+    /// Every flat kind is checked, apart from those whose job is to shape the part's edge; rotary kinds are refused.
+    static func coverage(_ op: CAMOperation) -> Coverage {
         switch op.kind {
-        case .profile, .pocket, .drill: true
-        default: false
+        case .chamfer, .edgeProfile: .edge
+        case .rounding, .rotaryFinish, .rotaryRough, .turning: .refused
+        case .profile, .pocket, .drill, .vcarve, .rough3D, .finish3D, .fluting, .prism, .moulding: .checked
+        }
+    }
+
+    /// What a 3D roughing or finishing toolpath works to on the model's own surface, mm: its path tolerance and, where the
+    /// post writes arcs, the arcs fitted to it.
+    static let surfaceTolerance = 0.01
+
+    /// The (error, warning) tolerances for `op` on `machine`, mm. A 3D roughing or finishing toolpath cuts the model's own
+    /// surface (the derived shape only bounds it), so it's allowed its own path and arc-fitting tolerance on top, with no
+    /// warning band; every other kind keeps clear of the model by the clearance and gets `errorTolerance` and
+    /// `warningTolerance`.
+    static func tolerances(_ op: CAMOperation, machine: MachineProfile) -> (error: Double, warning: Double) {
+        switch op.kind {
+        case .rough3D, .finish3D:
+            let t = errorTolerance + surfaceTolerance + (machine.outputArcs ? machine.arcFitTolerance : 0)
+            return (t, t)
+        default:
+            return (errorTolerance, warningTolerance)
         }
     }
 
@@ -39,37 +68,98 @@ enum DerivedModelCheck {
         var model: String
     }
 
-    /// Checks `tp` (generated for `op` from `project`) and returns the errors and warnings to put on it.
-    static func issues(_ tp: Toolpath, operation op: CAMOperation, project: Project) -> (errors: [String], warnings: [String]) {
-        guard applies(to: op) else { return ([], []) }
+    /// The command that makes derived vectors again (the app's comes with #180's last part).
+    static let remake = "nativecam-cli from-model"
+
+    /// Checks `tp` (generated for `op` from `project`, `wrapped` round a rotary blank or not) and returns the errors,
+    /// warnings and notes to put on it.
+    static func issues(_ tp: Toolpath, operation op: CAMOperation, project: Project, wrapped: Bool = false)
+        -> (errors: [String], warnings: [String], notes: [String]) {
         let (models, orphans) = project.derivedSources(for: op)
         var errors: [String] = []
         for s in orphans {
             errors.append("“\(s.name)” was made from a 3D model that's no longer in the job (or no longer flat), so it's empty."
-                          + " Run 2.5D from 3D Model again, or choose other vectors.")
+                          + " Make it again with \(remake), or choose other vectors.")
         }
         for s in project.vanishedDerived(for: op) {
             let model = project.sourceModel(of: s)?.name ?? "the model"
-            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Run 2.5D from 3D Model again.")
+            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Make it again with \(remake).")
         }
-        guard !models.isEmpty, !tp.isEmpty else { return (errors, []) }
+        guard !models.isEmpty else { return (errors, [], []) }
         let u = project.displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
-        guard let bad = worst(tp, models: models, margin: errorTolerance) else {
-            return (errors, ["Can't check this bit's shape against “\(models[0].name)”: the toolpath isn't checked for gouges into the model."])
+        let name = models.map { "“\($0.name)”" }.joined(separator: ", ")
+        switch wrapped ? .refused : coverage(op) {
+        case .refused:
+            errors.append("\(op.kind.label) toolpaths can't be checked against the 3D model \(name) these vectors were made from, so they"
+                          + " can't cut them. Choose other vectors.")
+            return (errors, [], [])
+        case .edge:
+            return (errors, [], ["Not checked against the 3D model \(name): \(op.kind.label) toolpaths shape the part's edge."])
+        case .checked:
+            break
+        }
+        guard !tp.isEmpty else { return (errors, [], []) }
+        let (errorAt, warnAt) = tolerances(op, machine: project.machine)
+        guard let bad = worst(tp, models: models, margin: errorAt) else {
+            errors.append("Can't check this bit's shape (T\(tp.tool.number) \(tp.tool.name)) against the 3D model \(name) its vectors were"
+                          + " made from, so it can't cut them. Choose another bit.")
+            return (errors, [], [])
         }
         func at(_ f: Finding) -> String { "at X \(len(f.point.x)) Y \(len(f.point.y)) Z \(len(f.point.z))" }
         if bad.depth > 0 {
-            errors.append("Cuts more than \(len(errorTolerance)) into the 3D model “\(bad.model)” its vectors were made from, \(at(bad))"
-                          + " (\(len(bad.depth + errorTolerance)) deep there): a gouge. Make the vectors again from the model"
-                          + " (2.5D from 3D Model) rather than editing them, and keep the toolpath outside them.")
-            return (errors, [])
+            let model = models.first { $0.name == bad.model } ?? models[0]
+            let into = penetration(at: bad.point, tool: tp.tool, model: model, grow: between(tp.tool))
+            errors.append("Cuts up to about \(len(into)) into the 3D model “\(bad.model)” its vectors were made from, \(at(bad)): a gouge (more"
+                          + " than the \(len(errorAt)) allowed). Make the vectors again with \(remake) rather than editing them,"
+                          + " and keep the toolpath outside them.")
+            return (errors, [], [])
         }
-        if let near = worst(tp, models: models, margin: warningTolerance), near.depth > 0 {
-            return (errors, ["Cuts up to \(len(errorTolerance)) into the 3D model “\(near.model)” its vectors were made from, \(at(near)):"
-                             + " more than the \(len(warningTolerance)) the check allows without saying so."])
+        if warnAt < errorAt, let near = worst(tp, models: models, margin: warnAt), near.depth > 0 {
+            return (errors, ["Cuts up to \(len(errorAt)) into the 3D model “\(near.model)” its vectors were made from, \(at(near)):"
+                             + " more than the \(len(warnAt)) the check allows without saying so."], [])
         }
-        return (errors, [])
+        return (errors, [], [])
+    }
+
+    /// How far a move can stray past its samples sideways, mm: the lens between two samples `spacing` apart (as `worst`
+    /// takes them), and an arc's sagitta from its chords.
+    static func between(_ tool: Tool, spacing: Double? = nil) -> Double {
+        let r = tool.radius, h = spacing ?? min(0.25, r / 4)
+        return r > 0 ? h * h / (8 * r) + arcSagitta : 0
+    }
+
+    /// How far the bit at `p`, its radius grown by `grow` (what can lie between samples), cuts into `model`: the least t
+    /// for which it, shrunk by t round its axis and lifted by t, clears it. A touch sideways into a wall is the overcut
+    /// into the wall, not the wall's height.
+    static func penetration(at p: Vec3, tool: Tool, model: DesignShape, grow: Double = 0) -> Double {
+        var tool = tool
+        tool.diameter += 2 * grow
+        let r = tool.radius
+        var tris: [Double] = []
+        model.forEachModelTriangle { a, b, c in
+            let lo = Vec2(min(a.x, b.x, c.x), min(a.y, b.y, c.y)), hi = Vec2(max(a.x, b.x, c.x), max(a.y, b.y, c.y))
+            guard lo.x <= p.x + r + 1, hi.x >= p.x - r - 1, lo.y <= p.y + r + 1, hi.y >= p.y - r - 1 else { return }
+            tris += [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]
+        }
+        func gap(_ t: Double) -> Double {
+            var shrunk = tool
+            shrunk.diameter = max(1e-4, tool.diameter - 2 * t)
+            guard let drop = TriangleDropCutter(tool: shrunk, allowance: 0, triangles: tris) else { return -.infinity }
+            var hint: Int32 = -1
+            let z = drop.z(at: Vec2(p.x, p.y), hint: &hint)
+            return z.isFinite ? z - p.z - t : -.infinity
+        }
+        func cuts(_ t: Double) -> Bool { gap(t) > 0 }
+        // Lifted by the whole vertical gap, the bit clears whatever its width: the answer is no more than that.
+        let vertical = gap(0)
+        guard vertical > 0 else { return 0 }
+        var lo = 0.0, hi = vertical
+        for _ in 0..<40 {
+            let mid = (lo + hi) / 2
+            if cuts(mid) { lo = mid } else { hi = mid }
+        }
+        return hi
     }
 
     /// The deepest any sample of `tp`'s cutting moves goes below where `models` hold its bit, shrunk by `margin` round

@@ -1324,23 +1324,23 @@ case "from-model":
         for w in notes.warnings { print("[warning] \(w)") }
     }
     let result = project.deriveFromModel(model.id, request)
-    for id in result.added + result.kept {
+    for id in result.added + result.kept + result.moved {
         guard let s = project.shape(id: id), let feature = s.derived else { continue }
         let loops = s.polylines(tolerance: 0.05)
         let b = loops.bounds
-        let what = result.kept.contains(id) ? "Kept" : "Added"
+        let what = result.moved.contains(id) ? "Moved (with its toolpaths)" : result.kept.contains(id) ? "Kept" : "Added"
         var line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")),"
             + " \(u.format(b.width)) × \(u.format(b.height)) \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y)))"
         switch feature.feature {
         case let .floor(h):
             line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")), \(u.format(b.width)) × \(u.format(b.height))"
-                + " \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y))), \(len(-spec.designZ(height: h))) deep,"
-                + " \(len(feature.clearance)) clear of the model"
+                + " \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y))), \(len(-spec.designZ(height: h))) deep;"
+                + " the cut keeps \(len(feature.clearance)) clear of the model"
         case let .holes(_, d, _, size):
             line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "hole")) at the \(size.rawValue) size,"
                 + " cut at Ø\(len(d * model.scale - 2 * (feature.clearance + DerivedFeature.toolpathAllowance(project.machine))))"
                 + " to keep \(len(feature.clearance)) clear of the walls"
-        case .outline, .slice: line += ", \(len(feature.clearance)) clear of the model"
+        case .outline, .slice: line += "; the cut keeps \(len(feature.clearance)) clear of the model"
         case let .section(h):
             let slice = features.slice(at: spec.designZ(height: h))
             if slice.openChains > 0 { line += ", \(counted(slice.openChains, "chain")) that don't close (an open mesh)" }
@@ -1351,6 +1351,10 @@ case "from-model":
             }
         }
         print(line)
+    }
+    if !result.reclearanced.isEmpty {
+        let names = result.reclearanced.compactMap { project.shape(id: $0)?.name }.map { "“\($0)”" }.joined(separator: ", ")
+        print("Clearance now \(len(request.clearance)) on \(names) too: a model's shapes keep one clearance.")
     }
     for id in result.operations {
         guard let op = project.operations.first(where: { $0.id == id }) else { continue }

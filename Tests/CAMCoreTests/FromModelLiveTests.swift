@@ -244,6 +244,176 @@ struct FromModelLiveTests {
         #expect(gouged.hasGouge)
     }
 
+    // MARK: Every kind
+
+    enum Expect { case gouge, clean, edgeNote, refused }
+
+    /// One toolpath of a kind on the test block's derived outline (and the model, for 3D kinds), and what the gate says.
+    static func kindCase(_ which: String) throws -> (Project, Expect) {
+        let base = derived(try job("test-block.stl"))
+        let outline = outline(base)!, model = base.shape(id: id(2))!
+        let profile = MouldingCatalogTests.shape("Profile", id: id(77), centre: Vec2(25, 25))
+        let v90 = ToolLibrary.starter.tool(number: 6)!, ball = ToolLibrary.starter.tool(number: 7)!
+        let cases: [String: (OperationKind, [UUID], Tool, Expect)] = [
+            "vcarve": (.vcarve(VCarveParams()), [outline.id], v90, .gouge),
+            "fluting": (.fluting(FlutingParams(depth: 2)), [outline.id], ball, .gouge),
+            "prism": (.prism(PrismParams()), [outline.id], v90, .gouge),
+            "rough3D": (.rough3D(Rough3DParams(boundary: .vectors)), [model.id, outline.id], endMill, .clean),
+            "finish3D": (.finish3D(Finish3DParams(stepoverFraction: 0.3, boundary: .vectors)), [model.id, outline.id], ball, .clean),
+            "finish3D-under": (.finish3D(Finish3DParams(stepoverFraction: 0.3, allowance: -0.1, boundary: .vectors)), [model.id, outline.id],
+                               ball, .gouge),
+            "moulding": (.moulding(MouldingParams(profileID: profile.id, side: .left, finish: Finish3DParams(stepoverFraction: 0.3))),
+                         [profile.id, outline.id], ball, .clean),
+            "moulding-into": (.moulding(MouldingParams(profileID: profile.id, side: .right, finish: Finish3DParams(stepoverFraction: 0.3))),
+                              [profile.id, outline.id], ball, .gouge),
+            "chamfer": (.chamfer(ChamferParams(side: .outside, width: 2)), [outline.id], v90, .edgeNote),
+            "edgeProfile": (.edgeProfile(EdgeProfileParams()), [outline.id], EdgeProfileTests.roundover, .edgeNote),
+            "rounding": (.rounding(RoundingParams(finishedDiameter: 20, passDepth: 3)), [outline.id], endMill, .refused),
+            "rotaryFinish": (.rotaryFinish(RotaryFinishParams()), [outline.id], ball, .refused),
+            "rotaryRough": (.rotaryRough(RotaryRoughParams()), [outline.id], endMill, .refused),
+            "turning": (.turning(TurningParams(profileID: outline.id, finish: RotaryFinishParams())), [outline.id], ball, .refused),
+        ]
+        let (kind, ids, tool, expect) = try #require(cases[which])
+        var p = base
+        if which.hasPrefix("moulding") { p.shapes.append(profile) }
+        p.operations = [CAMOperation(id: id(60), name: which, kind: kind, shapeIDs: ids, tool: tool)]
+        return (p, expect)
+    }
+
+    static let kinds = ["vcarve", "fluting", "prism", "rough3D", "finish3D", "finish3D-under", "moulding", "moulding-into", "chamfer",
+                        "edgeProfile", "rounding", "rotaryFinish", "rotaryRough", "turning"]
+
+    /// Every toolpath kind on derived vectors (#180 tryout, finding 1): flat kinds are checked against the model, gouges
+    /// refused; chamfers and edge profiles, which shape the part's edge, are noted as not checked; rotary kinds are refused.
+    @Test(arguments: kinds) func everyKindOnDerivedVectors(_ which: String) throws {
+        let (p, expect) = try Self.kindCase(which)
+        let job = CAMEngine.generate(p)
+        let messages = job.issues.map(\.message)
+        let gouge = job.issues.contains { $0.severity == .error && $0.message.contains("into the 3D model") }
+        switch expect {
+        case .gouge: #expect(gouge, "\(which): \(messages)")
+        case .clean: #expect(!gouge && !messages.contains { $0.contains("can't be checked") }, "\(which): \(messages)")
+        case .edgeNote:
+            #expect(!gouge && job.issues.contains { $0.severity == .info && $0.message.contains("Not checked against the 3D model") },
+                    "\(which): \(messages)")
+        case .refused:
+            #expect(job.issues.contains { $0.severity == .error && $0.message.contains("can't be checked against the 3D model") },
+                    "\(which): \(messages)")
+        }
+        #expect(DerivedModelCheck.coverage(p.operations[0]) == (expect == .edgeNote ? .edge : expect == .refused ? .refused : .checked))
+    }
+
+    /// 3D roughing keeps its allowance whatever it's given, so its gouge is planted by hand: its toolpath lowered 1 mm.
+    @Test func aRoughingGougeIsFound() throws {
+        var (p, _) = try Self.kindCase("rough3D")
+        p.operations[0].kind = .rough3D(Rough3DParams(boundary: .material))
+        let tp = try #require(CAMEngine.generate(p).toolpaths.first { !$0.isEmpty })
+        #expect(DerivedModelCheck.issues(tp, operation: p.operations[0], project: p).errors.isEmpty)
+        var lowered = tp
+        lowered.motions = tp.motions.map { m in var m = m; if m.kind != .rapid { m.end.z -= 1 }; return m }
+        let found = DerivedModelCheck.issues(lowered, operation: p.operations[0], project: p)
+        #expect(found.errors.contains { $0.contains("into the 3D model") }, "\(found)")
+    }
+
+    /// The error gives how far the bit goes into the model, not the wall's height: the cut-out 0.3 mm inside the
+    /// outline goes about 0.3 mm less the clearance into the wall, though the wall is 19 mm tall.
+    @Test func theGougeErrorGivesTheOvercut() throws {
+        let p = Self.planted("allowance", try Self.job("test-block.stl"))
+        let job = CAMEngine.generate(p)
+        let error = try #require(job.issues.first { $0.severity == .error && $0.message.contains("into the 3D model") }).message
+        let number = try #require(error.split(separator: " ").drop { $0 != "about" }.dropFirst().first.flatMap { Double($0) })
+        #expect(number > 0.2 && number < 0.35, "\(error)")
+    }
+
+    // MARK: Tryout findings
+
+    /// The test block with its outline (and cut-out), a slice 6 mm down and a profile round the slice.
+    static func withSliceProfile(clearance: Double = 0.01) throws -> Project {
+        var p = derived(try job("test-block.stl"), depths: [6])
+        let slice = p.shapes.first { if case .slice = $0.derived?.feature { true } else { false } }!
+        p.operations.append(CAMOperation(id: id(30), name: "Round the top 6 mm",
+                                         kind: .profile(ProfileParams(side: .outside, direction: .climb, depth: DepthSettings(cutDepth: 6))),
+                                         shapeIDs: [slice.id], tool: endMill))
+        return p
+    }
+
+    /// A toolpath on side B cutting a derived shape on side A: the error says to move the toolpath or the model, never to
+    /// copy the shape, which can't be done (it follows its model).
+    @Test func twoSidedErrorDoesntSuggestCopyingADerivedShape() throws {
+        var p = try Self.withSliceProfile()
+        p.flip = FlipSetup()
+        p.operations[1].side = .b
+        let job = CAMEngine.generate(p)
+        let error = try #require(job.issues.first { $0.message.contains("Is on side B but cuts") }).message
+        #expect(error.contains("made from the 3D model") && !error.contains("copy-to-other-side"), "\(error)")
+        let outline = try #require(Self.outline(p))
+        #expect(p.copyToOtherSide([outline.id]).isEmpty)
+        #expect(outline.mirrored(across: p.flip!.mirrorLine(stock: p.stock)) == nil)
+    }
+
+    /// Toolpaths on one model's derived shapes aren't each other's parts: a slice profile isn't refused against the outline's
+    /// cut-out when their clearances differ. Running it again with a new clearance gives every shape of the model that one.
+    @Test func oneModelsShapesDontRefuseEachOther() throws {
+        var p = try Self.withSliceProfile()
+        let i = try #require(p.shapes.firstIndex { $0.derived?.feature == .outline })
+        p.shapes[i].derived?.clearance = 0.05 * 25.4
+        var job = CAMEngine.generate(p)
+        #expect(!job.issues.contains { $0.message.contains("so it cuts into that part") }, "\(job.issues.map(\.message))")
+        #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error }.map(\.message))")
+
+        var q = try Self.withSliceProfile()
+        let r = q.deriveFromModel(Self.id(2), DeriveRequest(outline: true, clearance: 0.05, tool: Self.endMill))
+        let slice = try #require(q.shapes.first { if case .slice = $0.derived?.feature { true } else { false } })
+        #expect(slice.derived?.clearance == 0.05 && r.reclearanced == [slice.id], "\(r)")
+        job = CAMEngine.generate(q)
+        #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error }.map(\.message))")
+    }
+
+    /// When the model changes depth, a slice's name and layer follow its depth, and asking for a slice at the old depth
+    /// again moves that slice back (ID and toolpaths kept) rather than adding a second.
+    @Test func slicesFollowAndMoveBack() throws {
+        var p = try Self.withSliceProfile()
+        let sliceID = try #require(p.shapes.first { if case .slice = $0.derived?.feature { true } else { false } }).id
+        let i = try #require(p.shapes.firstIndex { $0.id == Self.id(2) })
+        guard case var .model(spec) = p.shapes[i].kind else { Issue.record("no model"); return }
+        spec.depth = 12
+        p.shapes[i].kind = .model(spec)
+        p.refreshDerived()
+        let renamed = try #require(p.shape(id: sliceID))
+        #expect(!renamed.name.contains("6.000 mm") && renamed.name.hasSuffix(" down") && renamed.layer.hasPrefix("From model · Slice "),
+                "\(renamed.name) · \(renamed.layer)")
+        let r = p.deriveFromModel(Self.id(2), DeriveRequest(outline: false, sliceDepths: [6], tool: Self.endMill))
+        #expect(r.moved == [sliceID] && r.added.isEmpty, "\(r)")
+        let slices = p.shapes.filter { if case .slice = $0.derived?.feature { true } else { false } }
+        #expect(slices.count == 1 && slices[0].name.contains("6.000 mm"), "\(slices.map(\.name))")
+        #expect(p.operations.contains { $0.shapeIDs == [sliceID] })
+    }
+
+    /// A derived shape moved in the file is put back where its model has it, and the job says so once; a model reaching
+    /// below the material's bottom is warned about; the setup sheet says which toolpaths follow a model.
+    @Test func putBackThicknessAndSetupSheet() throws {
+        var p = try Self.withSliceProfile()
+        let i = try #require(p.shapes.firstIndex { $0.derived?.feature == .outline })
+        p.shapes[i].position = Vec2(25.4, 0)
+        // Encoding refreshes; write the moved position into the file itself, as a hand edit would.
+        var json = try JSONSerialization.jsonObject(with: try p.encoded()) as! [String: Any]
+        var shapes = json["shapes"] as! [[String: Any]]
+        let k = shapes.firstIndex { ($0["name"] as? String) == p.shapes[i].name }!
+        shapes[k]["position"] = ["x": 25.4, "y": 0]
+        json["shapes"] = shapes
+        let read = try Project.decode(try JSONSerialization.data(withJSONObject: json))
+        #expect(read.derivedPutBack == [p.shapes[i].name])
+        var job = CAMEngine.generate(read)
+        #expect(job.issues.contains { $0.severity == .info && $0.message.contains("was put back where the model has it") })
+
+        var thin = try Self.withSliceProfile()
+        thin.stock.thickness = 12.7
+        job = CAMEngine.generate(thin)
+        #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("below the material's") }, "\(job.issues.map(\.message))")
+        let sheet = SetupSheet.html(project: thin, job: job)
+        #expect(sheet.contains("Made from a 3D model") && sheet.contains("follows the 3D model") && sheet.contains("below the material's"))
+    }
+
     // MARK: Goldens
 
     /// The test block's outline cut out, and a profile round its top 6 mm, in inches.

@@ -105,6 +105,11 @@ public struct ProtectedRegions: Sendable {
     }
 
     /// The parts of every toolpath but `operation`, on the face at `angle` of an indexed rotary job (nil: one sheet).
+    /// Without the parts `operations` cut.
+    func excluding(operations ids: Set<UUID>) -> ProtectedRegions {
+        ids.isEmpty ? self : ProtectedRegions(parts: parts.filter { !ids.contains($0.operation) })
+    }
+
     func excluding(_ operation: UUID, angle: Double?) -> ProtectedRegions {
         let face = angle.map(RotaryIndex.normalized)
         return ProtectedRegions(parts: parts.filter { part in

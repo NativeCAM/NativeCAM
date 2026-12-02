@@ -83,7 +83,7 @@ public struct DesignShape: Identifiable, Hashable, Codable, Sendable {
     public var side: FlipSide?
     /// Set on a shape made from a 3D model's features (#180): the model it follows and which feature it is. Its `kind`
     /// then holds the feature as the model stands now, in design coordinates, refreshed whenever the model changes
-    /// (`Project.refreshDerived()`). Written only when set (format 36).
+    /// (`Project.refreshDerived()`). Written only when set (format 37).
     public var derived: DerivedFeature?
 
     public var isKeepOut: Bool { keepOutHeight != nil }

@@ -157,7 +157,33 @@ public enum CAMEngine {
         }
         job.issues += refused
         if operationIDs == nil, let note = offMaterialNote(project) { job.issues.append(note) }
+        if operationIDs == nil { job.issues += derivedNotes(project) }
         return job
+    }
+
+    /// What a job on shapes derived from a 3D model should say once (#180): derived shapes found moved when the file
+    /// was read (put back where the model has them), and a model reaching below the material's bottom, which would make
+    /// the part thinner than the model.
+    static func derivedNotes(_ project: Project) -> [JobIssue] {
+        var out: [JobIssue] = []
+        for name in project.derivedPutBack {
+            out.append(JobIssue(.info, "“\(name)” follows its 3D model and was put back where the model has it: a shape made from a"
+                                + " model can't be moved on its own. Move the model instead."))
+        }
+        let u = project.displayUnits
+        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        var seen = Set<UUID>()
+        for op in project.operations {
+            for s in project.shapes(for: op) {
+                guard let model = project.sourceModel(of: s), seen.insert(model.id).inserted, let spec = model.modelSpec else { continue }
+                let bottom = spec.topOffset + spec.depth, t = project.stock.thickness
+                guard bottom > t + 0.001 else { continue }
+                out.append(JobIssue(.warning, "The 3D model “\(model.name)” goes \(len(bottom)) down, below the material's \(len(t)):"
+                                    + " the part made from it comes out only \(len(max(0, t - spec.topOffset))) thick, not \(len(spec.depth))."
+                                    + " Use thicker material, or check the model's size."))
+            }
+        }
+        return out
     }
 
     /// The clamps and keep-out areas of `project`, as the links and checks see them.
@@ -396,6 +422,14 @@ public enum CAMEngine {
         // any toolpath has leads or corner reliefs to keep clear of them.
         let parts = ProtectedRegions.needed(project)
             ? ProtectedRegions(project, flattenTolerance: ctx.flattenTolerance, arcTolerance: ctx.arcTolerance) : nil
+        // The 3D models each toolpath's derived shapes follow, and the other toolpaths on the same models.
+        let derivedModels: [UUID: Set<UUID>] = Dictionary(project.operations.map { op in
+            (op.id, Set(project.shapes(for: op).compactMap { project.sourceModel(of: $0)?.id }))
+        }, uniquingKeysWith: { $0.union($1) })
+        func sameModel(_ op: CAMOperation) -> Set<UUID> {
+            guard let mine = derivedModels[op.id], !mine.isEmpty else { return [] }
+            return Set(derivedModels.filter { $0.key != op.id && !$0.value.isDisjoint(with: mine) }.keys)
+        }
         // Wrapped rotary jobs cut each operation once on the unrolled sheet; the posts wrap it around the blank.
         let wrap = stock.rotary.flatMap { $0.isWrapped ? $0.wrapDiameterOrBlank : nil }
         func faceKey(_ angle: Double?) -> Double { angle.map(RotaryIndex.normalized) ?? 0 }
@@ -454,7 +488,9 @@ public enum CAMEngine {
                     let between = grid.angleStep * Double(grid.initial.max() ?? 0) + 0.01
                     opContext.rotaryMaterial = { x, a, r in grid.highest(x: x, angle: a, reach: r) + between }
                 }
-                opContext.protectedRegions = parts?.excluding(op.id, angle: angle)
+                // Toolpaths on shapes derived from the same 3D model aren't other parts: they all keep clear of that model, and
+                // each is checked against it (#180).
+                opContext.protectedRegions = parts?.excluding(op.id, angle: angle).excluding(operations: sameModel(op))
                 // A 3D toolpath that would cut a part free before the tabs of its cut-out hold it leaves strips under
                 // them (#173), or where it can't, stops above them (#155).
                 let decision = holding.decisions[op.id] ?? .none
@@ -590,11 +626,11 @@ public enum CAMEngine {
                     }
                     // A toolpath on vectors derived from a 3D model never cuts into the model (#180).
                     func checkAgainstModel(_ tp: inout Toolpath) {
-                        guard wrap == nil, DerivedModelCheck.applies(to: op), project.shapes(for: op).contains(where: { $0.derived != nil })
-                        else { return }
-                        let found = DerivedModelCheck.issues(tp, operation: op, project: project)
+                        guard project.shapes(for: op).contains(where: { $0.derived != nil }) else { return }
+                        let found = DerivedModelCheck.issues(tp, operation: op, project: project, wrapped: wrap != nil)
                         if !found.errors.isEmpty { tp.errors = (tp.errors ?? []) + found.errors }
                         tp.warnings += found.warnings
+                        if !found.notes.isEmpty { tp.notes = (tp.notes ?? []) + found.notes }
                     }
                     if layout != nil {
                         checkAgainstModel(&tp)
