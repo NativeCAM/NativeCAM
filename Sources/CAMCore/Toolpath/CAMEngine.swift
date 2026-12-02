@@ -138,6 +138,8 @@ public struct SideJob: Sendable {
 /// Turns a project into ordered toolpaths and checks them against the material and machine.
 public enum CAMEngine {
     public static func generate(_ project: Project, operationIDs: Set<UUID>? = nil) -> JobResult {
+        // Shapes derived from a 3D model are cut where the model is now, whatever loops they hold (#180).
+        let project = project.refreshingDerived()
         var job: JobResult
         // Two sides combined with what they can't be (#175): refused, and the job generated as it would be without them.
         let refused = FlipChecks.refusals(project)
@@ -155,7 +157,33 @@ public enum CAMEngine {
         }
         job.issues += refused
         if operationIDs == nil, let note = offMaterialNote(project) { job.issues.append(note) }
+        if operationIDs == nil { job.issues += derivedNotes(project) }
         return job
+    }
+
+    /// What a job on shapes derived from a 3D model should say once (#180): derived shapes found moved when the file
+    /// was read (put back where the model has them), and a model reaching below the material's bottom, which would make
+    /// the part thinner than the model.
+    static func derivedNotes(_ project: Project) -> [JobIssue] {
+        var out: [JobIssue] = []
+        for name in project.derivedPutBack {
+            out.append(JobIssue(.info, "“\(name)” follows its 3D model and was put back where the model has it: a shape made from a"
+                                + " model can't be moved on its own. Move the model instead."))
+        }
+        let u = project.displayUnits
+        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        var seen = Set<UUID>()
+        for op in project.operations {
+            for s in project.shapes(for: op) {
+                guard let model = project.sourceModel(of: s), seen.insert(model.id).inserted, let spec = model.modelSpec else { continue }
+                let bottom = spec.topOffset + spec.depth, t = project.stock.thickness
+                guard bottom > t + 0.001 else { continue }
+                out.append(JobIssue(.warning, "The 3D model “\(model.name)” goes \(len(bottom)) down, below the material's \(len(t)):"
+                                    + " the part made from it comes out only \(len(max(0, t - spec.topOffset))) thick, not \(len(spec.depth))."
+                                    + " Use thicker material, or check the model's size."))
+            }
+        }
+        return out
     }
 
     /// The clamps and keep-out areas of `project`, as the links and checks see them.
@@ -394,6 +422,10 @@ public enum CAMEngine {
         // any toolpath has leads or corner reliefs to keep clear of them.
         let parts = ProtectedRegions.needed(project)
             ? ProtectedRegions(project, flattenTolerance: ctx.flattenTolerance, arcTolerance: ctx.arcTolerance) : nil
+        // The 3D models each toolpath's derived shapes follow.
+        let derivedModels: [UUID: Set<UUID>] = Dictionary(project.operations.map { op in
+            (op.id, Set(project.shapes(for: op).compactMap { project.sourceModel(of: $0)?.id }))
+        }, uniquingKeysWith: { $0.union($1) })
         // Wrapped rotary jobs cut each operation once on the unrolled sheet; the posts wrap it around the blank.
         let wrap = stock.rotary.flatMap { $0.isWrapped ? $0.wrapDiameterOrBlank : nil }
         func faceKey(_ angle: Double?) -> Double { angle.map(RotaryIndex.normalized) ?? 0 }
@@ -452,7 +484,9 @@ public enum CAMEngine {
                     let between = grid.angleStep * Double(grid.initial.max() ?? 0) + 0.01
                     opContext.rotaryMaterial = { x, a, r in grid.highest(x: x, angle: a, reach: r) + between }
                 }
-                opContext.protectedRegions = parts?.excluding(op.id, angle: angle)
+                // The parts along shapes derived from the same 3D model aren't other parts: toolpaths on them all keep clear of
+                // that model, and each is checked against it (#180). Parts along ordinary shapes stay, even in the same toolpath.
+                opContext.protectedRegions = parts?.excluding(op.id, angle: angle).excluding(models: derivedModels[op.id] ?? [])
                 // A 3D toolpath that would cut a part free before the tabs of its cut-out hold it leaves strips under
                 // them (#173), or where it can't, stops above them (#155).
                 let decision = holding.decisions[op.id] ?? .none
@@ -586,7 +620,16 @@ public enum CAMEngine {
                     if case let .strips(s)? = holding.decisions[op.id], HoldingTabs.intrusions(tp, strips: s.strips) > 0 {
                         tp.errors = (tp.errors ?? []) + [HoldingTabs.intrusionError(s)]
                     }
+                    // A toolpath on vectors derived from a 3D model never cuts into the model (#180).
+                    func checkAgainstModel(_ tp: inout Toolpath) {
+                        guard project.shapes(for: op).contains(where: { $0.derived != nil }) else { return }
+                        let found = DerivedModelCheck.issues(tp, operation: op, project: project, wrapped: wrap != nil)
+                        if !found.errors.isEmpty { tp.errors = (tp.errors ?? []) + found.errors }
+                        tp.warnings += found.warnings
+                        if !found.notes.isEmpty { tp.notes = (tp.notes ?? []) + found.notes }
+                    }
                     if layout != nil {
+                        checkAgainstModel(&tp)
                         // Checked and kept tile by tile instead.
                         issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                         issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
@@ -611,6 +654,8 @@ public enum CAMEngine {
                         // 3D finishing keeps only the arcs that stay on its drop-cutter surface.
                         tp = ArcFitter.fit(tp, for: op, project: project)
                     }
+                    // After arc fitting: the arcs are what's posted.
+                    checkAgainstModel(&tp)
                     if let twin {
                         // The planner's times, as the links will be, before arc fitting (which the twin doesn't get).
                         let mine = CycleTimeEstimator.estimate([tp], project: project).toolpathSeconds.first ?? 0

@@ -1463,11 +1463,13 @@ public struct RotaryRoughParams: Hashable, Codable, Sendable {
         /// Each area as lines its longer way: along the blank on the strips at a square bar's corners, round it on a
         /// short band that goes all the way round.
         case auto
-        /// Lines round the blank (whole or part rings), stepping along it.
+        /// Lines round the blank (whole or part rings), stepping along it, on each layer's floor, and lines along the blank
+        /// where the tool rides over the model or beside a shoulder (#295).
         case around
         /// Lines along the blank, stepping round it.
         case along
-        /// Rings offset in from each area's edge, inside out.
+        /// Rings offset in from the edge of each layer's floor, inside out, and lines along the blank where the tool rides
+        /// over the model or beside a shoulder, as Around does (#295).
         case offset
         public var id: String { rawValue }
         public var label: String {
@@ -2092,6 +2094,10 @@ public struct CAMOperation: Identifiable, Hashable, Codable, Sendable {
               tool.tipDiameter > detail.tipDiameter + 1e-9 else { return nil }
         return detail
     }
+
+    /// The bits this operation cuts with, in the order they cut: its clearance tool, its own, then a V-carve's detail
+    /// V-bit. What the toolpath list and the job's bit lists show.
+    public var toolsInCutOrder: [Tool] { [clearanceTool, tool, detailTool].compactMap { $0 } }
 
     /// The project file format this operation needs. Index angles are format 3: a build that reads format 2 would
     /// drop them and cut every face's shapes at one angle. Rounding is format 5 (older builds can't read it). A V-carve

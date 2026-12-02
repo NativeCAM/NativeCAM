@@ -30,6 +30,8 @@ public struct ProtectedRegions: Sendable {
         var name: String
         /// The shapes it cuts.
         var shapeIDs: Set<UUID> = []
+        /// The 3D model whose derived shapes this part of the toolpath's band runs along (#180), nil for ordinary shapes.
+        var model: UUID? = nil
         /// The faces of an indexed rotary job it's cut on (normalized angles); nil on a flat sheet or a wrapped blank.
         var faces: Set<Double>?
         var band: [Polyline]
@@ -92,19 +94,82 @@ public struct ProtectedRegions: Sendable {
             ? Rect2(x: 0, y: -100_000, width: stock.width, height: 200_000) : stock.bounds
         let clipLoop = Polyline([clip.min, Vec2(clip.max.x, clip.min.y), clip.max, Vec2(clip.min.x, clip.max.y)], closed: true)
         let indexed = stock.rotary.map { !$0.isWrapped } ?? false
-        parts = project.operations.compactMap { op in
+        // Shapes more than one toolpath cuts: a profile skips the parts of another toolpath on the same shape (a rough and
+        // its finish, a chamfer on a cut-out), so the band along each of them is a part of its own (#310). The band along
+        // the other toolpath's other shapes stays a part the profile is checked against.
+        var cutBy: [UUID: Int] = [:]
+        for op in project.operations {
+            for id in Set(project.shapes(for: op).filter { !$0.isKeepOut }.map(\.id)) { cutBy[id, default: 0] += 1 }
+        }
+        parts = project.operations.map { op -> [Part] in
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
-            guard !shapes.isEmpty else { return nil }
+            guard !shapes.isEmpty else { return [] }
             let raw = Self.band(op, shapes: shapes, stock: stock, flattenTolerance: flattenTolerance, arcTolerance: arcTolerance)
-            guard !raw.isEmpty else { return nil }
+            guard !raw.isEmpty else { return [] }
             let band = Clipper.intersection(raw, [clipLoop])
-            guard !band.isEmpty else { return nil }
+            guard !band.isEmpty else { return [] }
             let faces = indexed && !op.kind.turnsWholeBlank ? Set(op.rotaryAngles.map(RotaryIndex.normalized)) : nil
-            return Part(operation: op.id, name: op.name, shapeIDs: Set(shapes.map(\.id)), faces: faces, band: band, bounds: band.bounds)
+            let shared = shapes.filter { (cutBy[$0.id] ?? 0) > 1 }
+            let derived = shapes.filter { project.sourceModel(of: $0) != nil }
+            guard !derived.isEmpty || (!shared.isEmpty && shapes.count > 1) else {
+                return [Part(operation: op.id, name: op.name, shapeIDs: Set(shapes.map(\.id)), faces: faces, band: band, bounds: band.bounds)]
+            }
+            // The band is made from all the shapes together (a hole drawn as a shape of its own is still a hole), then split:
+            // - along each shared shape's walls, a part of its own, so a profile on that shape skips just it (#310);
+            // - along each 3D model's other derived shapes, a part tagged with the model, so toolpaths on the same model's
+            //   derived shapes skip just it (#180), a shared derived shape's part carrying its model too;
+            // - the rest, along the toolpath's other shapes, stays a part everything is checked against.
+            var made: [Part] = []
+            var rest = band
+            let reach = Self.bandWidth + Self.wallReach(op) + 0.05
+            func split(_ own: [DesignShape], model: UUID?) {
+                let walls = own.flatMap { $0.polylines(tolerance: flattenTolerance) }
+                let strip = Clipper.offset(walls, delta: reach, end: .joined, arcTolerance: arcTolerance)
+                let along = Clipper.intersection(rest, strip)
+                rest = Clipper.difference(rest, minus: strip)
+                if !along.isEmpty {
+                    made.append(Part(operation: op.id, name: op.name, shapeIDs: Set(own.map(\.id)), model: model, faces: faces, band: along,
+                                     bounds: along.bounds))
+                }
+            }
+            for shape in shared.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+                split([shape], model: project.sourceModel(of: shape)?.id)
+            }
+            let sharedIDs = Set(shared.map(\.id))
+            let byModel = Dictionary(grouping: derived.filter { !sharedIDs.contains($0.id) }) { project.sourceModel(of: $0)!.id }
+            for (model, own) in byModel.sorted(by: { $0.key.uuidString < $1.key.uuidString }) { split(own, model: model) }
+            if !rest.isEmpty {
+                // What's left runs along the shapes no other toolpath cuts and that aren't derived. If there are none, it
+                // lies just past the strips along the others: it keeps their shapes, and their model when they share one.
+                let plain = shapes.filter { (cutBy[$0.id] ?? 0) <= 1 && project.sourceModel(of: $0) == nil }
+                let models = Set(derived.compactMap { project.sourceModel(of: $0)?.id })
+                made.append(Part(operation: op.id, name: op.name, shapeIDs: Set((plain.isEmpty ? shapes : plain).map(\.id)),
+                                 model: plain.isEmpty && models.count == 1 && derived.count == shapes.count ? models.first : nil,
+                                 faces: faces, band: rest, bounds: rest.bounds))
+            }
+            return made
+        }.flatMap { $0 }
+    }
+
+    /// How far a toolpath's band can lie from its drawn walls, apart from the band's own width: its allowance, and for a
+    /// cut along the line, the bit's radius, mm.
+    static func wallReach(_ op: CAMOperation) -> Double {
+        switch op.kind {
+        case let .profile(p):
+            abs(p.allowance) + (p.side == .on ? (op.tool.shape.isTapered ? op.tool.radius(atHeight: p.depth.cutDepth) : op.tool.radius) : 0)
+        case let .pocket(p): abs(p.allowance)
+        default: 0
         }
     }
 
     /// The parts of every toolpath but `operation`, on the face at `angle` of an indexed rotary job (nil: one sheet).
+    /// Without the parts that run along shapes derived from `models` (#180): toolpaths on one model's derived shapes all
+    /// keep clear of that model and are checked against it, so they aren't each other's parts. Parts along ordinary
+    /// shapes, in the same toolpaths or not, stay.
+    func excluding(models: Set<UUID>) -> ProtectedRegions {
+        models.isEmpty ? self : ProtectedRegions(parts: parts.filter { $0.model.map { !models.contains($0) } ?? true })
+    }
+
     func excluding(_ operation: UUID, angle: Double?) -> ProtectedRegions {
         let face = angle.map(RotaryIndex.normalized)
         return ProtectedRegions(parts: parts.filter { part in

@@ -12,6 +12,8 @@ import simd
 /// - **Surround** cells: with Boundary: Model outline, the material round the model, within the bit's radius and the
 ///   boundary margin of the model's exact outline. It must stay at the material top, so only gouges count. A cell a
 ///   2.5D toolpath of the job cuts by design (a cut-out round the relief, a pocket) isn't compared.
+/// - **Derived** cells: where a 3D model that no 3D toolpath uses covers the cell centre, but a profile, pocket or drill
+///   cuts vectors derived from it (#180): its top surface, gouges only.
 /// - **Part** cells: the 2.5D design (`DeviationTarget2D.swift`), wherever no 3D toolpath reaches: a profile's part and
 ///   the material beside a pocket, a hole or a groove stay at the material top, and nothing goes deeper than the cut
 ///   depth it's designed to; a V-carve's, prism's, chamfer's or edge profile's sloped surface is followed cell by cell.
@@ -21,9 +23,13 @@ import simd
 public struct DeviationTarget: Sendable {
     public enum Kind: UInt8, Sendable {
         case none = 0, model, base, surround, part
+        /// A 3D model that only 2.5D toolpaths on vectors derived from it cut (#180): its surface, gouges only (the
+        /// material over it is theirs to leave).
+        case derived
 
-        /// Only gouges count here: material left standing is the design's own (round a model, beside a 2.5D cut).
-        public var gougeOnly: Bool { self == .surround || self == .part }
+        /// Only gouges count here: material left standing is the design's own (round a model, beside a 2.5D cut, over a
+        /// model only derived toolpaths cut).
+        public var gougeOnly: Bool { self == .surround || self == .part || self == .derived }
     }
 
     /// What the stock is compared with.
@@ -180,6 +186,15 @@ public struct DeviationTarget: Sendable {
         }
         let design = design2D(project)
         guard !ops.isEmpty || !design.isEmpty else { throw Refusal.nothing }
+        // The models only derived 2.5D toolpaths cut (#180): without them those toolpaths would be judged against their
+        // own vectors alone.
+        var derivedModels: [DesignShape] = []
+        do {
+            var used = Set(ops.flatMap { $0.models.map(\.id) })
+            for op in project.operations where op.enabled && !op.kind.is3D {
+                for m in project.derivedSources(for: op).models where used.insert(m.id).inserted { derivedModels.append(m) }
+            }
+        }
 
         let cols = grid.columns, rws = grid.rows, cell = grid.cellSize
         var surface = SurfaceGrid(origin: grid.origin, cellSize: cell, columns: cols, rows: rws)
@@ -191,6 +206,10 @@ public struct DeviationTarget: Sendable {
             }
         }
 
+        var derivedSurface = SurfaceGrid(origin: grid.origin, cellSize: cell, columns: cols, rows: rws)
+        var derivedCosine = [Float](repeating: 1, count: cols * rws)
+        for m in derivedModels { m.forEachModelTriangle { a, b, c in rasterize(&derivedSurface, &derivedCosine, a, b, c) } }
+
         let a = Float(against.allowance)
         let floor = grid.floorZ
         var z = [Float](repeating: .infinity, count: cols * rws)
@@ -201,13 +220,19 @@ public struct DeviationTarget: Sendable {
             z[i] = max(floor, min(0, surface.heights[i] + a))
             kind[i] = .model
         }
+        // A model only derived toolpaths cut: its surface, gouges only, where no 3D toolpath's model is.
+        for i in z.indices where derivedSurface.covered[i] && kind[i] == .none {
+            z[i] = max(floor, min(0, derivedSurface.heights[i]))
+            cosine[i] = derivedCosine[i]
+            kind[i] = .derived
+        }
         // Selected vectors / Whole material: inside the boundary, off the model, down to the model's base. The tool's centre
         // stays inside the boundary, so only cells a radius in from its edge are surely reached.
         var offModel = [Bool](repeating: false, count: cols * rws)
         for op in ops where op.mode != .model {
             let base = max(floor, Float(op.models.compactMap { $0.modelSpec?.bottomZ }.min() ?? 0) + a)
             let mask = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: -op.tool.radius) }, surface)
-            for i in mask.indices where mask[i] && kind[i] != .model {
+            for i in mask.indices where mask[i] && kind[i] != .model && kind[i] != .derived {
                 // Two boundaries over one cell: the deeper base is what's cut there.
                 if kind[i] == .none || base < z[i] { z[i] = min(0, base); kind[i] = .base; offModel[i] = true }
             }
@@ -256,6 +281,7 @@ public struct DeviationTarget: Sendable {
         // The 2.5D design, wherever no 3D toolpath reaches: on the model, inside a boundary and a bit's radius round it, or
         // in the band round a model outline.
         var reach = surface.covered
+        for i in reach.indices where derivedSurface.covered[i] { reach[i] = true }
         for op in ops {
             let m = Model3DGenerator.regionMask(op.regions.flatMap { $0.offset(by: op.mode == .model ? op.band : op.tool.radius) }, surface)
             for i in m.indices where m[i] { reach[i] = true }
@@ -266,7 +292,8 @@ public struct DeviationTarget: Sendable {
         // Nothing compared at all is a refusal, never a clean result.
         guard kind.contains(where: { $0 != .none }) else { throw Refusal.nothing }
         return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
-                               against: against, excludedCut: excluded, designCells: designCells, hasModel: !ops.isEmpty,
+                               against: against, excludedCut: excluded, designCells: designCells,
+                               hasModel: !ops.isEmpty || !derivedModels.isEmpty,
                                tools: ops.map(\.tool), slopeFloor: designCells > 0 ? design.slopeFloor : 0)
     }
 
