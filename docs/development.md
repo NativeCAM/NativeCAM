@@ -7,6 +7,7 @@ AI agents working in this repository start at [AGENTS.md](../AGENTS.md), which l
 - [Project layout](#project-layout)
 - [Tests](#tests)
 - [Golden G-code](#golden-g-code)
+- [The invariant sweep](#the-invariant-sweep)
 - [Developer aids](#developer-aids)
 - [Measuring toolpath changes](#measuring-toolpath-changes)
 - [Test data from other projects](#test-data-from-other-projects)
@@ -52,6 +53,38 @@ The golden-file tests (`GoldenPostTests` for the Avid Mach4 post, and one suite 
 - project files saved by an earlier build ([`Fixtures/projects/`](../Tests/CAMCoreTests/Fixtures/projects/)), which must keep loading and posting the same bytes
 
 Every golden file also has to pass the export checks. When a test fails, the new output is saved to `.build/golden-actual/`. If the change is intended, accept it with `NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter GoldenPostTests` (or the relevant suite) and review `git diff Tests/CAMCoreTests/Fixtures` before committing. Saved project files are never regenerated: add a new one when the format changes.
+
+## The invariant sweep
+
+Goldens prove a file hasn't changed, not that it's right. The invariant sweep (`InvariantSweepTests`, [#303](https://github.com/NativeCAM/NativeCAM/issues/303)) checks rules that hold for any job. It runs on every `Tests/CAMCoreTests/Fixtures/**/*.nativecam` file and every demo (`demo`, `demo3d`, `demonest`, `demosheets` and the app's pawn and table leg). A new fixture joins the sweep just by existing. Each case generates the job, posts it and checks:
+
+- **No unlisted warnings or errors.** Every warning and error from the job's checks, and from `GCodeCheck` on each exported file, has to be listed in the fixture's sidecar (below).
+- **The invariants, through every post.** Each file is posted for Avid's Mach4 profile and for every other controller NativeCAM writes (Grbl, grblHAL, FluidNC, Carbide Motion, LinuxCNC, Masso, Centroid, Buildbotics, ShopBot and RichAuto). Each must keep these rules:
+  - `rapid-below-stock`: no `G00` moves sideways below the stock top. None goes down below it either, unless something earlier in the job (in this file or an earlier one on the same tile, sheet and side) has cut there that deep, or the bit is clear of the stock's edge.
+  - `stop-spindle-on`: no `M00` or `M01` (ShopBot: a bare `PAUSE`) with the spindle running.
+  - `feed`: no `F` (ShopBot: no `MS` or `JS` speed) of zero or less.
+  - `g93-feed`: every `G93` move's `F` is at most `RotaryWrap.maxInverseTime`. It doesn't turn the axis faster than its turn speed, or move the tip faster than the machine's maximum feed.
+  - `line-length`: no line is longer than the controller reads.
+  - `header-extents`: the Mach4 header's `Program extents` agree with the feed moves in the file.
+- **Messages in the project's units.** The job is generated twice: as saved, and again with the display units flipped. A message with a length in the other system fails (`units`). Names the project gives (tools, toolpaths, layers, the material) and quoted text are skipped, and so is a length given in both systems, such as `1.2000 in (30.480 mm)`. The other posts' `GCodeCheck` results aren't held to the sidecar: a rotary job on a Grbl post is meant to fail them.
+
+**Sidecars.** A fixture that is meant to trip warnings or errors, or that a known bug breaks, lists them in a `<fixture>.expect` file next to it. A demo's sidecar is `Fixtures/invariant-sweep/demos/<demo>.expect`. Lines starting with `#` are comments:
+
+```text
+error: <text>                  an error whose "<toolpath>: <message>" (or "G-code: <message>") contains <text>
+warning: <text>                the same, for a warning
+broken: <invariant>[@<post>] #<issue> [note]
+                               an invariant a known bug breaks; @<post> (a Dialect id such as grbl) limits it to one post
+```
+
+An `error:` or `warning:` line may end in `[#<issue>]` to name the bug behind it. A `broken:` line must name one. Anything the case trips that no line matches fails. So does a line that matches nothing: once a bug is fixed, the sweep says its line is stale, and the fix's PR deletes it. Keep `error:` and `warning:` text to the stable start of the message (`Rough medallion: Chip load`), not its numbers.
+
+When the sweep finds a new failure, decide which kind it is:
+
+- **A real bug:** file an issue, labelled `bug` (and `safety` if it could crash, gouge or post wrong G-code). Then list it in the sidecar with the issue number. Fix it in its own PR.
+- **A wrong check:** fix the check. Never loosen one to make a fixture pass.
+
+The sweep runs one case per fixture, side by side, and adds about a minute to `scripts/test.sh`. To run it alone, use `scripts/test.sh --filter InvariantSweepTests`.
 
 ## Developer aids
 

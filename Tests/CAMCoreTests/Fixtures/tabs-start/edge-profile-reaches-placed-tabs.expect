@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cove: At 0.7000 in deep, its profile reaches below the tops of the tabs “Cut out” leaves (0.6447 in below the material top), so it takes the top off them along the edge, leaving them 0.0697 in thick there i
+warning: Cut out: 4 tabs placed by hand are where an earlier toolpath has already cut below the tabs' top, so they're thinner than set there, or gone.

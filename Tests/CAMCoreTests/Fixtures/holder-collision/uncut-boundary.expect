@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Finish dome: The collet nut
+warning: Finish dome: Chip load
+warning: Finish dome: Depth 19.721 mm exceeds the cutting length of 1/4" Ball Nose (12.700 mm), so the shank rubs below the flutes.

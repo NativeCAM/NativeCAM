@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Bore @ 0°: Helical boring isn't available on a rotary job: its helix is about Z. Choose Drill ▸ Method ▸ Plunge.
+error: The material size doesn't match the rotary blank: on rotary stock the design sheet is one face,
+warning: Bore @ 0°: Toolpath is empty.

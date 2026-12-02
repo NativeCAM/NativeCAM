@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Corners only: The profile is bigger than the blank: it reaches
+warning: Corners only: Toolpath is empty.

@@ -1,0 +1,9 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Knob – roughing: Chip load
+warning: Knob – roughing: Chip load comes down to
+warning: Knob – roughing: The allowance
+warning: Knob – roughing: The rotary axis turns at most
+warning: Knob: Chip load
+warning: Knob: Chip load comes down to
+warning: Knob: The part is
+warning: Knob: The rotary axis turns at most

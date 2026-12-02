@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Rest valley: '1/4" Ball Nose' isn't smaller than '1/8" Ball Nose', the bit “Finish valley” finishes with, so it can't reach anywhere that one couldn't.

@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out medallion: Chip load
+warning: Finish medallion: Chip load
+warning: Rough medallion: Chip load

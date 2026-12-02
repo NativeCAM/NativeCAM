@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Profile: Sheet 1: Refused: “Square 4” and “Square 5” are 5.000 mm apart, closer than the cut's 6.350 mm reach from each wall (the bit's width), so the cut round each one cuts into the other.
+error: Profile: Sheet 3: Refused: “Square 7” and “Square 8” are 5.000 mm apart, closer than the cut's 6.350 mm reach from each wall (the bit's width), so the cut round each one cuts into the other.
+warning: Sheet 2 has nothing to cut, so Export skips it.

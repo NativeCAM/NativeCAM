@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out side: Sheet 1: Refused: the cut round “Side outline (back)” comes within 0.1197 in of the part “Chamfer top edge” cuts, closer than its 0.2500 in reach from the wall, so it cuts into that part.
+error: Two sides can't be combined with a job nested onto several sheets yet. Nest the parts onto one sheet, or turn two sides off.
+warning: Sheet 2 has nothing to cut, so Export skips it.

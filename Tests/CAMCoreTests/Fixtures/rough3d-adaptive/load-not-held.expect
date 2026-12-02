@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Rough the slotted floor: Adaptive clearing couldn't hold its load everywhere (a slot or corner too tight for its loops), so it clears what it left there in passes of the tool's stepdown

@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Doubles back: The profile runs back along the blank between
+warning: Doubles back: Toolpath is empty.

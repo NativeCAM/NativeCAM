@@ -1,0 +1,12 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Finish spool: The collet nut
+warning: Finish spool: Chip load
+warning: Finish spool: Chip load comes down to
+warning: Finish spool: Cuts 38.104 mm in from the stock's surface, but '1/4" Ball Nose' sticks out only 31.750 mm from the collet, so the collet nut could hit the blank.
+warning: Finish spool: The model ends
+warning: Finish spool: The rotary axis turns at most
+warning: Rough spool: Chip load
+warning: Rough spool: Chip load comes down to
+warning: Rough spool: Roughs 37.596 mm in from the stock's surface, more than the cutting length of '1/4" Upcut End Mill' (25.400 mm), so its shank rubs where the cut has a wall: at the ends of the roughing and beside the 
+warning: Rough spool: The model ends
+warning: Rough spool: The rotary axis turns at most

@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out parts: Toolpath is larger than the PRO
+error: G-code: The program moves
+warning: Cut hand hold: Toolpath extends beyond the material edges.
+warning: Cut out parts: Toolpath extends beyond the material edges.
+warning: Drill shelf-pin holes: Toolpath extends beyond the material edges.

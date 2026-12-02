@@ -116,6 +116,12 @@ Use `scripts/test.sh`, not plain `swift test`. It adds the flags Swift Testing n
 - Saved projects in `Fixtures/projects/` are **never regenerated**. When the format changes, add a new one named for its format (`feature-vNN.nativecam`).
 - New features add their own fixtures as new files: goldens, a saved project and, where it applies, import fixtures. The `*CatalogTests` suites post each catalogued fixture and check it.
 
+**The invariant sweep.** `InvariantSweepTests` ([#303](https://github.com/NativeCAM/NativeCAM/issues/303)) posts every fixture and demo through every controller's post. It checks rules rather than bytes: no rapid below the stock top into uncut material, no stop with the spindle running, no zero feed, `G93` feeds in bounds, lines within the controller's limit, header extents that match the moves, and every message in the project's units. Every warning and error the job and the export checks report must be listed in the fixture's `<fixture>.expect` sidecar. The format is in [Development](../development.md#the-invariant-sweep).
+
+- **A new fixture must pass the sweep.** If it's meant to trip warnings or errors, list them in its sidecar, as a new file next to it. Read each one before listing it: a warning nobody meant is a finding.
+- **When the sweep fails on main or on your change,** decide whether the engine or the check is wrong. A real bug gets its own issue (`bug`, plus `safety` for a crash, gouge or wrong G-code) and a `broken: <invariant> #<issue>` or `[#<issue>]` line in the sidecar. Never edit a check, or a sidecar, to hide a failure you haven't explained.
+- **When you fix a bug a sidecar names,** the sweep reports the line as stale. Delete it in the same PR.
+
 `CommandLineTests` covers the CLI. Don't add a test count to any doc.
 
 ## Snapshot mode for UI screenshots

@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Drill mounting holes: Has to run before “Cut out sign” (it's inside the part “Cut out sign” cuts free), but the ungrouped toolpaths runs after group “Outline”. Optimize Run Order keeps groups in your order: move the ungrouped toolpaths before group “Outline”.
+warning: Pocket plaque: Has to run before “Cut out sign” (it's inside the part “Cut out sign” cuts free), but group “Detail” runs after group “Outline”. Optimize Run Order keeps groups in your order: move group “Detail” before group “Outline”.
+warning: V-carve title: Has to run before “Cut out sign” (it's inside the part “Cut out sign” cuts free), but group “Detail” runs after group “Outline”. Optimize Run Order keeps groups in your order: move group “Detail” before group “Outline”.

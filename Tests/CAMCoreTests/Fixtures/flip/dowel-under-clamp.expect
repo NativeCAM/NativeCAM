@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out side: Side B: meets through the board at
+error: Registration holes: A registration hole at
+warning: Cut out side: Side B: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Cut out side: Side B: comes within
+warning: Hinge cup: Side B: A clamp is as tall as the safe Z; raise Safe Z above the clamps.

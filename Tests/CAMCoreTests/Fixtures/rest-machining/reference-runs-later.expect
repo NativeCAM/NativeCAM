@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Rest valley: Runs before “Finish valley”, one of its references, so it would cut what that larger bit hasn't cut yet. Use Toolpaths ▸ Optimize Run Order to fix the order.

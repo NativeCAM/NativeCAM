@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: G-code: NativeCAM can't write G-code for PlanetCNC yet, so this job can't be exported. Supported so far: Avid's Mach
+error: NativeCAM can't write G-code for PlanetCNC yet, so this job can't be exported. Supported so far: Avid's Mach

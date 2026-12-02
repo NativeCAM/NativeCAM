@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Drill 8 mm: The design has no circles
+broken: units #309 the template size filter reports in the rule's own units
