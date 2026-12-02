@@ -1,0 +1,7 @@
+apron-mortises.stl, read in millimetres
+“apron-mortises” is 600.000 × 100.000 × 19.000 mm as placed; its true size is 600.000 × 100.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 600.000 × 100.000 mm from (50.000, 150.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -12.000 mm: 800.0 mm² of floor, 2 regions (399.0 mm², 399.0 mm²)
+Level Z 0.000 mm (top): 59200.0 mm² of floor, 1 region (60000.0 mm²), open at the outline

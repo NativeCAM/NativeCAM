@@ -1,0 +1,39 @@
+overhang-lip.stl, read in millimetres
+“overhang-lip” is 80.000 × 80.000 × 19.000 mm as placed; its true size is 80.000 × 80.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 80.000 × 80.000 mm from (310.000, 160.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -13.000 mm: 1296.0 mm² of floor, 1 region (898.8 mm²)
+Level Z 0.000 mm (top): 5500.0 mm² of floor, 1 region (6400.0 mm²), open at the outline
+8 flat triangles (396.0 mm²) face down: they can't be cut from the top; the part needs flipping
+Slice 2.000 mm down: shadow 2 loop(s), section 2 loop(s), 0 open chain(s), undercut 0.00 mm²
+Slice 9.000 mm down: shadow 2 loop(s), section 2 loop(s), 0 open chain(s), undercut 396.00 mm²
+dovetail-undercut.stl, read in millimetres
+“dovetail-undercut” is 80.000 × 60.000 × 19.000 mm as placed; its true size is 80.000 × 60.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 80.000 × 60.000 mm from (310.000, 170.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -12.000 mm: 720.0 mm² of floor, 1 region (638.9 mm²)
+Level Z 0.000 mm (top): 4160.0 mm² of floor, 1 region (4800.0 mm²), open at the outline
+Slice 6.000 mm down: shadow 2 loop(s), section 2 loop(s), 0 open chain(s), undercut 146.67 mm²
+draft-pocket.stl, read in millimetres
+“draft-pocket” is 60.000 × 60.000 × 19.000 mm as placed; its true size is 60.000 × 60.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 60.000 × 60.000 mm from (320.000, 170.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -10.000 mm: 565.6 mm² of floor, 1 region (564.6 mm²)
+Level Z 0.000 mm (top): 3000.0 mm² of floor, 1 region (3600.0 mm²), open at the outline
+nearly-flat.stl, read in millimetres
+“nearly-flat” is 140.000 × 60.000 × 19.000 mm as placed; its true size is 140.000 × 60.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 140.000 × 60.000 mm from (280.000, 170.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z 0.000 mm (top): 5400.0 mm² of floor, 1 region (8400.0 mm²), open at the outline
+8 nearly flat triangles (3000.0 mm²) slope more than 0.010 mm across: not floors
+faceted-floor.stl, read in millimetres
+“faceted-floor” is 60.000 × 60.000 × 19.000 mm as placed; its true size is 60.000 × 60.000 × 19.000 mm; the material is 19.050 mm thick
+Outline: 1 loop, 0 holes, 60.000 × 60.000 mm from (320.000, 170.000)
+Model from Z 0.000 mm to -19.000 mm
+Settings: clearance 0.010 mm, flat within 0.5°, levels within 0.010 mm
+Level Z -7.997 mm: 1193.2 mm² of floor, 1 region (1198.6 mm²), left up to 0.0058 mm: not quite flat
+Level Z 0.000 mm (top): 2400.0 mm² of floor, 1 region (3600.0 mm²), open at the outline

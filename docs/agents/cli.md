@@ -657,7 +657,7 @@ Parts that don't fit still exit 0, so read the `Nested x of y` line. Posting a j
 
 ```text
 nativecam-cli import <project.nativecam> <file>… (-o out.nativecam | --in-place) [--units in|mm] [--layer name]
-    [--keep-coords | --center | --at x,y] [--sheet n] [--depth d] [--up z|y]
+    [--keep-coords | --center | --at x,y] [--sheet n] [--depth d | --true-size] [--up z|y]
 ```
 
 Adds vector files (`.dxf`, `.svg`, `.pdf`, `.ai`) and 3D models (`.stl`, `.obj`, `.3mf`, `.ply`, `.usdz`, `.usd`, `.usda`, `.usdc`) to a project, as **File ▸ Import** does, through the same code: one shape per layer (named `<file> – <layer>` when the file has more than one), DXF points as a separate `… points` shape of 1 mm circles for a Drill toolpath, and each model centred, scaled down to 90% of the material if it's larger, and carved no deeper than the material less 0.02 in (on a rotary blank, laid along the axis). Then every toolpath that finds its vectors by layer or kind (`vectorSelection`) picks them up. Toolpaths whose vectors were chosen by hand are never touched. Several files are imported in the order given.
@@ -674,9 +674,10 @@ Adds vector files (`.dxf`, `.svg`, `.pdf`, `.ai`) and 3D models (`.stl`, `.obj`,
 | `--at x,y` | off | Put each drawing's bounding-box lower-left corner at x,y, in the project's display units |
 | `--sheet n` | 1 | On a job nested onto several sheets, the sheet the shapes go on and are placed against |
 | `--depth d` | in proportion to the model's size | A model's carved depth, in display units. Deeper than the material less 0.02 in is refused |
+| `--true-size` | off | Place each model at its **true size**: scale 1 and carved to its own height, however it compares with the material. Use it for a part whose real dimensions matter (a mortise's depth, a hole's diameter). A model thicker than the material warns (set the material at least as thick); one larger than the material warns as any drawing does. Not with `--depth`. On a rotary blank it doesn't apply (warned) |
 | `--up z\|y` | the importer's guess (Z for STL and 3MF, Y for OBJ, PLY and USD) | A model's up axis |
 
-Only one of `--keep-coords`, `--center` and `--at` may be given. They place drawings; models are always centred. Nothing is written until every file has been imported, so a refusal (exit 1) leaves no file behind: an unreadable or unsupported file, a file with no usable vectors, a unitless DXF without `--units`, a drawing off the material, a `--depth` too deep, an unknown option.
+Only one of `--keep-coords`, `--center` and `--at` may be given. They place drawings; models are always centred. Nothing is written until every file has been imported, so a refusal (exit 1) leaves no file behind: an unreadable or unsupported file, a file with no usable vectors, a unitless DXF without `--units`, a drawing off the material, a `--depth` too deep, `--depth` with `--true-size`, an unknown option.
 
 For each file it prints the unit it read the file in and why (`as the file says`, `from --units`, or `assumed`), the importer's notes as `[warning]` lines (units guessed, paths left open, duplicates removed, entities skipped), each shape added with its layer, size, extent and paths (`… open` when some paths aren't closed: a profile or pocket needs closed ones), and how it was placed. **A drawing under 1% of the material's size, or larger than the material, warns**: that's usually the wrong unit, and the warning names the other one. Then it prints every toolpath whose vectors changed, the toolpaths kept as chosen by hand, and the file written with its format.
 

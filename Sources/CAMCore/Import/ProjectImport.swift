@@ -30,9 +30,12 @@ public struct ImportOptions: Hashable, Sendable {
     public var upAxis: UpAxis?
     /// Maximum chord deviation (mm) when curves are flattened.
     public var tolerance: Double
+    /// Place a 3D model at its true size (#180): scale 1 and carved to its own height, however it compares with the
+    /// material, for a part whose real dimensions matter (2.5D toolpaths from the model). Off = fitted as usual.
+    public var trueSize: Bool
 
     public init(unit: LengthUnit? = nil, layer: String? = nil, placement: ImportPlacement = .auto, sheet: Int = 0,
-                modelDepth: Double? = nil, upAxis: UpAxis? = nil, tolerance: Double = 0.01) {
+                modelDepth: Double? = nil, upAxis: UpAxis? = nil, tolerance: Double = 0.01, trueSize: Bool = false) {
         self.unit = unit
         self.layer = layer
         self.placement = placement
@@ -40,6 +43,7 @@ public struct ImportOptions: Hashable, Sendable {
         self.modelDepth = modelDepth
         self.upAxis = upAxis
         self.tolerance = tolerance
+        self.trueSize = trueSize
     }
 }
 
@@ -102,10 +106,16 @@ extension ImportResult {
 extension DesignShape {
     /// A placed 3D model, as File ▸ Import places one: centred on the material, scaled down to 90% of it if larger,
     /// carved in proportion to its size but no deeper than the material less 0.02 in (unless `depth` says how deep).
+    /// With `trueSize`, at scale 1 and carved to its own height instead, whatever the material (`depth` is then ignored).
     public static func importedModel(_ result: MeshImportResult, name: String, stock: Stock, depth: Double? = nil,
-                                     upAxis: UpAxis? = nil) -> DesignShape {
+                                     upAxis: UpAxis? = nil, trueSize: Bool = false) -> DesignShape {
         let spec = ModelSpec(mesh: result.mesh, upAxis: upAxis ?? result.suggestedUpAxis, depth: 1)
         let size = spec.naturalSize
+        if trueSize {
+            var s = spec
+            s.depth = max(1e-3, size.z)
+            return DesignShape(name: name, kind: .model(s), position: Vec2(stock.width / 2, stock.height / 2))
+        }
         var scale = 1.0
         if size.x > 0, size.y > 0 {
             scale = min(1, stock.width * 0.9 / size.x, stock.height * 0.9 / size.y)
@@ -142,11 +152,22 @@ extension Project {
             let result = try ModelImporter.importFile(at: url, assumedUnit: options.unit ?? .mm)
             let ownUnit = ["3mf", "usdz", "usd", "usda", "usdc"].contains(ext)
             let shape = DesignShape.importedModel(result, name: name, stock: sheetStock, depth: options.modelDepth,
-                                                  upAxis: options.upAxis)
+                                                  upAxis: options.upAxis, trueSize: options.trueSize && stock.rotary == nil)
             shapes = [shape]
+            var warnings = result.warnings
+            if options.trueSize, stock.rotary != nil {
+                warnings.append("a model on a rotary blank is laid along the axis and scaled to fit it, so true size doesn't apply")
+            } else if options.trueSize, let spec = shape.modelSpec {
+                // Larger than the material in X or Y shows in `fitsMaterial`; thicker than it, only here.
+                let size = spec.naturalSize
+                if spec.depth > sheetStock.thickness + 1e-6 {
+                    warnings.append(String(format: "at its true size the model is %.3f mm thick, more than the material's %.3f mm:"
+                                           + " set the material's thickness to at least the model's", size.z, sheetStock.thickness))
+                }
+            }
             file = ImportedFile(fileName: url.lastPathComponent, kind: .model, unit: Self.unit(mmPerUnit: result.unitScale),
                                 unitSource: ownUnit ? .file : options.unit == nil ? .assumed : .given, unitScale: result.unitScale,
-                                shapeIDs: [], warnings: result.warnings, fileBounds: .empty, placedBounds: .empty, moved: true,
+                                shapeIDs: [], warnings: warnings, fileBounds: .empty, placedBounds: .empty, moved: true,
                                 fitsMaterial: true, sheet: k)
         } else {
             let result = try VectorImporter.importFile(at: url, tolerance: options.tolerance,
