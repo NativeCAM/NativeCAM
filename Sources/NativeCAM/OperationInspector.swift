@@ -1930,16 +1930,15 @@ struct ChipLoadRow: View {
         let r = reading.range
         let source = reading.source(units)
         let chip = ChipLoad.feedPerTooth(tool, machine: machine, automaticRPM: automaticRPM) * thin
-        let floor = r.lowerBound * (tool.shape == .flatEndMill ? 0.9 : 0.8)
+        let floor = ChipLoad.chipFloor(r, shape: tool.shape)
         let status: (String, Color) = chip < floor ? ("exclamationmark.triangle.fill", .orange)
             : chip > r.upperBound * 1.25 ? ("exclamationmark.circle", .secondary) : ("checkmark.circle.fill", .green)
-        let inch = { (mm: Double) in String(format: "%.4f", mm / LengthUnit.mmPerInch) }
         LabeledContent {
-            Label("\(inch(chip)) in", systemImage: status.0).foregroundStyle(status.1).labelStyle(.titleAndIcon)
+            Label(ChipLoad.chipText(chip, units), systemImage: status.0).foregroundStyle(status.1).labelStyle(.titleAndIcon)
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Chip load")
-                Text("\(material.label): \(inch(r.lowerBound))–\(inch(r.upperBound)) in").font(.caption).foregroundStyle(.secondary)
+                Text("\(material.label): \(units.format(r.lowerBound))–\(ChipLoad.chipText(r.upperBound, units))").font(.caption).foregroundStyle(.secondary)
                 Text(source.prefix(1).uppercased() + source.dropFirst()).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let radialLoad, thin < 1 {

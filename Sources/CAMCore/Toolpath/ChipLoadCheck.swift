@@ -69,9 +69,9 @@ extension CAMEngine {
         let set = tp.automaticSpindle?.feed ?? tool.cutting.feedRate
         let warned = tp.automaticSpindle?.outOfRange == true
         let chip = set / (tp.spindleRPM * z) * thin
-        let inch = { (mm: Double) in String(format: "%.4f in", mm / LengthUnit.mmPerInch) }
         let units = project.displayUnits
-        let range = "the \(inch(r.lowerBound))–\(inch(r.upperBound)) range for this bit in \(material.label.lowercased()) "
+        let chipText = { (mm: Double) in ChipLoad.chipText(mm, units) }
+        let range = "the \(chipText(r.lowerBound))–\(chipText(r.upperBound)) range for this bit in \(material.label.lowercased()) "
             + "(\(reading.source(units)))"
         var loops: Double?
         if tp.radialLoad != nil, let a = operation?.kind.adaptiveClearing {
@@ -89,11 +89,11 @@ extension CAMEngine {
             issues.append(JobIssue(.warning, speed, operation: tp.name))
         }
         // What the chip is: thinned, at an adaptive toolpath's light cut.
-        let what = thin < 1 ? "Chip load \(inch(chip)) at the \(Int((100 * (tp.radialLoad ?? 0)).rounded()))% adaptive load (a light cut thins "
-            + "the chip to \(Int((100 * thin).rounded()))% of the feed per tooth)" : "Chip load \(inch(chip))"
-        // Ball and bull noses finish at light engagement, so allow them a little below the end-mill floor; form and
-        // dovetail bits too, whose chart's thin end is already half the thinnest a maker gives.
-        let floor = r.lowerBound * (tool.shape == .flatEndMill ? 0.9 : 0.8)
+        let what = thin < 1 ? "Chip load \(chipText(chip)) at the \(Int((100 * (tp.radialLoad ?? 0)).rounded()))% adaptive load (a light cut thins "
+            + "the chip to \(Int((100 * thin).rounded()))% of the feed per tooth)" : "Chip load \(chipText(chip))"
+        // How far below the range a chip may go before it's a warning: the same for every kind of bit that cuts with
+        // its side or nose, a little more for form and dovetail bits (`ChipLoad.floorShare`).
+        let floor = ChipLoad.chipFloor(r, shape: tool.shape)
         if chip < floor {
             if warned { return issues }
             issues.append(JobIssue(.warning, "\(what) is below \(range); thin chips rub, burn and dull the bit. \(suggestion)",
@@ -141,9 +141,9 @@ extension CAMEngine {
         let z = Double(tool.fluteCount)
         let thin = tp.radialLoad.map { ChipLoad.radialThinning(load: $0) } ?? 1
         let ctx = GenerationContext(stock: project.stock, machine: machine, units: project.displayUnits)
-        let inch = { (mm: Double) in String(format: "%.4f in", mm / LengthUnit.mmPerInch) }
-        let chip = low.feed / (tp.spindleRPM * z) * thin
         let units = project.displayUnits
+        let chipText = { (mm: Double) in ChipLoad.chipText(mm, units) }
+        let chip = low.feed / (tp.spindleRPM * z) * thin
         let point = { (v: Double) in units.format(v) }
         let place: String
         if let d = tp.wrapDiameter {
@@ -163,12 +163,12 @@ extension CAMEngine {
         if low.feed / (rpm * z) * thin >= floor - 1e-12 {
             fix = "At that feed, \(Int(rpm.rounded()).formatted()) RPM keeps the chip in range."
         } else {
-            fix = "Even at \(Int(rpm.rounded()).formatted()) RPM, the spindle's slowest, the chip there would be \(inch(low.feed / (rpm * z) * thin))."
+            fix = "Even at \(Int(rpm.rounded()).formatted()) RPM, the spindle's slowest, the chip there would be \(chipText(low.feed / (rpm * z) * thin))."
         }
         if tp.wrapDiameter != nil, machine.rotary?.drivenTurnSpeed == nil {
             fix += " " + Self.assumedTurnSpeedNote
         }
-        return "Chip load comes down to \(inch(chip)) \(place), below \(rangeText); thin chips rub, burn and dull the bit. \(fix)"
+        return "Chip load comes down to \(chipText(chip)) \(place), below \(rangeText); thin chips rub, burn and dull the bit. \(fix)"
     }
 
     /// What a thin chip near the rotary axis comes from when no Turn speed is set (#74), and where to set it. A real

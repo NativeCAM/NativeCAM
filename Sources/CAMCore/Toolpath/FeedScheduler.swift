@@ -570,10 +570,10 @@ public enum FeedScheduler {
         guard suits(tp.tool), let grid = uncut else { return (tp, []) }
         let tool = tp.tool
         let material = project.stock.material
-        // The same floor as the chip-load check (`CAMEngine.chipLoadIssues`): the chart's least chip, less 10% for an end
-        // mill and 20% for a ball or bull nose.
+        // The same floor as the chip-load check (`CAMEngine.chipLoadIssues`, `ChipLoad.floorShare`): the chart's least
+        // chip, less 10% (20% for a form or dovetail bit).
         let least = ChipLoad.range(material, diameter: tool.diameter).lowerBound
-        let allowance = tool.shape == .flatEndMill ? 0.1 : 0.2
+        let allowance = 1 - ChipLoad.floorShare(tool.shape)
         let chipFloor = ChipLoad.applies(to: tool) ? least * (1 - allowance) : nil
         var contour = false
         if case .profile = op.kind { contour = true }
@@ -582,12 +582,12 @@ public enum FeedScheduler {
         var issues: [JobIssue] = []
         // Only a sizeable slowdown held back is worth a note: a light pass's chip is often near the floor already.
         if let lf = out.loadFeeds, let wanted = lf.wanted, wanted <= 0.7 + 1e-9, let held = lf.held, let chipFloor {
-            let inch = { (mm: Double) in String(format: "%.4f in", mm / LengthUnit.mmPerInch) }
+            let chipText = { (mm: Double) in ChipLoad.chipText(mm, project.displayUnits) }
             let pct = { (s: Double) in "\(Int((s * 100).rounded()))%" }
             let got = held >= 1 - 1e-9 ? "so they aren't slowed" : "so they only slow to \(pct(held))"
             issues.append(JobIssue(.info, "Adjust feeds for load would slow the hardest cuts to \(pct(wanted)) of the feed, but "
-                + "the chip there would be thinner than \(inch(chipFloor)), \(pct(allowance)) under the chart's least "
-                + "(\(inch(least))) for this bit in \(material.label.lowercased()), \(got). A lower spindle speed would let them "
+                + "the chip there would be thinner than \(chipText(chipFloor)), \(pct(allowance)) under the chart's least "
+                + "(\(chipText(least))) for this bit in \(material.label.lowercased()), \(got). A lower spindle speed would let them "
                 + "slow without burning.", operation: tp.name))
         }
         return (out, issues)
