@@ -1,0 +1,50 @@
+# A quick check on each pull request: builds the app and the command-line tool. Catches a broken build in minutes.
+# The full suite runs only on main (tests.yml), so the author still runs scripts/test.sh before a PR merges.
+name: PR build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the check still going for the older one.
+concurrency:
+  group: pr-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (macOS, Apple silicon)
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      # The full history, so the next step can find each file's last commit.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Commit times let unchanged files match the cached build, so only changed files recompile.
+      - name: Set file times to their commit times
+        run: scripts/restore-mtimes.py
+
+      - name: Show the toolchain
+        run: |
+          xcode-select -p
+          swift --version
+
+      # Restore-only: the newest cache that tests.yml saved on main. Pull requests never save one.
+      - name: Restore the SwiftPM build cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .build
+            !.build/golden-actual
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-spm-${{ hashFiles('Package.swift') }}-
+            ${{ runner.os }}-spm-
+
+      - name: Build the app and the command-line tool
+        run: swift build

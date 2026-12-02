@@ -171,7 +171,7 @@ public enum CAMEngine {
                                 + " model can't be moved on its own. Move the model instead."))
         }
         let u = project.displayUnits
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         var seen = Set<UUID>()
         for op in project.operations {
             for s in project.shapes(for: op) {
