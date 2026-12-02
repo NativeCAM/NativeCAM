@@ -45,6 +45,7 @@ public enum GCodeCheck {
         do {
             let program = try GCodeParser.parse(gcode, dwellUnit: dialect.dwell.parserUnit)
             issues += roundTrip(program, toolpaths: toolpaths, project: project, dialect: dialect, restart: restart)
+            issues += inverseTimeSpeed(program, project: project, dialect: dialect)
             issues += envelope(program, toolpaths: toolpaths, project: project)
         } catch {
             issues.append(Issue(.error, "The file can't be read back: \(error.localizedDescription)"))
@@ -470,7 +471,11 @@ public enum GCodeCheck {
         var firstToolpath = true
         // A blank turned by hand: the post stops the spindle for each turn, so it spins up again afterwards.
         var dial: Double?
-        for (index, tp) in toolpaths.enumerated() where !tp.isEmpty {
+        // A wrapped toolpath the controller can't be given the right feed for is left out of a G-code file, as the post
+        // leaves it out (`GenericGCodePost`; the job's checks refuse it and say why), so its moves aren't missing from
+        // it (#318). The OpenSBP post writes them.
+        let feedsWrapped = dialect.language != .gcode || RotaryWrap.feedMode(dialect) != nil
+        for (index, tp) in toolpaths.enumerated() where !tp.isEmpty && (feedsWrapped || rotary == nil || tp.wrapDiameter == nil) {
             let restarting = firstToolpath ? restart : nil
             firstToolpath = false
             // A wrapped toolpath keeps the tool over the axis centreline and turns its sheet Y into A.
@@ -707,6 +712,37 @@ public enum GCodeCheck {
         return "A move below the material top reaches \(String(format: "%.3f", farthest)) mm from the centre of the \(size) hole "
             + "at X\(String(format: "%.3f", hole.center.x)) Y\(String(format: "%.3f", hole.center.y)), past the "
             + "\(String(format: "%.3f", hole.reach)) mm its bit centre may go"
+    }
+
+    /// Inverse-time (G93) moves that ask the tool tip to move faster than the machine's maximum feed (#317): the
+    /// controller caps them, so they run slower than planned and the run time is longer than estimated. One warning, at
+    /// the first such move, with how many there are and the fastest. The tip's path is worked out from the coordinates
+    /// as written; rounding (F to its decimals, each coordinate to half its last place) is allowed for.
+    static func inverseTimeSpeed(_ program: GCodeProgram, project: Project, dialect: Dialect) -> [Issue] {
+        let maxFeed = project.machine.maxFeedRate
+        guard project.stock.rotary != nil, maxFeed > 0 else { return [] }
+        let frame = RotaryFrame(project), units = project.machine.outputUnits
+        let step = units.toMM(pow(10, -Double(dialect.coordinateDecimals(units))))
+        let fStep = 0.5 * pow(10, -Double(RotaryWrap.inverseTimeDecimals))
+        var count = 0, first: Int?, worst = (speed: 0.0, line: 0)
+        for w in writtenMoves(program, dialect: dialect) {
+            guard let f = w.motion.inverseTime, f > 0, let a0 = w.startA, let a1 = w.motion.a else { continue }
+            let length = RotaryWrap.tipLength(x0: frame.along(w.start), r0: w.start.z, degrees0: a0,
+                                              x1: frame.along(w.motion.end), r1: w.motion.end.z, degrees1: a1)
+            let speed = max(0, length - 4 * step) * max(f - fStep, 0)
+            guard speed > maxFeed * 1.001 + 1e-6 else { continue }
+            count += 1
+            if first == nil { first = w.line }
+            if speed > worst.speed { worst = (speed, w.line) }
+        }
+        guard count > 0, let first else { return [] }
+        let u = project.displayUnits
+        func rate(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)/min" }
+        let which = count == 1 ? "An inverse-time (G93) move asks" : "\(count) inverse-time (G93) moves ask"
+        return [Issue(.warning, line: first, "\(which) the tool tip to move faster than the machine's maximum feed of "
+            + "\(rate(maxFeed)), up to \(rate(worst.speed))\(count == 1 ? "" : " (line \(worst.line))"). The controller caps "
+            + "\(count == 1 ? "it" : "them"), so the cut runs slower than planned and takes longer than the estimate. Lower the "
+            + "toolpath's feed to the machine's maximum.")]
     }
 
     /// What's wrong with the feed of a wrapped move that turns the blank, read back from the file; nil when it gives

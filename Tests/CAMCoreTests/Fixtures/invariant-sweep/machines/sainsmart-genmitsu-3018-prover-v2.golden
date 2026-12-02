@@ -1,6 +1,5 @@
 # Invariant sweep (#303): what SainSmart Genmitsu 3018-PROVer V2 trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# broken: g93-feed: no warning when a G93 move is over the maximum feed, #317.
 # "the Custom work area": #319.
 demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
 demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
@@ -74,11 +73,11 @@ demo: demo-pawn | error: G-code: The program spans 1.7176 in in Z; with 1.2500 i
 demo: demo-pawn | error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
 demo: demo-pawn | warning: Finish pawn: Feed 70.1575 in/min exceeds the machine's configured maximum.
 demo: demo-pawn | warning: Finish pawn: Spindle speed 15000 RPM is outside the spindle's 6000–10000 RPM range.
+demo: demo-pawn | warning: G-code: 188 inverse-time (G93) moves ask the tool tip to move faster than the machine's maximum feed of 39.3701 in/min, up to 75.0708 in/min (line 22). The controller caps them, so the cut runs slower than planned and takes longer than the estimate. Lower the toolpath's feed to the machine's maximum.
+demo: demo-pawn | warning: G-code: 5519 inverse-time (G93) moves ask the tool tip to move faster than the machine's maximum feed of 39.3701 in/min, up to 70.0947 in/min (line 2798). The controller caps them, so the cut runs slower than planned and takes longer than the estimate. Lower the toolpath's feed to the machine's maximum.
 demo: demo-pawn | warning: G-code: Feed F1016.0 is above the machine's maximum of 39.3701 in/min. (4 more lines like this.)
 demo: demo-pawn | warning: Round to 1.55": Feed 75.0787 in/min exceeds the machine's configured maximum.
 demo: demo-pawn | warning: Round to 1.55": Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
-demo: demo-pawn | broken: g93-feed@grbl: line 22: moves the tip 37.925 mm at F50.2840, 1907 mm/min, faster than the machine's 1000 mm/min
-demo: demo-pawn | broken: g93-feed@grbl: line 23: moves the tip 0.749 mm at F2377.8930, 1771 mm/min, faster than the machine's 1000 mm/min
 flip/meet-through.nativecam | error: G-code: The program moves 11.0000 in in Y, retracts and park included, 3.9134 in more than the machine's 7.0866 in of Y travel.
 flip/meet-through.nativecam | error: G-code: The program moves 16.5000 in in X, retracts and park included, 5.0827 in more than the machine's 11.4173 in of X travel.
 flip/meet-through.nativecam | error: G-code: The program moves 7.8750 in in Y, retracts and park included, 0.7884 in more than the machine's 7.0866 in of Y travel.
