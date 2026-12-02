@@ -23,8 +23,17 @@ struct FromModelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var request: DeriveRequest
     @State private var slicesText: String
+    /// What Create makes for `shown`, worked out in the background (a large model takes seconds).
+    @State private var preview: Preview?
 
-    init(project: Project, model: UUID, tools: [Tool], request: DeriveRequest? = nil, height: CGFloat = 720,
+    /// The request run on a copy of the job.
+    struct Preview: Sendable {
+        var request: DeriveRequest
+        var project: Project
+        var result: DeriveResult
+    }
+
+    init(project: Project, model: UUID, tools: [Tool], request: DeriveRequest? = nil, preview: Preview? = nil, height: CGFloat = 720,
          onCreate: @escaping (DeriveRequest) -> Void, onTrueSize: (() -> Void)? = nil) {
         self.project = project
         self.model = model
@@ -35,6 +44,14 @@ struct FromModelSheet: View {
         let r = request ?? Self.defaults(tools: tools)
         _request = State(initialValue: r)
         _slicesText = State(initialValue: r.sliceDepths.map { project.displayUnits.format($0) }.joined(separator: ", "))
+        _preview = State(initialValue: preview)
+    }
+
+    /// `request` run on a copy of `project`.
+    nonisolated static func preview(of project: Project, model: UUID, request: DeriveRequest) -> Preview {
+        var copy = project
+        let result = copy.deriveFromModel(model, request)
+        return Preview(request: request, project: copy, result: result)
     }
 
     /// The outline, floors and holes, with the library's first 1/4" (or first) flat end mill and its first drill, as
@@ -69,16 +86,8 @@ struct FromModelSheet: View {
         return r
     }
 
-    /// What Create makes: the request run on a copy of the job.
-    private var preview: (project: Project, result: DeriveResult)? {
-        guard let r = effective else { return nil }
-        var copy = project
-        let result = copy.deriveFromModel(model, r)
-        return (copy, result)
-    }
-
     var body: some View {
-        let preview = preview
+        let current = effective.flatMap { r in preview?.request == r ? preview : nil }
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("2.5D from 3D Model").font(.headline)
@@ -94,9 +103,15 @@ struct FromModelSheet: View {
                 features
                 bits
                 tolerances
-                result(preview)
+                result(current)
             }
             .formStyle(.grouped)
+            .task(id: effective) {
+                guard let r = effective, preview?.request != r else { return }
+                let p = project, m = model
+                let made = await Task.detached(priority: .userInitiated) { Self.preview(of: p, model: m, request: r) }.value
+                if !Task.isCancelled { preview = made }
+            }
             Divider()
             HStack {
                 if effective == nil {
@@ -190,9 +205,10 @@ struct FromModelSheet: View {
         }
     }
 
-    @ViewBuilder private func result(_ preview: (project: Project, result: DeriveResult)?) -> some View {
+    @ViewBuilder private func result(_ preview: Preview?) -> some View {
         Section("What Create makes") {
-            if let (made, r) = preview {
+            if let preview {
+                let made = preview.project, r = preview.result
                 let shapes = (r.added + r.moved).compactMap { made.shape(id: $0) }
                 if shapes.isEmpty && r.operations.isEmpty {
                     Text("Nothing new: everything asked for is already made.").font(.callout).foregroundStyle(.secondary)
@@ -209,6 +225,11 @@ struct FromModelSheet: View {
                 }
                 ForEach(r.notes, id: \.self) { n in
                     Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if effective != nil {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Working out what Create makes…").font(.callout).foregroundStyle(.secondary)
                 }
             } else {
                 Text("—").foregroundStyle(.secondary)

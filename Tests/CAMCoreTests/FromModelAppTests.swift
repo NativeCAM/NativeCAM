@@ -63,4 +63,33 @@ import Testing
         #expect(issues.contains { $0.hasPrefix("The 3D model's floor moved, so its depth follows it from") }, "\(issues)")
         #expect(!issues.contains { $0.contains("was put back from") }, "\(issues)")
     }
+
+    /// Which model 2.5D from 3D Model… works on: the selected flat model; the model a selected derived shape follows; the
+    /// only flat model when nothing is selected; none with two and none selected; none for a model on a rotary blank. A
+    /// two-sided job's model works as any other.
+    @Test func theModelTheDialogWorksOn() throws {
+        var p = try Live.job("test-block.stl")
+        let model = Live.id(2)
+        #expect(p.fromModelTarget(selected: []) == model)
+        #expect(p.fromModelTarget(selected: [model]) == model)
+        p.deriveFromModel(model, DeriveRequest(outline: true, toolpaths: false, tool: Live.endMill))
+        let outline = try #require(Live.outline(p))
+        #expect(p.fromModelTarget(selected: [outline.id]) == model)
+        var two = p
+        var other = p.shape(id: model)!
+        other.id = Live.id(3)
+        other.position.x += 1
+        two.shapes.append(other)
+        #expect(two.fromModelTarget(selected: []) == nil)
+        #expect(two.fromModelTarget(selected: [Live.id(3)]) == Live.id(3))
+        var flipped = p
+        flipped.flip = FlipSetup()
+        #expect(flipped.fromModelTarget(selected: []) == model)
+        // On a rotary blank: the model is wrapped, so there's nothing to work on.
+        let rotary = try CLIImportTests.project("rotary-finish-v7")
+        var onBlank = rotary
+        _ = try onBlank.importFile(at: FromModelSectionsTests.url("test-block.stl"))
+        #expect(onBlank.fromModelTarget(selected: []) == nil)
+        #expect(onBlank.fromModelTarget(selected: onBlank.shapes.map(\.id)) == nil)
+    }
 }

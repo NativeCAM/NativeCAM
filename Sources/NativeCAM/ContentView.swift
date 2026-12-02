@@ -388,15 +388,7 @@ struct ContentView: View {
 
     /// The flat 3D model 2.5D from 3D Model… works on: the one selected (or the one a selected derived shape follows), or
     /// the job's only flat model.
-    private var fromModelTarget: UUID? {
-        let flat = project.shapes.filter { $0.modelSpec.map { $0.rotary == nil } ?? false }
-        for id in workspace.selectedShapeIDs {
-            guard let s = project.shape(id: id) else { continue }
-            if flat.contains(where: { $0.id == s.id }) { return s.id }
-            if let m = project.sourceModel(of: s) { return m.id }
-        }
-        return flat.count == 1 ? flat[0].id : nil
-    }
+    private var fromModelTarget: UUID? { project.fromModelTarget(selected: workspace.selectedShapeIDs) }
 
     private func nestParts() {
         if project.stock.rotary != nil {

@@ -51,7 +51,9 @@ extension DebugSnapshot {
                 for issue in subset.issues where issue.severity != .info { log("groups export “\(group.name)” \(issue.severity.rawValue): \(issue.text)") }
                 let ids = Set(subset.included.map(\.id))
                 let expected = job.toolpaths.filter { ids.contains($0.sourceOperationID) && !$0.isEmpty }.map(\.motions)
-                check("export of “\(group.name)” cuts the full job's toolpaths for it", subset.job.toolpaths.filter { !$0.isEmpty }.map(\.motions) == expected)
+                // Only the group's own toolpaths: a group that starts a two-sided job's export brings the registration holes too.
+                let exported = subset.job.toolpaths.filter { ids.contains($0.sourceOperationID) && !$0.isEmpty }.map(\.motions)
+                check("export of “\(group.name)” cuts the full job's toolpaths for it", exported == expected)
             } catch {
                 log("groups export “\(group.name)” refused: \(error.localizedDescription)")
             }
@@ -75,7 +77,10 @@ extension DebugSnapshot {
         }
         let tools = ToolLibraryStore.shared.tools
         let request = FromModelSheet.defaults(tools: tools)
-        render(FromModelSheet(project: project, model: model.id, tools: tools, height: 1100, onCreate: { _ in }, onTrueSize: {}),
+        // The preview worked out first, as the sheet does in the background, so the drawing shows it.
+        render(FromModelSheet(project: project, model: model.id, tools: tools, request: request,
+                              preview: FromModelSheet.preview(of: project, model: model.id, request: request), height: 1100,
+                              onCreate: { _ in }, onTrueSize: {}),
                size: NSSize(width: 560, height: 1100), out: out, name: "from-model-sheet.png", spin: spin)
         var p = project
         let r = p.deriveFromModelGrouped(model.id, request)

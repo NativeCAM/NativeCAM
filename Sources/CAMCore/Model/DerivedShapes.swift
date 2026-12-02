@@ -163,6 +163,17 @@ extension DerivedFeature {
         }
     }
 
+    /// A flat model's analysis at `clearance`, shared through `FeaturesCache` with the loops worked out from it.
+    static func analysis(of model: DesignShape, clearance: Double) -> ModelFeatures? {
+        guard let spec = model.modelSpec, spec.rotary == nil else { return nil }
+        var corners: [SIMD3<Double>] = []
+        model.forEachModelTriangle { a, b, c in corners += [a, b, c] }
+        guard !corners.isEmpty else { return nil }
+        let key = DerivedCache.Key(feature: DerivedFeature(model: model.id, feature: .outline), allowance: 0, spec: spec, position: model.position,
+                                   rotation: model.rotation, scale: model.scale)
+        return FeaturesCache.shared.features(key, corners: corners, clearance: clearance)
+    }
+
     static func grown(_ loops: [Polyline], by d: Double) -> [Polyline] {
         guard !loops.isEmpty else { return [] }
         return d > 0 ? Clipper.offset(loops, delta: d, join: .round, arcTolerance: 0.001) : loops
@@ -369,7 +380,7 @@ public extension Project {
 
 /// What to make from a model (`Project.deriveFromModel`): its outline (and a cut-out round it), slices at depths, its
 /// flat floors (a pocket each) and its round holes (a drill for each size and depth).
-public struct DeriveRequest: Sendable {
+public struct DeriveRequest: Hashable, Sendable {
     public var outline: Bool
     /// Depths below the material top to slice at, mm (positive).
     public var sliceDepths: [Double]
@@ -471,7 +482,7 @@ public extension Project {
     mutating func deriveFromModel(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
         var result = DeriveResult()
         guard let model = shape(id: modelID), let spec = model.modelSpec, spec.rotary == nil,
-              let found = ModelFeatures.analyse(model, settings: FromModelSettings(clearance: request.clearance)) else { return result }
+              let found = DerivedFeature.analysis(of: model, clearance: request.clearance) else { return result }
         let u = displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
         var features: [DerivedFeature.Feature] = request.outline ? [.outline] : []
@@ -753,5 +764,31 @@ public extension Project {
             _ = groupOperations(Set(result.operations), name: "From \(name)")
         }
         return result
+    }
+}
+
+public extension Project {
+    /// The flat 3D model 2.5D from 3D Model… works on (#180): the first selected shape that's one (or that a selected
+    /// derived shape follows), else the job's only flat model; nil when there's none, several and none selected, or the
+    /// only model is on a rotary blank.
+    func fromModelTarget(selected: [UUID]) -> UUID? {
+        let flat = shapes.filter { $0.modelSpec.map { $0.rotary == nil } ?? false }
+        for id in selected {
+            guard let s = shape(id: id) else { continue }
+            if flat.contains(where: { $0.id == s.id }) { return s.id }
+            if let m = sourceModel(of: s) { return m.id }
+        }
+        return flat.count == 1 ? flat[0].id : nil
+    }
+}
+
+public extension Project {
+    /// Whether `op` cuts a blind floor or holes made from a 3D model, whose depth it can follow (`followsModel`).
+    func cutsDerivedFloorsOrHoles(_ op: CAMOperation) -> Bool {
+        shapes(for: op).contains { s in
+            guard let f = s.derived?.feature, f.isFloorOrHoles else { return false }
+            if case .holes(_, _, true, _) = f { return false }
+            return sourceModel(of: s) != nil
+        }
     }
 }
