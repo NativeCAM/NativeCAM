@@ -369,6 +369,74 @@ struct FromModelLiveTests {
         #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error }.map(\.message))")
     }
 
+    /// The re-test's repro (#291, finding A): a 40 × 40 mm part 8.5 mm past the model's edge, and a shoulder round the
+    /// slice with a 3 mm allowance run first, which reaches into it. In its own cut-out (`control`) or in the same cut-out as
+    /// the derived outline (`mixed`), the part is protected: the shoulder is refused either way. Only the part along the
+    /// derived outline is left out for toolpaths on the same model.
+    static func mixedCutOut(_ mixed: Bool) throws -> Project {
+        var p = try withSliceProfile()
+        let small = DesignShape(id: id(80), name: "Small part", kind: .rectangle(width: 40, height: 40, cornerRadius: 0),
+                                position: Vec2(150, 140 + 8.5 + 20))
+        p.shapes.append(small)
+        if mixed {
+            p.operations[0].shapeIDs.append(small.id)
+        } else {
+            p.operations.append(CAMOperation(id: id(81), name: "Cut out small part",
+                                             kind: .profile(ProfileParams(side: .outside, direction: .climb,
+                                                                          depth: DepthSettings(cutDepth: p.stock.thickness + 0.5, fromBottom: -0.5))),
+                                             shapeIDs: [small.id], tool: endMill))
+        }
+        var shoulder = p.operations.remove(at: 1)
+        if case var .profile(params) = shoulder.kind {
+            params.allowance = 3
+            shoulder.kind = .profile(params)
+        }
+        shoulder.name = "Shoulder round slice"
+        p.operations.insert(shoulder, at: 0)
+        p.name = mixed ? "Mixed cut-out (#291 re-test A)" : "Separate cut-outs (#291 re-test A, control)"
+        return p
+    }
+
+    @Test(arguments: [false, true]) func aPartInTheSameCutOutAsTheOutlineStaysProtected(_ mixed: Bool) throws {
+        let name = mixed ? "t16-mixed-cutout-v37" : "t16-mixed-cutout-control-v37"
+        // swiftlint:disable:next force_try
+        let p = try GoldenPostTests.savedProject(name, make: { try! Self.mixedCutOut(mixed) })
+        #expect(p == (try Self.mixedCutOut(mixed)))
+        let job = CAMEngine.generate(p)
+        #expect(job.issues.contains { $0.severity == .error && $0.operation == "Shoulder round slice" && $0.message.contains("so it cuts into that part") },
+                "\(name): \(job.issues.map(\.message))")
+        // Without the small part the shoulder and the cut-out (same model) don't refuse each other.
+        var alone = p
+        alone.shapes.removeAll { $0.id == Self.id(80) }
+        alone.operations = alone.operations.filter { $0.id != Self.id(81) }.map { op in
+            var op = op
+            op.shapeIDs.removeAll { $0 == Self.id(80) }
+            return op
+        }
+        #expect(!CAMEngine.generate(alone).issues.contains { $0.message.contains("so it cuts into that part") })
+    }
+
+    /// Asking for a slice at a new depth on a model that hasn't changed adds a slice; the one already there, and its
+    /// toolpath, stay where they are (#291 re-test, finding B).
+    @Test func aNewSliceDepthAddsASlice() throws {
+        var p = try Self.withSliceProfile()
+        let before = try #require(p.shapes.first { if case .slice = $0.derived?.feature { true } else { false } })
+        let r = p.deriveFromModel(Self.id(2), DeriveRequest(outline: false, sliceDepths: [12], tool: Self.endMill))
+        #expect(r.moved.isEmpty && r.added.count == 1, "\(r)")
+        #expect(p.shape(id: before.id)?.derived == before.derived)
+        #expect(p.operations.contains { $0.shapeIDs == [before.id] })
+    }
+
+    /// The gouge error's advice fits the kind: a V-carve is told to choose a toolpath that stays outside the vectors, a
+    /// 3D finish to keep its allowance at 0 or more (#291 re-test, finding C).
+    @Test func theGougeAdviceFitsTheKind() throws {
+        for (which, words) in [("vcarve", "choose a toolpath that stays outside them"), ("finish3D-under", "Keep its allowance at 0 or more")] {
+            let (p, _) = try Self.kindCase(which)
+            let error = CAMEngine.generate(p).issues.first { $0.severity == .error && $0.message.contains("into the 3D model") }?.message ?? ""
+            #expect(error.contains(words), "\(which): \(error)")
+        }
+    }
+
     /// When the model changes depth, a slice's name and layer follow its depth, and asking for a slice at the old depth
     /// again moves that slice back (ID and toolpaths kept) rather than adding a second.
     @Test func slicesFollowAndMoveBack() throws {

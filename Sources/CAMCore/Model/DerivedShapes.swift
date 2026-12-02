@@ -67,11 +67,16 @@ public struct DerivedFeature: Hashable, Codable, Sendable {
     /// loops are grown by this plus what a toolpath may stray toward them (`toolpathAllowance`), so the cut as posted,
     /// arcs and all, still keeps this much clear.
     public var clearance: Double
+    /// For a slice or section, the depth below the material top it was asked for, mm: when the model changes depth it
+    /// moves away from it, and running `from-model` again at that depth moves it back. nil for the others (and in files
+    /// made before it was kept).
+    public var madeAt: Double?
 
-    public init(model: UUID, feature: Feature, clearance: Double = FromModelSettings().clearance) {
+    public init(model: UUID, feature: Feature, clearance: Double = FromModelSettings().clearance, madeAt: Double? = nil) {
         self.model = model
         self.feature = feature
         self.clearance = clearance
+        self.madeAt = madeAt
     }
 
     /// The project format a derived shape needs: an older build would cut its stored loops without following the model,
@@ -365,8 +370,8 @@ public struct DeriveResult: Sendable {
     public var kept: [UUID] = []
     /// Toolpaths made.
     public var operations: [UUID] = []
-    /// Slices (and sections) already there moved to a depth asked for, with their IDs and toolpaths, rather than a
-    /// second one added beside them: the model had changed depth under them.
+    /// Slices (and sections) the model's change of depth had carried away from where they were made, moved back to it
+    /// with their IDs and toolpaths, rather than a second one added beside them.
     public var moved: [UUID] = []
     /// The model's other derived shapes whose clearance changed to the one asked for: a model's shapes keep one.
     public var reclearanced: [UUID] = []
@@ -459,27 +464,20 @@ public extension Project {
             default: false
             }
         }
-        // A slice (or section) asked for at a depth none of the model's is at moves the nearest one not asked for, keeping
-        // its ID and toolpaths: after the model changed depth, running it again puts the slice back where it was meant
-        // to be rather than adding a second beside the stale one. Floors and holes are found from the model, not asked
-        // for by depth, so they don't move.
-        var claimed = Set<UUID>()
+        // A slice (or section) the model's change of depth carried away from where it was made is moved back when it's asked
+        // for at that depth again, keeping its ID and toolpaths, rather than a second one added beside it. A slice still
+        // where it was made never moves: asking for another depth adds a slice. Floors and holes are found from the model,
+        // not asked for by depth, so they never move.
+        func madeAt(_ f: DerivedFeature.Feature) -> Double? { isSliceLike(f) ? f.height.map { -spec.designZ(height: $0) } : nil }
         for feature in features where isSliceLike(feature) {
-            guard let h = feature.height else { continue }
-            func mine(_ s: DesignShape) -> Bool {
-                s.derived?.model == modelID && s.derived.map { isSliceLike($0.feature) && isSection($0.feature) == isSection(feature) } == true
-            }
-            if let i = shapes.firstIndex(where: { mine($0) && $0.derived!.feature.matches(feature) }) {
-                claimed.insert(shapes[i].id)
-                continue
-            }
-            let free = shapes.indices.filter { i in
-                mine(shapes[i]) && !claimed.contains(shapes[i].id) && !features.contains { shapes[i].derived!.feature.matches($0) }
-            }
-            guard let i = free.min(by: { abs(shapes[$0].derived!.feature.height! - h) < abs(shapes[$1].derived!.feature.height! - h) })
-            else { continue }
+            guard let depth = madeAt(feature) else { continue }
+            guard !shapes.contains(where: { $0.derived?.model == modelID && $0.derived.map { $0.feature.matches(feature) } == true }) else { continue }
+            guard let i = shapes.firstIndex(where: { s in
+                guard s.derived?.model == modelID, let f = s.derived, isSliceLike(f.feature), let was = f.madeAt, let now = madeAt(f.feature),
+                      isSection(f.feature) == isSection(feature) else { return false }
+                return abs(was - depth) < 1e-6 && abs(now - was) > 1e-6
+            }) else { continue }
             shapes[i].derived?.feature = feature
-            claimed.insert(shapes[i].id)
             result.moved.append(shapes[i].id)
         }
         var outlineID: UUID?
@@ -495,7 +493,7 @@ public extension Project {
             }
             let (name, layer) = Self.derivedName(feature, model: model, units: u)
             var s = DesignShape(name: name, kind: .paths([]), position: .zero, layer: layer)
-            s.derived = DerivedFeature(model: modelID, feature: feature, clearance: clearance)
+            s.derived = DerivedFeature(model: modelID, feature: feature, clearance: clearance, madeAt: madeAt(feature))
             shapes.append(s)
             newShapes.append(s.id)
             if case .outline = feature { outlineID = s.id }

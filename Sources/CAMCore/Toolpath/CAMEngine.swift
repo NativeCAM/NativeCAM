@@ -422,14 +422,10 @@ public enum CAMEngine {
         // any toolpath has leads or corner reliefs to keep clear of them.
         let parts = ProtectedRegions.needed(project)
             ? ProtectedRegions(project, flattenTolerance: ctx.flattenTolerance, arcTolerance: ctx.arcTolerance) : nil
-        // The 3D models each toolpath's derived shapes follow, and the other toolpaths on the same models.
+        // The 3D models each toolpath's derived shapes follow.
         let derivedModels: [UUID: Set<UUID>] = Dictionary(project.operations.map { op in
             (op.id, Set(project.shapes(for: op).compactMap { project.sourceModel(of: $0)?.id }))
         }, uniquingKeysWith: { $0.union($1) })
-        func sameModel(_ op: CAMOperation) -> Set<UUID> {
-            guard let mine = derivedModels[op.id], !mine.isEmpty else { return [] }
-            return Set(derivedModels.filter { $0.key != op.id && !$0.value.isDisjoint(with: mine) }.keys)
-        }
         // Wrapped rotary jobs cut each operation once on the unrolled sheet; the posts wrap it around the blank.
         let wrap = stock.rotary.flatMap { $0.isWrapped ? $0.wrapDiameterOrBlank : nil }
         func faceKey(_ angle: Double?) -> Double { angle.map(RotaryIndex.normalized) ?? 0 }
@@ -488,9 +484,9 @@ public enum CAMEngine {
                     let between = grid.angleStep * Double(grid.initial.max() ?? 0) + 0.01
                     opContext.rotaryMaterial = { x, a, r in grid.highest(x: x, angle: a, reach: r) + between }
                 }
-                // Toolpaths on shapes derived from the same 3D model aren't other parts: they all keep clear of that model, and
-                // each is checked against it (#180).
-                opContext.protectedRegions = parts?.excluding(op.id, angle: angle).excluding(operations: sameModel(op))
+                // The parts along shapes derived from the same 3D model aren't other parts: toolpaths on them all keep clear of
+                // that model, and each is checked against it (#180). Parts along ordinary shapes stay, even in the same toolpath.
+                opContext.protectedRegions = parts?.excluding(op.id, angle: angle).excluding(models: derivedModels[op.id] ?? [])
                 // A 3D toolpath that would cut a part free before the tabs of its cut-out hold it leaves strips under
                 // them (#173), or where it can't, stops above them (#155).
                 let decision = holding.decisions[op.id] ?? .none
@@ -889,7 +885,7 @@ public enum CAMEngine {
         func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         func bit(_ t: Tool) -> String {
             let name = t.name.isEmpty ? "T\(t.number)" : t.name
-            guard t.shape.isTapered else { return "\(name) (a \(t.shape.label.lowercased()))" }
+            guard t.shape.isTapered else { return "\(name) (\(t.shape.withArticle))" }
             return "\(name) (\(Int(t.includedAngle.rounded()))°\(t.tipDiameter > 1e-6 ? ", \(fmt(t.tipDiameter)) tip" : ""))"
         }
         var issues: [JobIssue] = []

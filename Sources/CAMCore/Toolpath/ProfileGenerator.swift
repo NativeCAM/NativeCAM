@@ -168,8 +168,8 @@ enum ProfileGenerator {
         // rounded tab than set, so those cut rectangular ones.
         if params.tabs.enabled, params.side != .on, params.tabs.shape == .triangular {
             if !tool.shape.hasFlatBottom {
-                warnings.append("Triangular tabs need a flat-bottomed bit (end mill, bull nose or surfacing), and \(bitName) is a "
-                    + "\(tool.shape.label.lowercased()), so its tabs are cut rectangular.")
+                warnings.append("Triangular tabs need a flat-bottomed bit (end mill, bull nose or surfacing), and \(bitName) is "
+                    + "\(tool.shape.withArticle), so its tabs are cut rectangular.")
                 params.tabs.shape = .rectangular
             } else if params.tabs.thickness > params.tabs.width / 2 + 1e-9 {
                 let angle = atan2(params.tabs.thickness, max(params.tabs.width / 2, 1e-9)) * 180 / .pi

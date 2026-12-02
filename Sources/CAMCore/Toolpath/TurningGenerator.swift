@@ -108,6 +108,12 @@ public enum TurningGenerator {
         return Output(toolpaths: [tp], left: nil)
     }
 
+    /// A length in the job's unit and then the other one: "0.6000 in (15.240 mm)", "15.240 mm (0.6000 in)".
+    static func bothUnits(_ mm: Double, _ units: LengthUnit) -> String {
+        let other: LengthUnit = units == .inch ? .mm : .inch
+        return "\(units.format(mm)) \(units.symbol) (\(other.format(mm)) \(other.symbol))"
+    }
+
     static func generate(op: CAMOperation, params: TurningParams, shapes: [DesignShape], context ctx: GenerationContext) -> Output {
         let made = surface(op: op, params: params, shapes: shapes, stock: ctx.stock, machine: ctx.machine,
                            tolerance: ctx.flattenTolerance, units: ctx.units)
@@ -127,7 +133,11 @@ public enum TurningGenerator {
             p.startX = max(s.profile.minX, s.envelope.lowerBound + r)
             p.endX = min(s.profile.maxX, s.envelope.upperBound - r)
             if p.endX! <= p.startX! + 1e-6 {
-                return refused(op, "The profile is shorter than the roughing bit's width between the clearances.", context: ctx)
+                // The lengths, not where they are (#297): positions along the blank wait for #296's single X origin.
+                let span = max(0, min(s.profile.maxX, s.envelope.upperBound) - max(s.profile.minX, s.envelope.lowerBound))
+                return refused(op, "The profile is \(bothUnits(span, ctx.units)) long between the clearances, shorter than "
+                    + "the roughing bit's \(bothUnits(rough.tool.diameter, ctx.units)) width. Rough with a narrower bit, or "
+                    + "lengthen the profile.", context: ctx)
             }
             let result = Rotary3DRoughing.generate(op: roughOp, params: p, shapes: [s.shape], context: ctx)
             var tp = result.toolpath

@@ -111,8 +111,8 @@ enum DerivedModelCheck {
             let model = models.first { $0.name == bad.model } ?? models[0]
             let into = penetration(at: bad.point, tool: tp.tool, model: model, grow: between(tp.tool))
             errors.append("Cuts up to about \(len(into)) into the 3D model “\(bad.model)” its vectors were made from, \(at(bad)): a gouge (more"
-                          + " than the \(len(errorAt)) allowed). Make the vectors again with \(remake) rather than editing them,"
-                          + " and keep the toolpath outside them.")
+                          + " than the \(len(errorAt)) allowed). "
+                          + advice(op, onFloorsOrHoles: project.shapes(for: op).contains { $0.derived?.feature.isFloorOrHoles == true }))
             return (errors, [], [])
         }
         if warnAt < errorAt, let near = worst(tp, models: models, margin: warnAt), near.depth > 0 {
@@ -120,6 +120,28 @@ enum DerivedModelCheck {
                              + " more than the \(len(warnAt)) the check allows without saying so."], [])
         }
         return (errors, [], [])
+    }
+
+    /// What to do about a gouge by `op`, for its kind.
+    static func advice(_ op: CAMOperation, onFloorsOrHoles: Bool = false) -> String {
+        if onFloorsOrHoles, case .pocket = op.kind {
+            return "Keep its depth following the model's floor and its allowance at 0 or more, and make the vectors again with \(remake)"
+                + " rather than editing them."
+        }
+        if onFloorsOrHoles, case .drill = op.kind {
+            return "Keep the holes' depth following the model and the bit no larger than the holes as cut, and make the vectors again"
+                + " with \(remake) rather than editing them."
+        }
+        return switch op.kind {
+        case .rough3D, .finish3D:
+            "Keep its allowance at 0 or more: the model's own surface is as deep as it may go."
+        case .profile:
+            "Cut outside the vectors, with an allowance of 0 or more, and make them again with \(remake) rather than editing them."
+        default:
+            "A \(op.kind.label.lowercased()) cuts inside or along its vectors, and these only keep a clearance from the model: choose a"
+                + " toolpath that stays outside them (an outside profile), with an allowance of 0 or more, or make the vectors again with"
+                + " \(remake) if they were edited."
+        }
     }
 
     /// How far a move can stray past its samples sideways, mm: the lens between two samples `spacing` apart (as `worst`
