@@ -137,6 +137,7 @@ public extension Project {
     mutating func refreshDerived() -> Bool {
         guard shapes.contains(where: { $0.derived != nil }) else { return false }
         var changed = false
+        var renamedLayers: [String: String] = [:]
         let allowance = DerivedFeature.toolpathAllowance(machine)
         for i in shapes.indices {
             guard let feature = shapes[i].derived else { continue }
@@ -145,6 +146,13 @@ public extension Project {
                 s.kind = .paths(feature.loops(of: model, allowance: allowance))
                 s.sheet = model.sheet
                 s.side = model.side
+                // A name and layer made for a depth follow it when the model changes depth (not ones renamed by hand).
+                let (name, layer) = Self.derivedName(feature.feature, model: model, units: displayUnits)
+                if s.name != name, Self.isMadeName(s.name, feature.feature, model: model) { s.name = name }
+                if s.layer != layer, s.layer.hasPrefix("From model · "), Self.isMadeLayer(s.layer, feature.feature) {
+                    renamedLayers[s.layer] = layer
+                    s.layer = layer
+                }
             } else {
                 s.kind = .paths([])
             }
@@ -156,7 +164,35 @@ public extension Project {
                 changed = true
             }
         }
+        // Toolpaths that find their vectors by a layer that was renamed find them on the new name.
+        if !renamedLayers.isEmpty {
+            for i in operations.indices {
+                guard case let .layers(names, size)? = operations[i].vectorSelection else { continue }
+                let renamed = names.map { renamedLayers[$0] ?? $0 }
+                if renamed != names { operations[i].vectorSelection = .layers(renamed, size: size); changed = true }
+            }
+        }
         return changed
+    }
+
+    /// Whether `name` is one `derivedName` makes for `feature`'s kind (at any depth), rather than one given by hand.
+    static func isMadeName(_ name: String, _ feature: DerivedFeature.Feature, model: DesignShape) -> Bool {
+        let word: String
+        switch feature {
+        case .outline: return false
+        case .slice: word = "slice"
+        case .section: word = "section"
+        }
+        return name.hasPrefix("\(model.name) \(word) ") && name.hasSuffix(" down")
+    }
+
+    /// Whether `layer` is one `derivedName` makes for `feature`'s kind.
+    static func isMadeLayer(_ layer: String, _ feature: DerivedFeature.Feature) -> Bool {
+        switch feature {
+        case .outline: false
+        case .slice: layer.hasPrefix("From model · Slice ")
+        case .section: layer.hasPrefix("From model · Section ")
+        }
     }
 
     /// `refreshDerived()` on a copy.
@@ -212,6 +248,11 @@ public struct DeriveResult: Sendable {
     public var kept: [UUID] = []
     /// Toolpaths made.
     public var operations: [UUID] = []
+    /// Slices (and sections) already there moved to a depth asked for, with their IDs and toolpaths, rather than a
+    /// second one added beside them: the model had changed depth under them.
+    public var moved: [UUID] = []
+    /// The model's other derived shapes whose clearance changed to the one asked for: a model's shapes keep one.
+    public var reclearanced: [UUID] = []
 }
 
 public extension Project {
@@ -239,20 +280,41 @@ public extension Project {
             features.append(.slice(height: h))
             if request.sections { features.append(.section(height: h)) }
         }
+        func same(_ f: DerivedFeature.Feature, _ g: DerivedFeature.Feature) -> Bool {
+            switch (f, g) {
+            case (.outline, .outline): true
+            case let (.slice(a), .slice(b)), let (.section(a), .section(b)): abs(a - b) < 1e-6
+            default: false
+            }
+        }
+        func isSection(_ f: DerivedFeature.Feature) -> Bool { if case .section = f { true } else { false } }
+        // A slice (or section) asked for at a depth none of the model's is at moves the nearest one not asked for, keeping
+        // its ID and toolpaths: after the model changed depth, running it again puts the slice back where it was meant
+        // to be rather than adding a second beside the stale one.
+        var claimed = Set<UUID>()
+        for feature in features {
+            guard let h = feature.height else { continue }
+            func mine(_ s: DesignShape) -> Bool { s.derived?.model == modelID && s.derived.map { isSection($0.feature) == isSection(feature) && $0.feature.height != nil } == true }
+            if let i = shapes.firstIndex(where: { mine($0) && same($0.derived!.feature, feature) }) {
+                claimed.insert(shapes[i].id)
+                continue
+            }
+            let free = shapes.indices.filter { i in
+                mine(shapes[i]) && !claimed.contains(shapes[i].id) && !features.contains { same(shapes[i].derived!.feature, $0) }
+            }
+            guard let i = free.min(by: { abs(shapes[$0].derived!.feature.height! - h) < abs(shapes[$1].derived!.feature.height! - h) })
+            else { continue }
+            shapes[i].derived?.feature = feature
+            claimed.insert(shapes[i].id)
+            result.moved.append(shapes[i].id)
+        }
         var outlineID: UUID?
         for feature in features {
-            func same(_ f: DerivedFeature.Feature) -> Bool {
-                switch (f, feature) {
-                case (.outline, .outline): true
-                case let (.slice(a), .slice(b)), let (.section(a), .section(b)): abs(a - b) < 1e-6
-                default: false
-                }
-            }
             var clearance = request.clearance
-            if case .section = feature { clearance = 0 }
-            if let i = shapes.firstIndex(where: { $0.derived?.model == modelID && $0.derived.map { same($0.feature) } == true }) {
+            if isSection(feature) { clearance = 0 }
+            if let i = shapes.firstIndex(where: { $0.derived?.model == modelID && $0.derived.map { same($0.feature, feature) } == true }) {
                 shapes[i].derived?.clearance = clearance
-                result.kept.append(shapes[i].id)
+                if !result.moved.contains(shapes[i].id) { result.kept.append(shapes[i].id) }
                 if case .outline = feature { outlineID = shapes[i].id }
                 continue
             }
@@ -262,6 +324,15 @@ public extension Project {
             shapes.append(s)
             result.added.append(s.id)
             if case .outline = feature { outlineID = s.id }
+        }
+        // One clearance for all the model's shapes: a slice kept at the old one beside an outline at the new one would
+        // leave their toolpaths disagreeing about where the part is.
+        for i in shapes.indices where shapes[i].derived?.model == modelID {
+            guard let f = shapes[i].derived, !isSection(f.feature), abs(f.clearance - request.clearance) > 1e-12 else { continue }
+            shapes[i].derived?.clearance = request.clearance
+            if !result.added.contains(shapes[i].id) && !result.kept.contains(shapes[i].id) && !result.moved.contains(shapes[i].id) {
+                result.reclearanced.append(shapes[i].id)
+            }
         }
         refreshDerived()
         if request.toolpaths, let id = outlineID, !operations.contains(where: { $0.shapeIDs.contains(id) }) {

@@ -583,7 +583,8 @@ final class CanvasController: ViewportInteractionDelegate {
             let alert = NSAlert()
             alert.messageText = made.isEmpty ? "Nothing was copied" : "Some shapes weren't copied"
             alert.informativeText = "\(skipped) of the shapes selected can't be mirrored to the other side: a 3D model's mirror image "
-                + "is a model of the other hand, and a spiral wraps round a rotary blank. Place a 3D model on the other side directly."
+                + "is a model of the other hand, a spiral wraps round a rotary blank, and a shape made from a 3D model follows its model. "
+                + "Place a 3D model on the other side directly, and make its 2.5D shapes there."
             alert.runModal()
         }
     }

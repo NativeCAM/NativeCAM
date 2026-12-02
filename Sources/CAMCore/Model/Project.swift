@@ -117,6 +117,9 @@ public struct Project: Hashable, Sendable {
     public var notes: String
     /// Cutting the job in tiles bigger than the machine's travel; nil (off) in every older file.
     public var tiling: TilingSettings?
+    /// Shapes derived from a 3D model that were found moved, turned or scaled when the file was read, and put back where
+    /// their model has them (#180): `generate` says so once. Not saved.
+    public var derivedPutBack: [String] = []
     /// The sheets after the first on a job nested onto several (each shape says which it's on); empty = one sheet.
     public var additionalSheets: [MaterialSheet] = []
     /// Layers made by name with no shapes on them yet (applying a template whose layers the design doesn't have), so
@@ -237,6 +240,7 @@ extension Project: Codable {
         fitDepthsToMaterial()
         normalizeGroups()
         // Shapes derived from a model follow it, whatever loops the file holds.
+        derivedPutBack = shapes.filter { $0.derived != nil && ($0.position != .zero || $0.rotation != 0 || $0.scale != 1) }.map(\.name)
         refreshDerived()
     }
 

@@ -1311,15 +1311,15 @@ case "from-model":
         for w in notes.warnings { print("[warning] \(w)") }
     }
     let result = project.deriveFromModel(model.id, request)
-    for id in result.added + result.kept {
+    for id in result.added + result.kept + result.moved {
         guard let s = project.shape(id: id), let feature = s.derived else { continue }
         let loops = s.polylines(tolerance: 0.05)
         let b = loops.bounds
-        let what = result.kept.contains(id) ? "Kept" : "Added"
+        let what = result.moved.contains(id) ? "Moved (with its toolpaths)" : result.kept.contains(id) ? "Kept" : "Added"
         var line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")),"
             + " \(u.format(b.width)) × \(u.format(b.height)) \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y)))"
         switch feature.feature {
-        case .outline, .slice: line += ", \(len(feature.clearance)) clear of the model"
+        case .outline, .slice: line += "; the cut keeps \(len(feature.clearance)) clear of the model"
         case let .section(h):
             let slice = features.slice(at: spec.designZ(height: h))
             if slice.openChains > 0 { line += ", \(counted(slice.openChains, "chain")) that don't close (an open mesh)" }
@@ -1330,6 +1330,10 @@ case "from-model":
             }
         }
         print(line)
+    }
+    if !result.reclearanced.isEmpty {
+        let names = result.reclearanced.compactMap { project.shape(id: $0)?.name }.map { "“\($0)”" }.joined(separator: ", ")
+        print("Clearance now \(len(request.clearance)) on \(names) too: a model's shapes keep one clearance.")
     }
     for id in result.operations {
         guard let op = project.operations.first(where: { $0.id == id }) else { continue }
@@ -1427,7 +1431,13 @@ case "flip":
         let text: DesignShape.MirroredText = args.contains("--mirrored-text") ? .mirrorImage : .readable
         let made = project.copyToOtherSide(ids, text: text)
         for id in ids where !made.contains(where: { $0.from == id }) {
-            print("Skipped “\(project.shape(id: id)!.name)”: a 3D model or a spiral can't be mirrored. Place it on the other side directly.")
+            let s = project.shape(id: id)!
+            if let model = project.sourceModel(of: s) {
+                print("Skipped “\(s.name)”: it follows the 3D model “\(model.name)” and can't be copied on its own. Place a copy of the model on"
+                      + " the other side and run from-model on it.")
+            } else {
+                print("Skipped “\(s.name)”: a 3D model or a spiral can't be mirrored. Place it on the other side directly.")
+            }
         }
         for m in made {
             let from = project.shape(id: m.from)!, to = project.shape(id: m.to)!

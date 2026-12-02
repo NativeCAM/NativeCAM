@@ -241,7 +241,8 @@ Reading an STL with your own code is fine for a test. For the human's real files
 - `feature` is `{"outline": {}}`, `{"slice": {"height": h}}` or `{"section": {"height": h}}`. `h` is mm above the model's lowest point in its own unscaled frame, not a depth below the material top, so the slice moves with the model when its depth or `topOffset` changes.
 - `clearance` (mm) is how far a toolpath on the shape keeps from the model. The loops are the model's shadow grown by it plus what a toolpath may stray toward them on the machine (its arc tolerance, and the arc-fitting tolerance when the post writes arcs), so the cut as posted keeps the clearance. A `section` (the true cross-section, for reference) isn't grown.
 - **The loops are worked out again from the model** whenever the project is read, saved or generated, so the `paths` in the file are only a copy. Don't edit them; edit the model, or run `from-model` again. A derived shape whose model is gone is empty, and its toolpaths are refused.
-- Toolpaths on derived shapes (profiles, pockets and drills) are checked against the model: one that cuts more than 0.01 mm into it is an error, and `post` refuses it.
+- Toolpaths on derived shapes are checked against the model: every flat kind except chamfers and edge profiles (which shape the part's edge), with 3D roughing and finishing allowed their surface tolerance; rotary kinds, and form or dovetail bits, are refused on them. One that cuts more than 0.01 mm into the model is an error, and `post` refuses it. See [the command line](cli.md#from-model) for the table.
+- A derived shape's `position`, `rotation` and `scale` are always zero, zero and one: one moved in the file is put back when the file is read, and `post` says so.
 
 ## Toolpath groups and hiding
 
