@@ -1,0 +1,8 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Table leg – roughing: Chip load
+warning: Table leg – roughing: Chip load comes down to
+warning: Table leg – roughing: The rotary axis turns at most
+warning: Table leg: Chip load
+warning: Table leg: Chip load comes down to
+warning: Table leg: The rotary axis turns at most
+warning: Table leg: The profile from X 0.7500 in to 3.5500 in is drawn
