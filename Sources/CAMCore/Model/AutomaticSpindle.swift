@@ -106,7 +106,7 @@ public extension AutomaticSpindle {
     /// it keeps the tool's own speed, which the toolpath then posts. nil when a chart covers it and a speed is picked.
     static func keepsToolRPMNote(for tool: Tool) -> String? {
         guard !ChipLoad.applies(to: tool) || tool.fluteCount <= 0 else { return nil }
-        return "No chip-load chart covers a \(tool.shape.label.lowercased()), so Automatic keeps the tool's "
+        return "No chip-load chart covers \(tool.shape.withArticle), so Automatic keeps the tool's "
             + "\(rpmText(tool.cutting.spindleRPM)) for this toolpath."
     }
 }

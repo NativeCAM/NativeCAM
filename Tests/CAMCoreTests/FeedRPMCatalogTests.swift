@@ -377,7 +377,7 @@ struct FeedRPMCatalogTests {
         #expect(job.issues.contains { $0.severity == .info && $0.message.hasPrefix("Automatic spindle speed: no chip-load chart covers") })
         // The inspector says so up front, rather than that a speed is picked (#134).
         let note = try #require(AutomaticSpindle.keepsToolRPMNote(for: vbit))
-        #expect(note == "No chip-load chart covers a \(vbit.shape.label.lowercased()), so Automatic keeps the tool's "
+        #expect(note == "No chip-load chart covers a V-bit, so Automatic keeps the tool's "
             + "\(Int(vbit.cutting.spindleRPM).formatted()) RPM for this toolpath.")
         #expect(AutomaticSpindle.keepsToolRPMNote(for: Self.quarter()) == nil, "a charted bit gets a speed picked")
     }
