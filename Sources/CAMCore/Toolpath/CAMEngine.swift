@@ -138,8 +138,11 @@ public struct SideJob: Sendable {
 /// Turns a project into ordered toolpaths and checks them against the material and machine.
 public enum CAMEngine {
     public static func generate(_ project: Project, operationIDs: Set<UUID>? = nil) -> JobResult {
-        // Shapes derived from a 3D model are cut where the model is now, whatever loops they hold (#180).
+        // Shapes derived from a 3D model are cut where the model is now, whatever loops they hold (#180); a depth that follows
+        // the model is the model's, whatever it was set to.
+        let edited = project
         let project = project.refreshingDerived()
+        let depthsPutBack = edited.depthsPutBack + DepthPutBack.changes(from: edited, to: project)
         var job: JobResult
         // Two sides combined with what they can't be (#175): refused, and the job generated as it would be without them.
         let refused = FlipChecks.refusals(project)
@@ -157,14 +160,14 @@ public enum CAMEngine {
         }
         job.issues += refused
         if operationIDs == nil, let note = offMaterialNote(project) { job.issues.append(note) }
-        if operationIDs == nil { job.issues += derivedNotes(project) }
+        if operationIDs == nil { job.issues += derivedNotes(project, depthsPutBack: depthsPutBack) }
         return job
     }
 
     /// What a job on shapes derived from a 3D model should say once (#180): derived shapes found moved when the file
     /// was read (put back where the model has them), and a model reaching below the material's bottom, which would make
     /// the part thinner than the model.
-    static func derivedNotes(_ project: Project) -> [JobIssue] {
+    static func derivedNotes(_ project: Project, depthsPutBack: [DepthPutBack] = []) -> [JobIssue] {
         var out: [JobIssue] = []
         for name in project.derivedPutBack {
             out.append(JobIssue(.info, "“\(name)” follows its 3D model and was put back where the model has it: a shape made from a"
@@ -172,6 +175,10 @@ public enum CAMEngine {
         }
         let u = project.displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        for d in depthsPutBack {
+            out.append(JobIssue(.info, "Its depth follows the 3D model's, so it was put back from \(len(d.was)) to \(len(d.now)): turn off"
+                                + " following the model to set another depth.", operation: d.name))
+        }
         var seen = Set<UUID>()
         for op in project.operations {
             for s in project.shapes(for: op) {

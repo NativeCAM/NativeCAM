@@ -52,12 +52,13 @@ import Testing
         // The dado (6 mm) and the mortise (12 mm); the blind hole's own floor is drilled, not pocketed.
         #expect(floors.count == 2)
         #expect(holes.count == 2)
+        // The dado is 6 mm wide: the 1/4" bit can't enter it, so it gets no pocket, which is said once (#322 tryout, 5).
         let pockets = p.operations.compactMap { op -> Double? in if case let .pocket(pp) = op.kind { pp.depth.cutDepth } else { nil } }
-        #expect(pockets.count == 2 && abs(pockets[0] - 6) < 1e-6 && abs(pockets[1] - 12) < 1e-6, "\(pockets)")
-        // The toolpaths come before the cut-out, shallowest first, and the cut-out is last.
+        #expect(pockets.count == 1 && abs(pockets[0] - 12) < 1e-6, "\(pockets)")
+        #expect(r.warnings.filter { $0.contains("too narrow for T1") }.count == 1 && r.warnings.contains { $0.hasPrefix("Not pocketed:") },
+                "\(r.warnings)")
+        // The toolpaths come before the cut-out, and the cut-out is last.
         #expect(p.operations.last?.name == "Cut out Block")
-        // The dado is 6 mm wide; the 1/4" bit can't enter it, which is said.
-        #expect(r.warnings.contains { $0.contains("too narrow for T1") }, "\(r.warnings)")
         #expect(r.notes.contains { $0.contains("inside corners") })
         #expect(p.formatVersion == 38)
     }
@@ -84,7 +85,7 @@ import Testing
             }
             #expect(r.warnings.contains { $0.contains("6 sides") }, "\(r.warnings)")
             #expect(r.warnings.contains { $0.contains("isn't straight along Z") || $0.contains("isn't round") })
-            if size == .vertex { #expect(r.warnings.contains { $0.contains("vertex size cut the facets' corners") }) }
+            if size == .vertex { #expect(r.warnings.contains { $0.contains("Use --hole-size inscribed") }, "\(r.warnings)") }
         }
         // The cabinet side's 5 mm shelf-pin holes: smaller than the 1/4" bit, listed, not drilled.
         let (cab, r) = Self.derived(try Live.job("cabinet-side.3mf", units: .inch))
@@ -175,9 +176,13 @@ import Testing
             p.operations[k].kind = .pocket(pp)
             p.operations = [p.operations[k]]
         case "vertex":
-            // The 6 mm 12-facet hole bored at its corner circle.
+            // Every vertex-size hole bored at its corner circle, by hand: `from-model` leaves out the groups the check would
+            // refuse, so the toolpath is drawn on their shapes directly.
             (p, _) = Self.derived(try Live.job("faceted-holes.stl"), size: .vertex, tool: Self.eighth)
-            p.operations = p.operations.filter { if case .drill = $0.kind { true } else { false } }
+            let vertex = p.shapes.filter { if case .holes(_, _, true, .vertex) = $0.derived?.feature { true } else { false } }
+            p.operations = [CAMOperation(id: Self.id(70), name: "Bore at the vertex size",
+                                         kind: .drill(DrillParams(depth: p.stock.thickness + 0.5, fromBottom: -0.5, helix: HelixBore())),
+                                         shapeIDs: vertex.map(\.id), tool: Self.eighth)]
         default:
             // A blind hole's circle replaced by one 0.3 mm larger, by hand: a gouge in its wall.
             let k = try #require(p.shapes.firstIndex { s in
@@ -250,6 +255,73 @@ import Testing
         try CutDirectionCatalogTests.checkGolden(bored, "t16-holes-helical")
     }
 
+    // MARK: Tryout findings (#322)
+
+    /// The setup sheet says pockets and bores come out under-size, and only the cut round the outline over-size; a
+    /// pocket's depth follows the model.
+    @Test func theSetupSheetSaysWhichWay() throws {
+        let (p, _) = Self.derived(try Live.job("faceted-holes.stl"), tool: Self.eighth)
+        let sheet = SetupSheet.html(project: p, job: CAMEngine.generate(p))
+        let lines = sheet.components(separatedBy: "<li>").filter { $0.contains("follows the 3D model") }
+        #expect(lines.contains { $0.hasPrefix("Pocket ") && $0.contains("under-size") && $0.contains("Its depth follows the model's") }, "\(lines)")
+        #expect(lines.contains { $0.hasPrefix("Bore ") && $0.contains("under-size") }, "\(lines)")
+        #expect(lines.contains { $0.hasPrefix("Cut out ") && $0.contains("over-size") && !$0.contains("under-size") }, "\(lines)")
+    }
+
+    /// A depth set by hand on a toolpath that follows the model is put back, and `post` says so: in memory (the app) and
+    /// in a file.
+    @Test func aDepthPutBackIsSaid() throws {
+        var (p, _) = Self.derived(try Live.job("test-block.stl"))
+        let k = try #require(p.operations.firstIndex { if case .pocket = $0.kind { true } else { false } })
+        guard case var .pocket(pp) = p.operations[k].kind else { return }
+        pp.depth.cutDepth = 14
+        p.operations[k].kind = .pocket(pp)
+        let said = { (job: JobResult) in job.issues.contains { $0.severity == .info && $0.operation == p.operations[k].name
+                                                               && $0.message.contains("put back from 14.000 mm to 12.000 mm") } }
+        #expect(said(CAMEngine.generate(p)), "\(CAMEngine.generate(p).issues.map(\.message))")
+        // In a file: encoding refreshes, so write the hand-set depth into the JSON as an edit would.
+        var json = try JSONSerialization.jsonObject(with: try p.encoded()) as! [String: Any]
+        var ops = json["operations"] as! [[String: Any]]
+        var kind = ops[k]["kind"] as! [String: Any]
+        var pocket = (kind["pocket"] as! [String: Any])["_0"] as! [String: Any]
+        var depth = pocket["depth"] as! [String: Any]
+        depth["cutDepth"] = 14.0
+        pocket["depth"] = depth
+        kind["pocket"] = ["_0": pocket]
+        ops[k]["kind"] = kind
+        json["operations"] = ops
+        let read = try Project.decode(try JSONSerialization.data(withJSONObject: json))
+        #expect(read.depthsPutBack.map(\.name) == [p.operations[k].name])
+        #expect(said(CAMEngine.generate(read)))
+    }
+
+    /// When the model changes depth, the toolpaths `from-model` named for a floor or holes follow the shapes' new names.
+    @Test func toolpathNamesFollowTheDepth() throws {
+        var (p, _) = Self.derived(try Live.job("faceted-holes.stl"), tool: Self.eighth)
+        let before = p.operations.map(\.name).filter { $0.hasPrefix("Pocket floor") || $0.hasPrefix("Bore holes") }
+        #expect(!before.isEmpty)
+        let i = p.shapes.firstIndex { $0.id == Self.id(2) }!
+        guard case var .model(spec) = p.shapes[i].kind else { return }
+        spec.depth -= 4
+        p.shapes[i].kind = .model(spec)
+        p.refreshDerived()
+        for op in p.operations where op.followsModel {
+            let shape = try #require(p.shape(id: op.shapeIDs[0]))
+            #expect(op.name.hasSuffix(String(shape.name.dropFirst("Block ".count))), "\(op.name) vs \(shape.name)")
+        }
+        #expect(p.operations.map(\.name) != p.operations.map(\.name).map { _ in "" } && Set(before) != Set(p.operations.map(\.name)))
+    }
+
+    /// At the vertex size, hole groups whose facets are too coarse for the gouge check get no toolpath, with a warning to
+    /// use the inscribed size, so the job `from-model` writes posts; the rest are bored.
+    @Test func vertexHolesTheCheckWouldRefuseAreLeftOut() throws {
+        let (p, r) = Self.derived(try Live.job("faceted-holes.stl"), size: .vertex, tool: Self.eighth)
+        #expect(r.warnings.contains { $0.contains("Use --hole-size inscribed") }, "\(r.warnings)")
+        let job = CAMEngine.generate(p)
+        #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error }.map(\.message))")
+        #expect(p.operations.contains { if case .drill = $0.kind { true } else { false } })
+    }
+
     // MARK: Command line
 
     /// `from-model` with no feature flags makes the outline, floors and holes: the cabinet side with the 1/8" bit (its
@@ -270,9 +342,11 @@ import Testing
                                             "-o", "<out>/plate-d.nativecam"], out: out)
         #expect(plate.status == 0, "\(plate.text)")
         try CLIImportTests.checkText(plate.text, golden: "cli-from-model-holes.txt")
-        // At the vertex size the 12-facet hole's bore cuts its facets' corners: post refuses it.
-        let refused = try CLIImportTests.run(["post", "<out>/plate-d.nativecam", "-o", "<out>/plate.tap"], out: out)
-        #expect(refused.status == 1 && refused.text.contains("into the 3D model"), "\(refused.text)")
+        // At the vertex size the groups whose facets are too coarse get no toolpath (from-model says to use the inscribed
+        // size), so the job it writes posts.
+        #expect(plate.text.contains("Use --hole-size inscribed"))
+        let platePosted = try CLIImportTests.run(["post", "<out>/plate-d.nativecam", "-o", "<out>/plate.tap"], out: out)
+        #expect(platePosted.status == 0 && !platePosted.text.contains("[error]"), "\(platePosted.text)")
         let bad = try CLIImportTests.run(["from-model", "<out>/plate.nativecam", "--hole-size", "corner", "-o", "<out>/x.nativecam"], out: out)
         #expect(bad.status == 1)
     }

@@ -212,6 +212,7 @@ public extension Project {
         guard shapes.contains(where: { $0.derived != nil }) else { return false }
         var changed = false
         var renamedLayers: [String: String] = [:]
+        var renamedShapes: [UUID: (old: String, new: String)] = [:]
         let allowance = DerivedFeature.toolpathAllowance(machine)
         for i in shapes.indices {
             guard let feature = shapes[i].derived else { continue }
@@ -222,7 +223,10 @@ public extension Project {
                 s.side = model.side
                 // A name and layer made for a depth follow it when the model changes depth (not ones renamed by hand).
                 let (name, layer) = Self.derivedName(feature.feature, model: model, units: displayUnits)
-                if s.name != name, Self.isMadeName(s.name, feature.feature, model: model) { s.name = name }
+                if s.name != name, Self.isMadeName(s.name, feature.feature, model: model) {
+                    renamedShapes[s.id] = (old: String(s.name.dropFirst(model.name.count + 1)), new: String(name.dropFirst(model.name.count + 1)))
+                    s.name = name
+                }
                 if s.layer != layer, s.layer.hasPrefix("From model · "), Self.isMadeLayer(s.layer, feature.feature) {
                     renamedLayers[s.layer] = layer
                     s.layer = layer
@@ -257,6 +261,16 @@ public extension Project {
                 operations[i].kind = .drill(p)
                 changed = true
             default: break
+            }
+        }
+        // Toolpaths `deriveFromModel` named for a derived shape ("Pocket floor 0.4724 in down") follow its new name.
+        for i in operations.indices {
+            for id in operations[i].shapeIDs {
+                guard let r = renamedShapes[id] else { continue }
+                for verb in ["Pocket ", "Drill ", "Bore "] where operations[i].name == verb + r.old {
+                    operations[i].name = verb + r.new
+                    changed = true
+                }
             }
         }
         // Toolpaths that find their vectors by a layer that was renamed find them on the new name.
@@ -535,12 +549,6 @@ public extension Project {
                 }
                 result.warnings.append("Not drilled: the opening at \(at), about Ø\(len(h.vertexDiameter)): \(why).")
             }
-            if request.holeSize == .vertex,
-               let worst = found.holes.filter(\.isHole).map({ ($0.vertexDiameter - $0.inscribedDiameter) / 2 }).max(),
-               worst > DerivedModelCheck.errorTolerance {
-                result.warnings.append("Holes at the vertex size cut the facets' corners away, up to \(len(worst)) into the model:"
-                                       + " the gouge check refuses any deeper than \(len(DerivedModelCheck.errorTolerance)).")
-            }
         }
         if request.floors {
             if found.downFacing.count > 0 {
@@ -570,27 +578,49 @@ public extension Project {
             let depth = -spec.designZ(height: h)
             switch f.feature {
             case .floor:
+                let loops = s.polylines()
+                let inside = Clipper.offset(loops, delta: -request.tool.radius, join: .round, arcTolerance: 0.005)
+                // Too narrow for the bit anywhere: no pocket (it would cut nothing), said once.
+                if inside.reduce(0, { $0 + $1.signedArea }) < 1e-6 {
+                    result.warnings.append("Not pocketed: “\(s.name)” is too narrow for T\(request.tool.number) (\(len(request.tool.diameter)))."
+                                           + " Choose a smaller bit (--bit), or pocket it with one by hand.")
+                    continue
+                }
                 made.append(CAMOperation(name: "Pocket \(s.name.replacingOccurrences(of: model.name + " ", with: ""))",
                                          kind: .pocket(PocketParams(depth: DepthSettings(cutDepth: depth, followsModel: true))),
                                          shapeIDs: [s.id], tool: request.tool))
                 cornerNote = true
-                let loops = s.polylines()
-                let inside = Clipper.offset(loops, delta: -request.tool.radius, join: .round, arcTolerance: 0.005)
-                if inside.reduce(0, { $0 + $1.signedArea }) < 1e-6 {
-                    result.warnings.append("“\(s.name)” is too narrow for T\(request.tool.number) (\(len(request.tool.diameter))): its pocket"
-                                           + " cuts nothing there. Choose a smaller bit (--bit).")
-                } else if loops.filter({ $0.signedArea > 0 }).count > inside.filter({ $0.signedArea > 0 }).count {
+                if loops.filter({ $0.signedArea > 0 }).count > inside.filter({ $0.signedArea > 0 }).count {
                     result.warnings.append("Parts of “\(s.name)” are too narrow for T\(request.tool.number) (\(len(request.tool.diameter))):"
                                            + " they're left uncut.")
                 }
-            case let .holes(_, d, isThrough, _):
+            case let .holes(bottom, d, isThrough, size):
                 let count = s.polylines().count
                 let cutD = d * model.scale - 2 * (f.clearance + allowance)
                 let label = s.name.replacingOccurrences(of: model.name + " ", with: "")
                 let params = isThrough
                     ? DrillParams(depth: stock.thickness + through, fromBottom: -through)
                     : DrillParams(depth: depth, followsModel: true)
-                switch DerivedHoleCut.choose(diameter: cutD, tool: request.tool, drill: request.drillTool) {
+                let cut = DerivedHoleCut.choose(diameter: cutD, tool: request.tool, drill: request.drillTool)
+                // At the vertex size a hole is cut round the facets' corners: past the inscribed circle by half their
+                // difference, less the clearance, and the gouge check allows for what a move can stray between its samples
+                // on top. Past what it allows, `post` would refuse the toolpath: there's none.
+                if size == .vertex {
+                    let bit: Tool? = switch cut { case let .plunge(t), let .helix(t): t; case .skip: nil }
+                    let holes = DerivedFeature.holes(found, bottom: spec.designZ(height: bottom), diameter: d * model.scale, through: isThrough,
+                                                     size: .vertex)
+                    let into = (holes.map { ($0.vertexDiameter - $0.inscribedDiameter) / 2 }.max() ?? 0) - (f.clearance + allowance)
+                        + (bit.map { DerivedModelCheck.between($0) } ?? 0)
+                    if bit != nil, into > DerivedModelCheck.errorTolerance {
+                        let fine = { (mm: Double) in "\(u.format(mm + 0, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
+                        result.warnings.append("Not drilled: \(count == 1 ? "1 hole" : "\(count) holes") \(label.replacingOccurrences(of: "holes ", with: "")):"
+                                               + " at the vertex size the facets are coarse enough that the cut goes up to \(fine(into)) into"
+                                               + " them, more than the \(fine(DerivedModelCheck.errorTolerance)) the gouge check allows. Use"
+                                               + " --hole-size inscribed.")
+                        continue
+                    }
+                }
+                switch cut {
                 case let .plunge(t):
                     made.append(CAMOperation(name: "Drill \(label)", kind: .drill(params), shapeIDs: [s.id], tool: t))
                 case let .helix(t):
@@ -621,5 +651,29 @@ public extension Project {
         operations.insert(contentsOf: made, at: at)
         result.operations = made.map(\.id)
         return result
+    }
+}
+
+/// A toolpath whose depth follows a 3D model (`followsModel`) that was set to another depth and put back (#180).
+public struct DepthPutBack: Hashable, Sendable {
+    public var name: String
+    /// The depth it was set to, and the model's, mm below the material top.
+    public var was: Double
+    public var now: Double
+
+    /// The followsModel toolpaths whose depth differs between `old` and `new` (the same project, refreshed).
+    static func changes(from old: Project, to new: Project) -> [DepthPutBack] {
+        func depth(_ op: CAMOperation) -> Double? {
+            switch op.kind {
+            case let .pocket(p): p.depth.cutDepth
+            case let .drill(p): p.depth
+            default: nil
+            }
+        }
+        return new.operations.compactMap { op in
+            guard op.followsModel, let now = depth(op), let before = old.operations.first(where: { $0.id == op.id }),
+                  let was = depth(before), abs(was - now) > 1e-6 else { return nil }
+            return DepthPutBack(name: op.name, was: was, now: now)
+        }
     }
 }

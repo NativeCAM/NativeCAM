@@ -123,6 +123,9 @@ public struct Project: Hashable, Sendable {
     /// Shapes derived from a 3D model that were found moved, turned or scaled when the file was read, and put back where
     /// their model has them (#180): `generate` says so once. Not saved.
     public var derivedPutBack: [String] = []
+    /// Toolpaths whose depth follows a 3D model's floor or holes (`followsModel`) found set to another depth when the file
+    /// was read, and put back (#180): `generate` says so once. Not saved.
+    public var depthsPutBack: [DepthPutBack] = []
     /// The sheets after the first on a job nested onto several (each shape says which it's on); empty = one sheet.
     public var additionalSheets: [MaterialSheet] = []
     /// Layers made by name with no shapes on them yet (applying a template whose layers the design doesn't have), so
@@ -244,7 +247,9 @@ extension Project: Codable {
         normalizeGroups()
         // Shapes derived from a model follow it, whatever loops the file holds.
         derivedPutBack = shapes.filter { $0.derived != nil && ($0.position != .zero || $0.rotation != 0 || $0.scale != 1) }.map(\.name)
+        let before = self
         refreshDerived()
+        depthsPutBack = DepthPutBack.changes(from: before, to: self)
     }
 
     public func encode(to encoder: Encoder) throws {

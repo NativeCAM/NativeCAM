@@ -5,15 +5,14 @@ Added “faceted-holes holes Ø0.3937 in (vertex) × 0.3937 in” on layer “Fr
 Added “faceted-holes holes Ø0.3150 in (vertex) through” on layer “From model · Holes Ø0.3150 in (vertex) through”: 2 holes at the vertex size, cut at Ø0.3130 in to keep 0.0004 in clear of the walls
 Added “faceted-holes holes Ø0.4724 in (vertex) through” on layer “From model · Holes Ø0.4724 in (vertex) through”: 1 hole at the vertex size, cut at Ø0.4705 in to keep 0.0004 in clear of the walls
 Added “faceted-holes holes Ø0.2362 in (vertex) through” on layer “From model · Holes Ø0.2362 in (vertex) through”: 1 hole at the vertex size, cut at Ø0.2343 in to keep 0.0004 in clear of the walls
-Added toolpath “Bore holes Ø0.5512 in (vertex) × 0.2362 in”: holes bored on a helix with T1 1/4" Upcut End Mill, 0.2362 in deep, following the model's depth
 Added toolpath “Bore holes Ø0.3937 in (vertex) × 0.3937 in”: holes bored on a helix with T1 1/4" Upcut End Mill, 0.3937 in deep, following the model's depth
-Added toolpath “Bore holes Ø0.3150 in (vertex) through”: holes bored on a helix with T1 1/4" Upcut End Mill, through the material
 Added toolpath “Bore holes Ø0.4724 in (vertex) through”: holes bored on a helix with T1 1/4" Upcut End Mill, through the material
 [warning] Not drilled: the opening at (14.3622, 9.0000), about Ø0.3937 in: it has 6 sides; pocket its floor instead.
 [warning] Not drilled: the opening at (15.5760, 9.0000), about Ø0.2767 in: it isn't round.
-[warning] Holes at the vertex size cut the facets' corners away, up to 0.0040 in into the model: the gouge check refuses any deeper than 0.0004 in.
+[warning] Not drilled: 1 hole Ø0.5512 in (vertex) × 0.2362 in: at the vertex size the facets are coarse enough that the cut goes up to 0.00046 in into them, more than the 0.00039 in the gouge check allows. Use --hole-size inscribed.
+[warning] Not drilled: 2 holes Ø0.3150 in (vertex) through: at the vertex size the facets are coarse enough that the cut goes up to 0.00048 in into them, more than the 0.00039 in the gouge check allows. Use --hole-size inscribed.
 [warning] Not drilled: 1 hole Ø0.2362 in (vertex) through: no bit fits a 0.2343 in hole (T1 0.2500 in). Add a smaller bit (--drill-bit).
 No changes: every toolpath that finds its vectors by layer or kind already has them.
-Kept as chosen by hand: Hand-picked V-carve (1 vector), Bore holes Ø0.5512 in (vertex) × 0.2362 in (1 vector), Bore holes Ø0.3937 in (vertex) × 0.3937 in (1 vector), Bore holes Ø0.3150 in (vertex) through (1 vector), Bore holes Ø0.4724 in (vertex) through (1 vector)
+Kept as chosen by hand: Hand-picked V-carve (1 vector), Bore holes Ø0.3937 in (vertex) × 0.3937 in (1 vector), Bore holes Ø0.4724 in (vertex) through (1 vector)
 Wrote <out>/plate-d.nativecam (format 38)
 exit 0
