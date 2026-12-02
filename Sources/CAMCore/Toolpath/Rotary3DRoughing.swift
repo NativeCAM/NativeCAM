@@ -184,6 +184,17 @@ enum Rotary3DRoughing {
             let areas = Region.nest(Clipper.intersection(Clipper.intersection(centres, near, fill: .nonZero), [strip], fill: .nonZero))
                 .filter { $0.area > cell * cell }
             guard !areas.isEmpty else { continue }
+            // Offset rings follow each area's edge in, a stepover at a time, but where the tool rides over the model, or is
+            // lifted clear of it beside a shoulder, they cross that ground only at their ends, and the stock there is
+            // reached only from rings that can pass more than a tool's width apart: a square bar's corners stood at the
+            // table leg's shoulder, and the finish took them in one pass (#295). So Offset rings only the layer's floor,
+            // where the tool sits at the layer, and cuts the ground where it rides in lines along the blank, as Along
+            // does.
+            let floor = p.pattern == .offset
+                ? planeLoops(GridContours.loops(mask: tipF.map { $0 <= Float(rho) + 1e-4 }, columns: cols, rows: rows, origin: .zero,
+                                                cellSize: 1, field: tipF, level: Float(rho) + 1e-4, steepSlope: 2 * cell,
+                                                interpolationLimit: 0.25))
+                : []
 
             // Clear each area in the plane, at the layer (local Z = ρ − the layer above's radius, 0 at the layer above).
             var b = ToolpathBuilder(stock: stock, tool: tool, startXY: nil)
@@ -196,8 +207,24 @@ enum Rotary3DRoughing {
                 let i = remaining.indices.min { remaining[$0].outer.closestPoint(to: from).distance < remaining[$1].outer.closestPoint(to: from).distance }!
                 let area = remaining.remove(at: i)
                 let (strategy, angle) = Self.strategy(p.pattern, area: area, around: around)
-                PocketGenerator.clearCentres([area], strategy: strategy, rasterAngle: angle, stepover: stepover, tool: tool,
-                                             z: rho - above, zAbove: 0, passes: p.directionInUse, context: ctx, builder: &b)
+                // The floor two grid cells in from its contour, which can lie up to a cell into the lifted ground where the
+                // tip jumps there.
+                let onFloor = p.pattern == .offset ? Region.nest(Clipper.intersection(floor, area.loops, fill: .nonZero)) : []
+                if p.pattern == .offset, onFloor.reduce(0, { $0 + $1.area }) < area.area * 0.999 {
+                    let rings = onFloor.flatMap { $0.offset(by: -2 * cell, arcTolerance: ctx.arcTolerance) }.filter { $0.area > cell * cell }
+                    let riding = Region.nest(Clipper.difference(area.loops, minus: rings.flatMap(\.loops), fill: .nonZero))
+                        .filter { $0.area > cell * cell }
+                    PocketGenerator.clearCentres(rings, strategy: .offset, rasterAngle: 0, stepover: stepover, tool: tool,
+                                                 z: rho - above, zAbove: 0, passes: p.directionInUse, context: ctx, builder: &b)
+                    // Both ways unless a direction was chosen: one way, each line lifts and comes back, which more than
+                    // doubled the roughing's time on the table leg.
+                    PocketGenerator.clearCentres(riding, strategy: .raster, rasterAngle: 0, stepover: stepover, tool: tool,
+                                                 z: rho - above, zAbove: 0, passes: p.cutDirection == nil ? .both : p.directionInUse,
+                                                 context: ctx, builder: &b)
+                } else {
+                    PocketGenerator.clearCentres([area], strategy: strategy, rasterAngle: angle, stepover: stepover, tool: tool,
+                                                 z: rho - above, zAbove: 0, passes: p.directionInUse, context: ctx, builder: &b)
+                }
                 from = b.position.xy
             }
 
