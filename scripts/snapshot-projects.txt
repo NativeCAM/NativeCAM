@@ -18,3 +18,7 @@ Tests/CAMCoreTests/Fixtures/projects/rough3d-adaptive-v26.nativecam
 Tests/CAMCoreTests/Fixtures/projects/cut-direction-v27.nativecam
 Tests/CAMCoreTests/Fixtures/checks/mixed-checks.nativecam
 Tests/CAMCoreTests/Fixtures/checks/duplicate-names.nativecam
+Tests/CAMCoreTests/Fixtures/vcarve-detail/flat-clear.nativecam
+Tests/CAMCoreTests/Fixtures/vcarve-detail/zero-tip.nativecam
+Tests/CAMCoreTests/Fixtures/vcarve-detail/inlay.nativecam
+Tests/CAMCoreTests/Fixtures/vcarve-detail/rotary.nativecam
