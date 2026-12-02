@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out medallion: Refused: the cut round “Outline” comes within
+error: Cut out square: Refused: the cut round “Square” comes within
+warning: Cut out medallion: Chip load
+warning: Cut out square: Chip load
+warning: Rough medallion: Chip load

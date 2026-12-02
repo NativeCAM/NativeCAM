@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: The top of the material is
+warning: Drill: Chip load
+warning: Drill: Hole: hole is larger than the tool; choose Drill ▸ Method ▸ Helical bore, or use a pocket or inside profile, to size it.

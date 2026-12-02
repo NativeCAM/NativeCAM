@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Closed profile: The profile has to be an open cross-section, with its start on the rail; the one chosen is closed. Draw the profile as an open line from the rail outward.

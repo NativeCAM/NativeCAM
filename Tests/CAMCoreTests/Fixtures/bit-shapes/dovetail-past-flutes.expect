@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Too deep: 'Dovetail' is wider at its tip than above it, so it cuts in one pass at full depth: stepping down would cut into the wall above each pass. Clear the waste with an end mill first.
+warning: Too deep: 'Dovetail' plunges into uncut material at the start of
+warning: Too deep: Chip load
+warning: Too deep: Depth 16.000 mm exceeds the cutting length of Dovetail (12.700 mm), so the shank rubs below the flutes.

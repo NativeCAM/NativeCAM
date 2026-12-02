@@ -104,46 +104,12 @@ struct TravelCheckTests {
         #expect(FileManager.default.fileExists(atPath: inside.path))
     }
 
-    /// The demos and every saved fixture but those made to trip these errors: `travel` and `flute-reach` (#203). One
-    /// case each, so they run side by side (#246).
-    static let travelFreeProjects: [String] = {
-        let root = fixtures.deletingLastPathComponent().resolvingSymlinksInPath()
-        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
-        let saved = files.filter { $0.pathExtension == "nativecam" && !["travel", "flute-reach"].contains($0.deletingLastPathComponent().lastPathComponent) }
-            .map { String($0.resolvingSymlinksInPath().path.dropFirst(root.path.count + 1)) }.sorted()
-        return ["demo: sign", "demo: relief", "demo: pawn", "demo: table leg", "demo: nesting"] + saved
-    }()
-
-    static func travelFreeProject(_ name: String) -> Project? {
-        switch name {
-        case "demo: sign": return .demoSign()
-        case "demo: relief": return .demoRelief()
-        case "demo: pawn": return .demoPawn().heldAtJawFace()
-        case "demo: table leg": return .demoTableLeg().heldAtJawFace()
-        case "demo: nesting": return .demoNesting()
-        default:
-            let url = fixtures.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(name)
-            return try? Project.decode(Data(contentsOf: url))
-        }
-    }
-
     @Test func theNestingSheetsDemoIsLargerThanTheWorkAreaUntilNested() {
         // The frames and coasters demo (`demoNestingSheets`) is laid out to be nested first: as it opens its cut-out is
         // already larger than the work area by the per-toolpath check. Nested, it's the nesting-multisheet fixture.
         #expect(CAMEngine.generate(.demoNestingSheets()).issues.contains { $0.severity == .error && $0.message.contains("work area") })
-        #expect(Self.travelFreeProjects.compactMap(Self.travelFreeProject).count > 20)
     }
 
-    /// No demo or saved fixture (flat, tiled, nested, rotary, wrapped, along Y) trips the new errors.
-    @Test(arguments: travelFreeProjects)
-    func demosAndFixturesStayFreeOfTravelErrors(_ name: String) throws {
-        guard let p = Self.travelFreeProject(name) else { return }
-        let ours = ["travel.", "collet nut would hit"]
-        // Generated once: the file checks read the same job.
-        let job = CAMEngine.generate(p)
-        let jobHits = job.issues.filter { i in i.severity == .error && ours.contains { i.message.contains($0) } }.map(\.message)
-        #expect(jobHits.isEmpty, "\(name): \(jobHits)")
-        let fileHits = Self.errors(Self.checks(p, job: job)).filter { m in ours.contains { m.contains($0) } }
-        #expect(fileHits.isEmpty, "\(name): \(fileHits)")
-    }
+    // Every demo and saved fixture (flat, tiled, nested, rotary, wrapped, along Y) is checked for these errors, and any
+    // other, by the invariant sweep (`InvariantSweepTests`, #303): a fixture made to trip one lists it in its `.expect`.
 }

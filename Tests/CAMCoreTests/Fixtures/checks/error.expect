@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out sign: Uses T1 for 1/4" Upcut End Mill, but “V-carve title” just before it uses T1 for 60° V-Bit 1/2".
+error: Drill mounting holes: Uses T1 for 1/4" Upcut End Mill, but “V-carve title” just before it uses T1 for 60° V-Bit 1/2".
+error: Pocket plaque: Uses T1 for 1/4" Upcut End Mill, but “V-carve title” just before it uses T1 for 60° V-Bit 1/2".

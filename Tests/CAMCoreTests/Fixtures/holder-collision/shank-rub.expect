@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Pencil groove: The shank of
+warning: Pencil groove: "Selected vectors" needs a closed vector (such as the cut-out outline) selected with the model; using the model outline instead.
+warning: Pencil groove: Chip load
+warning: Pencil groove: Depth 20.000 mm exceeds the cutting length of 1/8" Ball Nose, 1/4" shank (12.700 mm), so the shank rubs below the flutes.

@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: V-carve sign – detail: Uses T6 for 1/4" 60° V-bit, 0.1 mm tip, but “V-carve sign” just before it uses T6 for 1" 90° V-bit, 0.8 mm flat.

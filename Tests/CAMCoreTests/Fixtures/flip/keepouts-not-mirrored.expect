@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: G-code: No post processor for this machine. [#305]
+error: Registration holes: No bit in the job fits a
+warning: Side A has nothing to cut but the registration holes. Put side A's toolpaths on side A.
+warning: Side B has nothing to cut, so Export skips it. Put toolpaths on side B, or turn two sides off.

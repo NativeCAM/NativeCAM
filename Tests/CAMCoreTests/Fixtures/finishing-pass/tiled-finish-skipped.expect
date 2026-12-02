@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out: Finishing passes aren't cut on tiled jobs yet: the finishing pass was skipped, so the wall is cut to size by the roughing passes.

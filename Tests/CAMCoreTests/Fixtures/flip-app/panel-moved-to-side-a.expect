@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out: The collet nut
+warning: Cut out: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Holes: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+warning: Recess: A clamp is as tall as the safe Z; raise Safe Z above the clamps.

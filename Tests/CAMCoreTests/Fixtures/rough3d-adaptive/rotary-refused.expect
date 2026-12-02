@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Rough dish: 3D Roughing and 3D Finishing cut flat sheets: on rotary stock, use 3D Rotary Roughing and Finishing.
+warning: Rough dish @ 0°: Adaptive

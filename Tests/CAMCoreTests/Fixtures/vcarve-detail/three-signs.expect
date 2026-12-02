@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Sign A – flat clearing: Chip load
+warning: Sign B – flat clearing: Chip load
+warning: Sign C – flat clearing: Chip load

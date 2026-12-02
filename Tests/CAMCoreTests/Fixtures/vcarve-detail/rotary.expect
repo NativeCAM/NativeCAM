@@ -1,0 +1,7 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Enter Held in chuck (Job Setup ▸ Rotary blank): how much of the blank's
+error: The material is a rotary blank, but the machine has no rotary axis set up.
+error: V-carve sign @ 0°: A detail V-bit can't be used on rotary stock yet
+error: V-carve sign @ 0°: Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter inside the blank's length, clear of the chuck jaws.
+warning: G-code: This file turns a rotary A axis, but the machine has no rotary axis set up.
+warning: V-carve sign @ 0°: Reaches 30.466 mm from the top line of the round blank, where its surface is 25.000 mm lower, so cuts there are that much shallower than set, and the carve is narrower than drawn.

@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Registration holes: The registration holes only fit where a board turned the wrong way would also go onto the dowels: the waste along the edges is free only at places that mirror each other. Leave more waste along the edges, or place the holes by hand where a wrong turn misses them.
+warning: Cut out: Side A: cuts its part out on tabs, so side B machines “Back pocket” with the part held only by its tabs. Side B is cut with the part on its tabs.

@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Rest valley: “Finish valley”, one of its references, is turned off, so this job doesn't cut it. This rest pass still assumes it was cut first: turn it on, or make sure it was cut before.

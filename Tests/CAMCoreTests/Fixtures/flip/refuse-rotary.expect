@@ -1,0 +1,16 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Chamfer top edge @ 0°: Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter inside the blank's length, clear of the chuck jaws.
+error: Cut out side @ 0°: Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter inside the blank's length, clear of the chuck jaws.
+error: Cut out side @ 0°: Refused: the cut round “Side outline (back)” comes within
+error: Hinge cup @ 0°: Helical boring isn't available on a rotary job: its helix is about Z. Choose Drill ▸ Method ▸ Plunge.
+error: Shelf pins @ 0°: Cuts past an end of the blank, where the chuck or tailstock is. Keep the cutter inside the blank's length, clear of the chuck jaws.
+error: The material is a rotary blank, but the machine has no rotary axis set up.
+error: Two sides can't be combined with a rotary blank: the blank turns on the axis rather than over onto dowels. Turn two sides off, or use flat stock.
+warning: Chamfer top edge @ 0°: Reaches 9.2500 in from the top line of the round blank, where its surface is 1.0000 in lower, so cuts there are that much shallower than set.
+warning: Chamfer top edge @ 0°: Toolpath extends beyond the material edges.
+warning: Cut out side @ 0°: Reaches 9.2500 in from the top line of the round blank, where its surface is 1.0000 in lower, so cuts there are that much shallower than set.
+warning: Cut out side @ 0°: Toolpath extends beyond the material edges.
+warning: G-code: This file turns a rotary A axis, but the machine has no rotary axis set up.
+warning: Hinge cup @ 0°: Toolpath is empty.
+warning: Shelf pins @ 0°: Reaches 7.1250 in from the top line of the round blank, where its surface is 1.0000 in lower, so cuts there are that much shallower than set.
+warning: Shelf pins @ 0°: Toolpath extends beyond the material edges.

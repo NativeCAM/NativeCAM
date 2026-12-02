@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out on side A: Side A: cuts its part free, but side B still machines “Side outline (back)” and
+warning: Chamfer top edge: Side A: “Cut out on side A” cuts outside the same shapes, where this bevel lies, so it cuts the bevel away. To bevel the part it cuts out, set Side to Inside and Vector to Bottom edge.

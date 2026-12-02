@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Tight curve: The rail turns tighter than the profile is wide: where it turns toward the profile the surface would fold over itself, so the profile is cut back there (to

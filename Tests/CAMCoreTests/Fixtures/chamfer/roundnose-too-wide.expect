@@ -1,0 +1,2 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Too wide: '1" roundover''s profile reaches 0.2500 in into the edge at most, so a chamfer 0.3125 in wide needs more of the profile than the bit has.

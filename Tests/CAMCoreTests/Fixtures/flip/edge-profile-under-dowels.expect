@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Cut out side: Side B: meets through the board at
+error: Registration holes: There's no room in the waste for the registration holes:
+warning: Chamfer board edge: Side B: cuts at the board's edge. Side B lines up on the dowels, not the board's edges, so when the board isn't exactly its nominal size the edge here is off by half the difference. Cut edge features on side A, or measure the board.
+warning: Cut out side: Side B: comes within
