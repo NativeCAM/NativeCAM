@@ -1083,6 +1083,11 @@ final class Workspace {
                    let large = p.clearanceTool, tp.tool.isSameBit(as: large), !tp.tool.isSameBit(as: project.operations[k].tool) {
                     color = SIMD4(color.x + (1 - color.x) * 0.55, color.y + (1 - color.y) * 0.55, color.z + (1 - color.z) * 0.55, color.w)
                 }
+                // A V-carve's detail pass (the finer V-bit) in a darker shade, so it shows where it sharpens.
+                if let k = opIndex[tp.sourceOperationID], let detail = project.operations[k].detailTool,
+                   tp.tool.isSameBit(as: detail), !tp.tool.isSameBit(as: project.operations[k].tool) {
+                    color = SIMD4(color.x * 0.55, color.y * 0.55, color.z * 0.55, color.w)
+                }
                 let highlight = selectedOperationID == tp.sourceOperationID
                 if dimmed { color.w = 0.35 } else if !highlight && selectedOperationID != nil { color.w = 0.45 }
                 let rapid = SIMD4<Float>(1, 0.3, 0.3, dimmed ? 0.2 : 0.55)

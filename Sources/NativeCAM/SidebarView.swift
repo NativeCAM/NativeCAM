@@ -210,8 +210,10 @@ struct SidebarView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(op.name).foregroundStyle(op.enabled ? .primary : .secondary)
-                        // A clearance tool cuts first: "T10, then T2 1/8" Upcut End Mill".
-                        Text("\(op.clearanceTool.map { "T\($0.number), then " } ?? "")T\(op.tool.number) \(op.tool.name)")
+                        // A clearance tool cuts first and a detail V-bit last: "T10, then T2 1/8" Upcut End Mill",
+                        // "T6 90° V-bit, then T7".
+                        Text("\(op.clearanceTool.map { "T\($0.number), then " } ?? "")T\(op.tool.number) \(op.tool.name)"
+                             + (op.detailTool.map { ", then T\($0.number)" } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } icon: { Image(systemName: icon(for: op.kind)) }
@@ -283,7 +285,7 @@ struct SidebarView: View {
     private func groupSummary(_ members: [CAMOperation]) -> String {
         var tools: [Int] = []
         for op in members where op.enabled {
-            for t in [op.clearanceTool?.number, op.tool.number].compactMap({ $0 }) where !tools.contains(t) { tools.append(t) }
+            for t in op.toolsInCutOrder.map(\.number) where !tools.contains(t) { tools.append(t) }
         }
         let ids = Set(members.filter(\.enabled).map(\.id))
         var seconds = 0.0

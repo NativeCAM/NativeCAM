@@ -37,6 +37,16 @@ public struct ToolLibrary: Codable, Sendable, Hashable {
         return larger.min { abs($0.diameter - $1.diameter) > 1e-6 ? $0.diameter > $1.diameter : before($0, $1) }
     }
 
+    /// The bits that can be a V-carve's detail V-bit (#177) under `main`: the V-bits and engraving bits no blunter than it
+    /// (an included angle up to `main`'s), in library order, without `main` itself. A blunter bit's cone would cut past
+    /// the main bit's walls, which the engine refuses; a bit no finer at the tip is listed, and the help line says it has
+    /// nothing to cut. Empty when `main` isn't a V-bit or engraving bit.
+    public func detailCandidates(for main: Tool) -> [Tool] {
+        guard main.shape.isTapered else { return [] }
+        return tools.filter { $0.shape.isTapered && $0.includedAngle <= main.includedAngle + 0.01
+            && !$0.isSameBit(as: main) }
+    }
+
     /// A typical bit of `shape` to start a new tool from: the starter library's, or for a shape it has none of, a
     /// common size (a 1/32" tip radius, 1.79° per side tapered ball nose; a 1/4" roundover with a 1/2" pilot; a 1/2",
     /// 14° dovetail), all on 1/4" shanks. Their feeds and speeds put the chip load inside the chart for plywood (at the
