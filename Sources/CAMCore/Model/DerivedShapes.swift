@@ -420,7 +420,7 @@ public extension Project {
     /// The name and layer of a derived shape.
     static func derivedName(_ feature: DerivedFeature.Feature, model: DesignShape, units u: LengthUnit) -> (name: String, layer: String) {
         guard let spec = model.modelSpec, let h = feature.height else { return ("\(model.name) outline", "From model · Outline") }
-        let depth = "\(u.format(-spec.designZ(height: h) + 0)) \(u.symbol)"
+        let depth = "\(u.format(-spec.designZ(height: h))) \(u.symbol)"
         switch feature {
         case .section: return ("\(model.name) section \(depth) down", "From model · Section \(depth)")
         case .floor: return ("\(model.name) floor \(depth) down", "From model · Floor \(depth)")
@@ -445,7 +445,7 @@ public extension Project {
         guard let model = shape(id: modelID), let spec = model.modelSpec, spec.rotary == nil,
               let found = ModelFeatures.analyse(model, settings: FromModelSettings(clearance: request.clearance)) else { return result }
         let u = displayUnits
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         var features: [DerivedFeature.Feature] = request.outline ? [.outline] : []
         for d in request.sliceDepths {
             let h = spec.height(designZ: -d)
@@ -612,7 +612,7 @@ public extension Project {
                     let into = (holes.map { ($0.vertexDiameter - $0.inscribedDiameter) / 2 }.max() ?? 0) - (f.clearance + allowance)
                         + (bit.map { DerivedModelCheck.between($0) } ?? 0)
                     if bit != nil, into > DerivedModelCheck.errorTolerance {
-                        let fine = { (mm: Double) in "\(u.format(mm + 0, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
+                        let fine = { (mm: Double) in "\(u.format(mm, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
                         result.warnings.append("Not drilled: \(count == 1 ? "1 hole" : "\(count) holes") \(label.replacingOccurrences(of: "holes ", with: "")):"
                                                + " at the vertex size the facets are coarse enough that the cut goes up to \(fine(into)) into"
                                                + " them, more than the \(fine(DerivedModelCheck.errorTolerance)) the gouge check allows. Use"

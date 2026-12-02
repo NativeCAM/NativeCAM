@@ -174,7 +174,7 @@ public enum CAMEngine {
                                 + " model can't be moved on its own. Move the model instead."))
         }
         let u = project.displayUnits
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         for d in depthsPutBack {
             out.append(JobIssue(.info, "Its depth follows the 3D model's, so it was put back from \(len(d.was)) to \(len(d.now)): turn off"
                                 + " following the model to set another depth.", operation: d.name))
