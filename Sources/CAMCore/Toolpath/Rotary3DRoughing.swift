@@ -76,7 +76,7 @@ enum Rotary3DRoughing {
 
         // How much of the blank: the model's length, keeping the cutter clear of the jaw face and inside the blank's end.
         let R = tool.radius, face = blank.jawFace
-        let x0 = p.startX ?? max(cutter.minX, face + R)
+        let x0 = p.startX ?? max(cutter.minX, blank.firstCutterCentre(toolRadius: R))
         let x1 = p.endX ?? min(cutter.maxX, blank.length - R)
         guard x1 > x0 + 1e-6 else {
             return stop(warnings + ["The roughing's start and end along the blank leave nothing to cut between them."])
@@ -355,7 +355,11 @@ enum Rotary3DRoughing {
         guard degrees > 1e-9 else { return feed }
         let pieces = Double(max(1, Int((degrees / RotaryWrap.maxTurnPerMove - 1e-12).rounded(.up))))
         let length = RotaryWrap.tipLength(x0: a.x, r0: a.r, degrees0: 0, x1: b.x, r1: b.r, degrees1: degrees) / pieces
-        let written = (degrees / pieces) / (degrees / pieces + 0.002) * max(0, 1 - 0.008 / max(length, 1e-9))
+        // A move so short that its written length could round to almost nothing (a few thousandths of a millimetre,
+        // riding over the model) isn't timed from that: the post caps its inverse time itself
+        // (`RotaryWrap.inverseTime`). Taking the factor to 0 there gave it the 1 mm/min floor, which a move the post
+        // then wrote without a turn gave as F0.0 in inches (#289).
+        let written = (degrees / pieces) / (degrees / pieces + 0.002) * max(0.5, 1 - 0.008 / max(length, 1e-9))
         let limit = Rotary3DGenerator.clampFeed(feed / max(written, 1e-9), from: a, to: b, turnSpeed: turnSpeed) * written
         return limit < feed ? max(1, limit.rounded(.down)) : feed
     }
