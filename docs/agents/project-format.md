@@ -103,7 +103,7 @@ What raises it, from the code:
 | 32 | A machine `layout` (spindle, clearances, gantry and Z heights), the rotary's `fixtures`, or a tool's `holder`, `overallLength` or `minimumGrip` (the collision checks) |
 | 33 | Two sides: a `flip` setup, or any shape or toolpath with `"side": "b"` |
 | 34 | A rotary blank's `chuckGrip` (Held in chuck) above 0 |
-| 35 | A `turning` toolpath (Turned Profile) |
+| 36 | A `turning` toolpath (Turned Profile) |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -443,7 +443,7 @@ Turns the blank round. It needs no shapes (`shapeIDs` can be `[]`). `method` (`r
 
 Rough and finish a model laid along the rotary axis, all the way round. `rotaryRough` requires `pattern` (`auto`, `around`, `along`, `offset`), `allowance` (0.508 in the app) and `sampleSpacing` (0.5). `stepdown`, `stepoverFraction`, `startX`, `endX` and `cutDirection` are optional. `rotaryFinish` requires `pattern` (`spiral`, `rings`, `lines`), `stepoverFraction`, `allowance` and `sampleSpacing` (0.25). `startX`, `endX`, `angleStep`, `passDepth`, `layerStepoverFraction` (0.4) and `cutDirection` are optional. See [`examples/Demo Pawn.nativecam`](../../examples/) and `Demo Table Leg.nativecam`.
 
-**`turning`** (Turned Profile, format 35): a half-profile turned on the rotary. `profileID` (the open vector drawn along the blank, its height above sheet Y = `stock.height / 2` the radius) and `finish` (a `rotaryFinish` object; its `startX` and `endX` are ignored) are required. `roughing` (`{"tool": {…}, "params": {…rotaryRough…}}`), `chuckClearance` and `tailstockClearance` (mm, 12.7 when absent) are optional. The operation's `shapeIDs` holds the profile and its `tool` is the finishing bit (a ball nose or an end mill). It needs `stock.rotary.chuckGrip`. See `Tests/CAMCoreTests/Fixtures/turned-profile/baluster-round.nativecam`.
+**`turning`** (Turned Profile, format 36): a half-profile turned on the rotary. `profileID` (the open vector drawn along the blank, its height above sheet Y = `stock.height / 2` the radius) and `finish` (a `rotaryFinish` object; its `startX` and `endX` are ignored) are required. `roughing` (`{"tool": {…}, "params": {…rotaryRough…}}`), `chuckClearance` and `tailstockClearance` (mm, 12.7 when absent) are optional. The operation's `shapeIDs` holds the profile and its `tool` is the finishing bit (a ball nose or an end mill). It needs `stock.rotary.chuckGrip`. See `Tests/CAMCoreTests/Fixtures/turned-profile/baluster-round.nativecam`.
 
 ### chamfer
 

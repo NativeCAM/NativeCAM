@@ -3,7 +3,7 @@ import Foundation
 /// A Turned Profile (#176): an open vector drawn along a rotary blank in the side view, its height above the blank's
 /// centreline the radius, turned into a surface of revolution and cut with the existing 3D rotary roughing (optional,
 /// its own end mill) and 3D rotary finishing (the operation's bit), as a moulding is cut with the 3D strategies.
-/// Format 35.
+/// Format 36.
 ///
 /// Outside the profile's ends the blank is left whole, as stubs for the chuck's jaws and the tailstock's live centre.
 /// The cutter keeps `chuckClearance` from the jaw face (`RotaryStock.jawFace`) and `tailstockClearance` from the blank's
@@ -31,7 +31,7 @@ public struct TurningParams: Hashable, Codable, Sendable {
     }
 
     /// The project file format a turning needs: an older build can't read it.
-    public static let formatVersion = 35
+    public static let formatVersion = 36
 
     /// Each end's clearance when none is set: half an inch, as a model is fitted to the blank
     /// (`RotaryPlacement.endClearance`).

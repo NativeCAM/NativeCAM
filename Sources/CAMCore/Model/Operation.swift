@@ -1897,7 +1897,7 @@ public enum OperationKind: Hashable, Codable, Sendable {
     /// Format 22.
     case moulding(MouldingParams)
     /// Rotary jobs: a half-profile drawn along the blank, turned into a surface of revolution and cut with 3D rotary
-    /// roughing and finishing (#176). Format 35.
+    /// roughing and finishing (#176). Format 36.
     case turning(TurningParams)
 
     public var label: String {

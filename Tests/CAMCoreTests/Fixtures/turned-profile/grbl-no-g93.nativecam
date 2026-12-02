@@ -1,6 +1,6 @@
 {
   "displayUnits" : "inch",
-  "formatVersion" : 35,
+  "formatVersion" : 36,
   "machine" : {
     "arcFitTolerance" : 0.01,
     "controller" : {

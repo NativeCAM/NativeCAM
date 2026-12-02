@@ -12,4 +12,4 @@ A half-profile drawn along a rotary blank, turned into a surface of revolution a
 | `baluster-profile-mm-no-units.dxf` | The mm drawing with no unit: read as inches, refused as bigger than the blank, naming the unit |
 | `crosses-axis`, `touches-axis`, `doubles-back`, `bigger-than-blank`, `corners-only-square-bar`, `longer-than-blank`, `inside-chuck-clearance`, `inside-tailstock-clearance`, `grip-unset`, `closed-profile`, `two-profiles`, `shorter-than-bit`, `grbl-no-g93` (`.nativecam`) | One refusal each: an error, nothing cut, `post` refuses |
 
-Also `projects/turned-profile-v35.nativecam` with `golden/decoded-turned-profile-v35.tap` (format 35).
+Also `projects/turned-profile-v36.nativecam` with `golden/decoded-turned-profile-v36.tap` (format 36).

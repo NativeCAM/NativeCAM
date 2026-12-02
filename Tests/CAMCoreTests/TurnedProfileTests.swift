@@ -597,14 +597,14 @@ struct TurnedProfileTests {
     // MARK: Format
 
     @Test func aSavedTurningRoundTripsAndRaisesTheFormat() throws {
-        let p = try GoldenPostTests.savedProject("turned-profile-v35", make: Self.baluster)
-        #expect(p.formatVersion == 35)
+        let p = try GoldenPostTests.savedProject("turned-profile-v36", make: Self.baluster)
+        #expect(p.formatVersion == 36)
         #expect(p == Self.baluster())
         #expect(try Project.decode(p.encoded()) == p)
         let job = CAMEngine.generate(p)
         #expect(Self.errors(job).isEmpty, "\(job.issues.map(\.message))")
-        try GoldenPostTests.check(GoldenPostTests.post(p, job.toolpaths), golden: "decoded-turned-profile-v35")
-        #expect(Project.currentFormatVersion >= 35)
+        try GoldenPostTests.check(GoldenPostTests.post(p, job.toolpaths), golden: "decoded-turned-profile-v36")
+        #expect(Project.currentFormatVersion >= 36)
     }
 
     @Test func theSetupSheetDescribesTheTurnedPart() throws {
