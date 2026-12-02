@@ -405,6 +405,18 @@ A raster's rows are a stepover apart in plan, so on a slope they're farther apar
 - **Checks** measures how far each point of the surface is from the nearest pass, and warns where passes are farther apart than the stepover (the scallop there over 1.5× what the stepover leaves on the flat: at sharp corners of a constant scallop's boundary, on slopes a plain spiral crosses, or between spokes far from a radial's centre), where they leave gaps the bit doesn't reach, and when they bunch up and take longer than they need. The run time comes from the planner, like any toolpath's. On the demo relief a 1/4" ball's constant scallop works out in about half a second and runs a little quicker than its raster at the same stepover; its spiral takes about 3:40 and its radial about 8:20, against the raster's 4:50.
 - Projects with any of them are saved as format 21, which older builds refuse to open.
 
+## 2.5D toolpaths from a 3D model
+
+A part drawn in CAD, such as a table apron with mortises or a cabinet side with dados and shelf-pin holes, can be cut with ordinary 2.5D toolpaths made from its 3D model. Import the model at its true size (`nativecam-cli import --true-size`, or **Place at True Size** in the dialog), select it, and choose **Toolpaths ▸ 2.5D from 3D Model…** (or **2.5D from 3D Model…** in the model's inspector).
+
+![2.5D from 3D Model](images/from-model-sheet.png)
+
+- **What it makes.** The model's outline with a cut-out round it, each flat floor with a pocket to its depth, and its round holes with a drill for each size and depth. A hole is drilled with the drill when it fits within 5% under, bored on a helix with the bit when it's at least 1.05 × the bit, or listed and left out when no bit fits. You can also ask for slices at depths below the material top, which are the areas a profile round a part's top can cut, and the true cross-section at each, for reference. **What Create makes** lists the shapes and toolpaths, and every warning, before anything changes. The toolpaths go in one group.
+- **They follow the model.** The shapes are worked out from the model again whenever it moves, turns, scales or changes depth, and so are the toolpaths' depths. Their names follow the depth too. A shape made from a model can't be moved on its own: its inspector says what it follows, with **Select Model**. A pocket's or a drill's depth shows a **Follows the 3D model's depth** switch, which you can turn off to set your own depth.
+- **Nothing cuts into the model.** Every cut keeps a clearance from the model (0.01 mm by default). It is grown by the machine's arc tolerances too, so a part cut round its outline comes out up to 0.025 mm over-size, and pockets and holes up to that much under-size. Every toolpath on these shapes is checked against the model's triangles with the bit's real shape when it's generated. One that cuts more than 0.01 mm into it is an error, and the file isn't written. Chamfers and edge profiles aren't checked, since shaping the part's edge is their job.
+- **Holes** are cut at the size inside the facets (**Inscribed**) unless you choose **Vertex**, the size the CAD drew. Vertex cuts the facets' corners away, so hole groups whose facets are too coarse for the check are left out, with a note to use Inscribed.
+- **What's left.** Pockets keep the bit's radius in inside corners. A floor too narrow for the bit gets no pocket. Floors that aren't quite flat, drafted walls and flat areas that face down are left standing, and the dialog says so.
+
 ## Mouldings
 
 Picture frames, trim, mouldings and raised panels are a profile swept along a path. **Add Toolpath ▸ Moulding** makes the 3D surface from two vectors and cuts it with the 3D toolpaths, so there's no model to build first.

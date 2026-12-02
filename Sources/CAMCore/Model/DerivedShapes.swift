@@ -129,10 +129,10 @@ extension DerivedFeature {
             // As a region: loops the mesh's internal walls split it into are merged.
             made = Clipper.union(ModelFeatures.crossSection(corners, at: spec.designZ(height: h)).loops, fill: .evenOdd)
         case let .floor(h):
-            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance + allowance))
+            let f = FeaturesCache.shared.features(key, corners: corners, clearance: clearance + allowance)
             made = Self.floorLoops(f, z: spec.designZ(height: h))
         case let .holes(b, d, through, size):
-            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance))
+            let f = FeaturesCache.shared.features(key, corners: corners, clearance: clearance)
             made = Self.holes(f, bottom: spec.designZ(height: b), diameter: d * model.scale, through: through, size: size).map {
                 let r = d * model.scale / 2 - clearance - allowance
                 return Polyline(Curves.circle(center: $0.centre, radius: max(r, 0), tolerance: 0.0005), closed: true)
@@ -166,6 +166,34 @@ extension DerivedFeature {
     static func grown(_ loops: [Polyline], by d: Double) -> [Polyline] {
         guard !loops.isEmpty else { return [] }
         return d > 0 ? Clipper.offset(loops, delta: d, join: .round, arcTolerance: 0.001) : loops
+    }
+}
+
+/// A model's analysis (`ModelFeatures`) already worked out, by its placement and the clearance: every floor and hole
+/// group of one model shares it, so working them out (and the app's preview) analyses the model once.
+final class FeaturesCache: @unchecked Sendable {
+    struct Key: Hashable {
+        var spec: ModelSpec
+        var position: Vec2
+        var rotation: Double
+        var scale: Double
+        var clearance: Double
+    }
+
+    static let shared = FeaturesCache()
+    private let lock = NSLock()
+    private var entries: [Key: ModelFeatures] = [:]
+
+    func features(_ k: DerivedCache.Key, corners: [SIMD3<Double>], clearance: Double) -> ModelFeatures {
+        let key = Key(spec: k.spec, position: k.position, rotation: k.rotation, scale: k.scale, clearance: clearance)
+        lock.lock()
+        if let hit = entries[key] { lock.unlock(); return hit }
+        lock.unlock()
+        let made = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance))
+        lock.lock(); defer { lock.unlock() }
+        if entries.count > 16 { entries.removeAll() }
+        entries[key] = made
+        return made
     }
 }
 
@@ -660,6 +688,8 @@ public struct DepthPutBack: Hashable, Sendable {
     /// The depth it was set to, and the model's, mm below the material top.
     public var was: Double
     public var now: Double
+    /// The model changed depth (its derived shapes were renamed for the new depth), rather than the depth being set by hand.
+    public var modelMoved: Bool = false
 
     /// The followsModel toolpaths whose depth differs between `old` and `new` (the same project, refreshed).
     static func changes(from old: Project, to new: Project) -> [DepthPutBack] {
@@ -673,7 +703,55 @@ public struct DepthPutBack: Hashable, Sendable {
         return new.operations.compactMap { op in
             guard op.followsModel, let now = depth(op), let before = old.operations.first(where: { $0.id == op.id }),
                   let was = depth(before), abs(was - now) > 1e-6 else { return nil }
-            return DepthPutBack(name: op.name, was: was, now: now)
+            let moved = op.shapeIDs.contains { id in old.shape(id: id).map { $0.name != new.shape(id: id)?.name } ?? false }
+            return DepthPutBack(name: op.name, was: was, now: now, modelMoved: moved)
         }
+    }
+}
+
+public extension Project {
+    /// Places a flat 3D model at its true size (#180): scale 1, carved to its own height from the material top, as
+    /// `import --true-size` places one. Its derived shapes follow on the next refresh.
+    mutating func placeAtTrueSize(_ id: UUID) {
+        guard let i = shapes.firstIndex(where: { $0.id == id }), case var .model(spec) = shapes[i].kind, spec.rotary == nil else { return }
+        spec.depth = max(1e-3, spec.naturalSize.z)
+        spec.topOffset = 0
+        shapes[i].kind = .model(spec)
+        shapes[i].scale = 1
+        refreshDerived()
+    }
+
+    /// What a derived shape follows, for the inspector: "Floor 12.700 mm down of “Apron”", or nil for an ordinary shape.
+    func derivedSummary(of shape: DesignShape) -> String? {
+        guard let f = shape.derived else { return nil }
+        guard let model = sourceModel(of: shape), let spec = model.modelSpec else {
+            return "Made from a 3D model that's no longer in the job (or no longer flat): it's empty."
+        }
+        let u = displayUnits
+        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        let depth = f.feature.height.map { len(-spec.designZ(height: $0)) } ?? ""
+        let what: String = switch f.feature {
+        case .outline: "The outline"
+        case .slice: "The slice \(depth) down"
+        case .section: "The cross-section \(depth) down (for reference)"
+        case .floor: "The floor \(depth) down"
+        case let .holes(_, d, through, size):
+            "The \(size.rawValue)-size holes Ø\(len(d * model.scale))\(through ? ", through" : " × \(depth)")"
+        }
+        let clear = f.clearance > 0 ? ", kept \(len(f.clearance)) clear of it" : ""
+        return "\(what) of “\(model.name)”\(clear). It's worked out from the model, so it follows it: move or resize the model, not this."
+    }
+}
+
+public extension Project {
+    /// `deriveFromModel`, with the toolpaths it makes in one toolpath group named for the model, as the app's
+    /// 2.5D from 3D Model… makes them (#180).
+    @discardableResult
+    mutating func deriveFromModelGrouped(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
+        let result = deriveFromModel(modelID, request)
+        if result.operations.count > 1, let name = shape(id: modelID)?.name {
+            _ = groupOperations(Set(result.operations), name: "From \(name)")
+        }
+        return result
     }
 }

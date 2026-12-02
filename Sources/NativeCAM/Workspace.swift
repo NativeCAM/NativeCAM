@@ -44,6 +44,8 @@ final class Workspace {
     private(set) var side: FlipSide = .a
     /// Add Toolpath ▸ Inlay…, waiting in its sheet (any of the add-toolpath menus can ask for it).
     var inlayRequest: InlayRequest?
+    /// Toolpaths ▸ 2.5D from 3D Model… (or the model inspector's button), waiting in a sheet (#180).
+    var fromModelRequest: FromModelRequest?
     /// File ▸ Export Restart… or Restart Here…: the restart sheet, preset to a point.
     var restartPreset: RestartPreset?
     /// Export Group… or Export Selected Toolpaths…, waiting for the window to run it.

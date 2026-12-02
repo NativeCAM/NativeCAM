@@ -140,6 +140,15 @@ struct ContentView: View {
         .sheet(item: $nesting) { request in
             NestPartsSheet(session: request.session) { applied in finishNesting(applied) }
         }
+        .sheet(item: $workspace.fromModelRequest) { request in
+            FromModelSheet(project: project, model: request.model, tools: library.tools, onCreate: { r in
+                // One document change: the shapes and toolpaths, in one toolpath group, so a single ⌘Z takes them away.
+                var p = document.project
+                let result = p.deriveFromModelGrouped(request.model, r)
+                document.project = p
+                if let first = result.operations.first { workspace.selection = [.operation(first)] }
+            }, onTrueSize: { document.project.placeAtTrueSize(request.model) })
+        }
         .sheet(item: $workspace.inlayRequest) { request in
             InlaySheet(project: project, selection: request.selection, tools: library.tools) { settings in
                 // One document change, so a single ⌘Z takes both sides away.
@@ -243,6 +252,8 @@ struct ContentView: View {
             optimizeOrder: optimizeOrder,
             nestParts: nestParts,
             canNest: !project.shapes.isEmpty && !workspace.isSimulating,
+            fromModel: { if let m = fromModelTarget { workspace.fromModelRequest = FromModelRequest(model: m) } },
+            canFromModel: fromModelTarget != nil && !workspace.isSimulating,
             saveTemplate: saveTemplate,
             applyTemplate: applyTemplate,
             chooseTemplate: chooseTemplate,
@@ -373,6 +384,18 @@ struct ContentView: View {
             }
         }
         document.project.machine = machine
+    }
+
+    /// The flat 3D model 2.5D from 3D Model… works on: the one selected (or the one a selected derived shape follows), or
+    /// the job's only flat model.
+    private var fromModelTarget: UUID? {
+        let flat = project.shapes.filter { $0.modelSpec.map { $0.rotary == nil } ?? false }
+        for id in workspace.selectedShapeIDs {
+            guard let s = project.shape(id: id) else { continue }
+            if flat.contains(where: { $0.id == s.id }) { return s.id }
+            if let m = project.sourceModel(of: s) { return m.id }
+        }
+        return flat.count == 1 ? flat[0].id : nil
     }
 
     private func nestParts() {
