@@ -17,3 +17,6 @@ warning: Rough medallion: Chip load
 warning: Star – flat clearing: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
 warning: Star – flat clearing: Chip load
 warning: Star: A clamp is as tall as the safe Z; raise Safe Z above the clamps.
+# The band round the medallion, between the model and its boundary, is too narrow for the bit at every layer, so the finish takes it (#365; older than #357).
+warning: Rough medallion: doesn't fit at every layer
+warning: Finish medallion: This finish cuts up to
