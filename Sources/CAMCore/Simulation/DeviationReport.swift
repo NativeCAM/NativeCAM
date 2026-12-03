@@ -5,8 +5,12 @@ import Foundation
 public struct DeviationReport: Sendable, Codable, Equatable {
     public struct Spot: Sendable, Codable, Equatable {
         public var kind: String
+        /// Design X; on a rotary job (#250), X along the blank as the G-code gives it.
         public var x: Double
+        /// Design Y; on a rotary job, the unrolled sheet's Y.
         public var y: Double
+        /// On a rotary job, the angle round the blank, degrees (−180…180, A0 at the top); nil (left out) on a flat job.
+        public var a: Double? = nil
         /// Slope-corrected deviation at the worst cell, mm (+ left, − gouge). A gouge is at least this deep.
         public var deviation: Double
         public var area: Double
@@ -33,6 +37,14 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// Compared cells judged against the 2.5D design (profiles, pockets, holes, V-carves, prisms, chamfers, edge profiles, flutes), gouges only; nil (left out of the JSON)
     /// when there are none.
     public var design: Int?
+    /// On a rotary job (#250): rays not compared because the axis isn't inside the model there, cells near a 3D
+    /// toolpath's model ends, and cells in the chuck's jaws; nil (left out) on a flat job.
+    public var hidden: Int?
+    public var nearEnds: Int?
+    public var jaws: Int?
+    /// On a rotary job, indexed-face toolpaths whose cuts weren't compared (they're on the faces' own grids); nil
+    /// (left out) when there are none or on a flat job.
+    public var indexedToolpaths: Int?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
     public var bands: [Int]
     public var gougeClusters: Int
@@ -45,14 +57,22 @@ public struct DeviationReport: Sendable, Codable, Equatable {
 
     public init(map: DeviationMap, target: DeviationTarget, toleranceFloor: Double, toolpaths: [Toolpath], lines: [[Int]]? = nil) {
         let s = map.summary()
-        let attribution = CutAttribution(toolpaths: toolpaths, lines: lines)
+        let radial = target.radial
+        let attribution = CutAttribution(toolpaths: toolpaths, lines: lines,
+                                         wrap: radial.map { ($0.centerY, 2 * .pi * $0.radius) })
         func r(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
         func spot(_ p: DeviationMap.Spot) -> Spot {
             let hit = attribution.deepest(at: p.point)
-            return Spot(kind: p.gouge ? "gouge" : "left", x: r(p.point.x), y: r(p.point.y), deviation: r(p.value), area: r(p.area),
+            return Spot(kind: p.gouge ? "gouge" : "left", x: r(radial?.along(p.point.x) ?? p.point.x), y: r(p.point.y),
+                        a: radial.map { r($0.degrees(atY: p.point.y)) }, deviation: r(p.value), area: r(p.area),
                         cells: p.cells, steep: p.steep, toolpath: hit.map { toolpaths[$0.toolpath].name }, move: hit?.move, line: hit?.line)
         }
+        hidden = radial?.hidden
+        nearEnds = radial?.nearEnds
+        jaws = radial?.jaws
+        indexedToolpaths = radial.flatMap { $0.indexed > 0 ? $0.indexed : nil }
         switch (target.hasModel, target.against) {
+        case (false, _) where radial != nil: against = "rounding"
         case (false, _): against = "2.5D design"
         case (true, .model): against = target.designCells > 0 ? "model and 2.5D design" : "model"
         case (true, .allowance): against = target.designCells > 0 ? "model + allowance and 2.5D design" : "model + allowance"
@@ -89,6 +109,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         let design = designCells > 0 ? " and 2.5D design" : ""
         let target = switch against {
         case "2.5D design": "2.5D design (gouges only)"
+        case "rounding": "the rounding's diameter"
         case "model", "model and 2.5D design": "model\(design)"
         default: "model + \(len(allowance)) \(u.symbol) allowance\(design)"
         }
@@ -98,7 +119,8 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             "  Compared \(compared) cells: \(pct(within)) within tolerance, \(pct(left)) left, \(pct(gouged)) gouged",
         ]
         func describe(_ s: Spot) -> String {
-            var text = "\(s.deviation < 0 ? "at least " : "")\(len(abs(s.deviation))) \(u.symbol) at X \(len(s.x)) Y \(len(s.y)) \(u.symbol),"
+            let at = s.a.map { "X \(len(s.x)) \(u.symbol) A\(String(format: "%.1f", $0))°" } ?? "X \(len(s.x)) Y \(len(s.y)) \(u.symbol)"
+            var text = "\(s.deviation < 0 ? "at least " : "")\(len(abs(s.deviation))) \(u.symbol) at \(at),"
                 + " \(area(s.area)) \(u.symbol)²"
             if s.steep { text += " (steep: estimated across the surface)" }
             if let t = s.toolpath {
@@ -122,7 +144,23 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         if designCells > 0, against != "2.5D design" {
             out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's 2.5D toolpaths")
         }
-        if excludedCut > 0 { out.append("  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design") }
+        if excludedCut > 0 {
+            out.append(hidden != nil
+                ? "  Not compared: \(excludedCut) cells that wrapped 2.5D toolpaths cut by design (they aren't judged on a rotary job yet)"
+                : "  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design")
+        }
+        if let hidden, let nearEnds, let jaws {
+            var skipped: [String] = []
+            if jaws > 0 { skipped.append("\(jaws) in the chuck's jaws") }
+            if nearEnds > 0 { skipped.append("\(nearEnds) within a cutter's reach past the end of a 3D toolpath's model or a Rounding") }
+            if hidden > 0 { skipped.append("\(hidden) on rays the model doesn't close round (the axis isn't inside it there)") }
+            if !skipped.isEmpty { out.append("  Not compared: " + skipped.joined(separator: "; ")) }
+            if let n = indexedToolpaths {
+                out.append("  Not compared: what \(n) indexed-face toolpath\(n == 1 ? "" : "s") cut (the map compares the cuts made round the blank, not the faces yet)")
+            }
+            out.append("  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A "
+                + "convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.")
+        }
         return out
     }
 

@@ -1,0 +1,151 @@
+{
+  "against" : "model",
+  "allowance" : 0,
+  "bands" : [
+    0,
+    0,
+    0,
+    1019127,
+    15268,
+    17238,
+    63971
+  ],
+  "cellSize" : 0.2,
+  "compared" : 1115604,
+  "excludedCut" : 0,
+  "gougeClusters" : 0,
+  "gouged" : 0,
+  "gouges" : [
+
+  ],
+  "hidden" : 0,
+  "jaws" : 101346,
+  "left" : 96477,
+  "leftoverClusters" : 34,
+  "leftovers" : [
+    {
+      "a" : 46.241,
+      "area" : 461.399,
+      "cells" : 11536,
+      "deviation" : 7.62,
+      "kind" : "left",
+      "steep" : false,
+      "x" : 253.488,
+      "y" : 45.899
+    },
+    {
+      "a" : 85.489,
+      "area" : 464.079,
+      "cells" : 11603,
+      "deviation" : 2.54,
+      "kind" : "left",
+      "move" : 43,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 25.898,
+      "y" : 63.298
+    },
+    {
+      "a" : -0.226,
+      "area" : 532.033,
+      "cells" : 13302,
+      "deviation" : 2.243,
+      "kind" : "left",
+      "move" : 448,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 76.495,
+      "y" : 25.3
+    },
+    {
+      "a" : -89.549,
+      "area" : 482.277,
+      "cells" : 12058,
+      "deviation" : 2.056,
+      "kind" : "left",
+      "move" : 2553,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 215.689,
+      "y" : -14.298
+    },
+    {
+      "a" : 32.707,
+      "area" : 589.948,
+      "cells" : 14750,
+      "deviation" : 1.667,
+      "kind" : "left",
+      "move" : 554,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 55.096,
+      "y" : 39.899
+    },
+    {
+      "a" : -32.707,
+      "area" : 610.026,
+      "cells" : 15252,
+      "deviation" : 1.613,
+      "kind" : "left",
+      "move" : 580,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 41.497,
+      "y" : 10.901
+    },
+    {
+      "a" : -12.857,
+      "area" : 511.435,
+      "cells" : 12787,
+      "deviation" : 1.213,
+      "kind" : "left",
+      "move" : 2640,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 230.289,
+      "y" : 19.7
+    },
+    {
+      "a" : 68.797,
+      "area" : 57.835,
+      "cells" : 1446,
+      "deviation" : 0.989,
+      "kind" : "left",
+      "move" : 1705,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 56.696,
+      "y" : 55.899
+    },
+    {
+      "a" : -125.639,
+      "area" : 47.276,
+      "cells" : 1182,
+      "deviation" : 0.367,
+      "kind" : "left",
+      "move" : 1710,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 56.896,
+      "y" : -30.298
+    },
+    {
+      "a" : 177.519,
+      "area" : 3.24,
+      "cells" : 81,
+      "deviation" : 0.336,
+      "kind" : "left",
+      "move" : 1709,
+      "steep" : false,
+      "toolpath" : "Baluster",
+      "x" : 56.496,
+      "y" : 104.097
+    }
+  ],
+  "narrowest" : 0.4,
+  "nearEnds" : 0,
+  "steep" : 9576,
+  "tolerance" : 0.102,
+  "toleranceFloor" : 0.004,
+  "within" : 1019127
+}

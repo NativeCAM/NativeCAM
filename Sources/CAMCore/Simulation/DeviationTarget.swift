@@ -66,6 +66,8 @@ public struct DeviationTarget: Sendable {
     public let tools: [Tool]
     /// The 2.5D design's sloped surfaces' share of the tolerance floor (`DeviationTarget.slopeError`), mm.
     public let slopeFloor: Double
+    /// On a rotary job (#250), how the unrolled cells map back onto the blank; nil on a flat job.
+    public var radial: Radial? = nil
 
     @inlinable public func index(_ c: Int, _ r: Int) -> Int { r * columns + c }
     public func center(_ c: Int, _ r: Int) -> Vec2 { Vec2(origin.x + Double(c) * cellSize, origin.y + Double(r) * cellSize) }
@@ -78,7 +80,7 @@ public struct DeviationTarget: Sendable {
 
         public var description: String {
             switch self {
-            case .rotary: "nothing to compare: the deviation map isn't available on rotary jobs yet"
+            case .rotary: "nothing to compare: on a rotary job the deviation map compares 3D rotary toolpaths, Turned Profiles and Rounding so far, not indexed faces or wrapped 2.5D toolpaths"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
             case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no 2.5D toolpath it can judge (rounding and mouldings aren't)"
             }
@@ -88,7 +90,7 @@ public struct DeviationTarget: Sendable {
     /// Why `build` would refuse `project`, without simulating: what the app's Compare toggle says when it's disabled.
     /// Nil when there's something to compare (a model the boundary rules can't place still makes `build` refuse).
     public static func refusal(for project: Project) -> Refusal? {
-        if project.stock.rotary != nil { return .rotary }
+        if project.stock.rotary != nil { return rotaryComparable(project) ? nil : .rotary }
         if project.sheetCount > 1 { return .sheets }
         let comparable = project.operations.contains { op in
             guard op.enabled else { return false }
@@ -152,10 +154,16 @@ public struct DeviationTarget: Sendable {
     }
 
     /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
+    /// On a rotary job (#250), 3D rotary roughing's and a Turned Profile's roughing count too.
     public static func roughingAllowance(_ project: Project) -> Double? {
         project.operations.compactMap { op -> Double? in
-            guard op.enabled, case let .rough3D(p) = op.kind else { return nil }
-            return p.allowance
+            guard op.enabled else { return nil }
+            switch op.kind {
+            case let .rough3D(p): return p.allowance
+            case let .rotaryRough(p) where project.stock.rotary != nil: return p.allowance
+            case let .turning(p) where project.stock.rotary != nil: return p.roughing?.params.allowance
+            default: return nil
+            }
         }.max()
     }
 

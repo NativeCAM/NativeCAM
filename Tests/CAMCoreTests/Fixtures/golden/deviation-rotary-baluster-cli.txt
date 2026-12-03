@@ -1,0 +1,14 @@
+$ nativecam-cli sim deviation/rotary/baluster.nativecam --deviation --fail-on-gouge --deviation-report <out>/b.json --deviation-png <out>/b.png
+Simulated 6909 steps on a 1525x798 grid (0.20 mm cells) in <time>
+Rotary blank, job time 0:41:04:
+  Wrapped toolpaths: removed 246.1 cm³ all the way round (heights and PNG show the sheet unrolled)
+Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+  Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
+  Gouge: none beyond tolerance
+  Left: 34 place(s) beyond tolerance; most 0.3000 in at X 9.9798 in A46.2°, 0.715 in²
+  Steep (over 80°, estimated): 0.9% of compared cells
+  Not compared: 101346 in the chuck's jaws
+  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.
+Wrote <out>/b.png
+Wrote <out>/b.json
+exit 0

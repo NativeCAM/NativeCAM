@@ -146,7 +146,7 @@ enum DebugSnapshot {
         // Compare (#172) on a flat job it can judge (a 3D model, or a 2.5D toolpath it can judge): the finished stock coloured, from
         // above and in iso (sim-deviation.png, sim-deviation-iso.png), with the legend and the summary popover
         // (deviation-legend.png, deviation-summary.png), and the summary logged.
-        if DeviationTarget.refusal(for: project) == nil {
+        if DeviationTarget.appRefusal(for: project) == nil {
             ws.setDeviation(true, project: project)
             let until = Date().addingTimeInterval(120)
             while ws.deviation?.report == nil && ws.deviationProblem == nil && Date() < until { spin(0.05) }
