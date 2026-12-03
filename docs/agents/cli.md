@@ -379,7 +379,7 @@ On a rotary job (#250), `--deviation` compares the simulation round the blank, l
 - **Rounding:** its diameter, over the stretch its cutter's centre covers, where no model or profile is the target.
 - **Where designs overlap,** the outermost is the target, whatever the order of the toolpaths, and the blank as entered is the only limit. So a Rounding cut smaller than the model or the drawn profile, or a second profile drawn lower, shows as a gouge, named.
 - **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
-- **Wrapped profiles, pockets, drilled holes and flutes:** each is judged against its own bit's envelope round the axis, gouges only.
+- **Wrapped profiles, pockets, drilled holes and flutes:** each is judged against its own bit's envelope round the axis, gouges only. A drilled hole's design is its drawn circle, never the bit: a bit wider than the hole cuts a ring past it, a gouge, and a hole with no drawn size (a point) leaves its toolpath not compared. A flute that follows a model is never designed below the model's own surface under the bit's centre, read by the map's ray cast, whatever the generator's drop-cutter reads.
   - **How the target is built:** the bit is stamped, with the simulation's own shape, along a tip path worked out from the drawing:
     - a profile: the outline offset by the bit's radius, plus a positive allowance and a finishing pass's;
     - a pocket: the area inset by the bit's radius;

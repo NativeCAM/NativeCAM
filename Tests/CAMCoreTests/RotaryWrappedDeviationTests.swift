@@ -333,6 +333,72 @@ struct RotaryWrappedDeviationTests {
         #expect(abs(g.deviation + step) < 0.3 && g.toolpath == "Pocket", "\(g) vs \(step)")
     }
 
+    // MARK: Designs from the drawing, not the bit or the generator's surface (#381, #377)
+
+    /// The sign's two Ø3.2 mm holes drilled with its 1/4" end mill: each comes out the bit's size, and the ring past the
+    /// drawn hole is a gouge, named for the drill (#381). The target is the drawn hole, never the bit.
+    @Test func aDrillWiderThanItsHolesIsAGouge() throws {
+        let p = try Self.fixture("drill-wider-sign") {
+            var p = try Self.sign()
+            let k = try #require(p.operations.firstIndex { $0.name == "Holes" })
+            p.operations[k].tool = Self.tool(1)
+            p.name = "Wrapped sign, holes drilled with a bit wider than drawn"
+            return p
+        }
+        #expect(p.operations.first { $0.name == "Holes" }?.tool.diameter == 6.35)
+        let c = try RotaryDeviationTests.compare(p)
+        #expect(c.report.hasGouge)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.toolpath == "Holes" && g.deviation < -3, "\(g)")
+        #expect(c.report.wrappedNotJudged == nil || c.report.wrappedNotJudged?.contains("Holes") == false)
+        // The same holes drilled with a bit their size (the sign itself) compare clean (`aWrappedSignComparesClean`).
+    }
+
+    /// A drilled point (a rectangle's placement point) has no drawn size, so the drill has no design: not judged, named.
+    @Test func aDrillWithNoDrawnSizeIsLeftOutAndNamed() throws {
+        var p = try Self.sign()
+        let k = try #require(p.shapes.lastIndex { $0.name == "Hole" })
+        p.shapes[k].kind = .rectangle(width: 2, height: 2, cornerRadius: 0)
+        let c = try RotaryDeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
+        #expect(c.report.wrappedNotJudged?.contains("Holes") == true, "\(String(describing: c.report.wrappedNotJudged))")
+    }
+
+    /// The fluted leg's flutes follow the leg's model. If the generator's drop-cutter read the surface 1 mm low, the
+    /// target doesn't follow it down (#377): the map's own ray cast of the model holds it. Without that floor it would
+    /// sit about 1 mm deeper, and a toolpath cut from the same low surface would read clean.
+    @Test func aSurfaceThatReadsLowDoesntTakeTheTargetDown() throws {
+        let p = try RotaryDeviationTests.fixture("leg-flutes") { try RotaryDeviationTests.copy("flute-reach/leg-flutes-after-finish") }
+        let op = try #require(p.operations.first { if case .fluting = $0.kind { return true } else { return false } })
+        guard case let .fluting(params) = op.kind, let modelID = params.surfaceModelID else { Issue.record("not a model flute"); return }
+        guard case let .success(real) = FlutingGenerator.Surface.make(modelID: modelID, tool: op.tool, project: p, stock: p.stock) else {
+            Issue.record("no surface"); return
+        }
+        // Reading 1 mm low: Z is the radius less the sheet's, so a sheet 1 mm larger reads every point 1 mm lower.
+        let low = FlutingGenerator.Surface(name: real.name, flat: nil, rotary: real.rotary, flatProbe: nil, rotaryProbe: real.rotaryProbe,
+                                           top: real.top + 1, centreY: real.centreY)
+        let floor = try #require(DeviationTarget.wrappedModelFloor(modelID, project: p))
+        let line = try #require(p.shapes(for: op).filter { $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: 0.01) }.first)
+        func deepest(_ pieces: [FluteSweep.Piece]) -> Double { pieces.map { max($0.za, $0.zb) }.max() ?? 0 }
+        let right = DeviationTarget.fluteOnModelPieces(line, params: params, surface: real, floor: floor)
+        let held = DeviationTarget.fluteOnModelPieces(line, params: params, surface: low, floor: floor)
+        let followed = DeviationTarget.fluteOnModelPieces(line, params: params, surface: low)
+        #expect(!right.isEmpty && !held.isEmpty && !followed.isEmpty)
+        #expect(abs(deepest(held) - deepest(right)) < 0.05, "\(deepest(held)) vs \(deepest(right))")
+        #expect(deepest(followed) - deepest(right) > 0.9, "\(deepest(followed)) vs \(deepest(right))")
+        // The floor never moves a right surface's target: the drop-cutter rests on the model, at or above it.
+        let plain = DeviationTarget.fluteOnModelPieces(line, params: params, surface: real)
+        #expect(zip(plain, right).allSatisfy { abs($0.za - $1.za) < 1e-9 && abs($0.zb - $1.zb) < 1e-9 })
+        // And a toolpath cut 1 mm deeper, as one cut from that low surface would be, reads as a gouge.
+        var wrong = p
+        let k = try #require(wrong.operations.firstIndex { $0.id == op.id })
+        var deeper = params
+        deeper.depth += 1
+        wrong.operations[k].kind = .fluting(deeper)
+        let c = try RotaryDeviationTests.compare(p, toolpaths: CAMEngine.generate(wrong).toolpaths)
+        #expect(c.report.hasGouge, "\(c.report.lines(units: .mm))")
+    }
+
     // MARK: The class rule: never below the true design, but for the bit's own reach (P3)
 
     /// Beside the pocket's long wall on the small blank: within the bit's own reach round the blank at the surface

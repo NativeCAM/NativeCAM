@@ -19,7 +19,9 @@ import Foundation
 ///   the part cut into, so it's never the design. Or the line itself, cut on the line; open paths along their line. At
 ///   the cut depth;
 /// - **pocket:** the area inset by the bit's radius, round its loops, and the inset area itself at the cut depth;
-/// - **drilled hole:** a plunge at its centre, or a hole bored with a helix as a round pocket (`wrappedHoles`);
+/// - **drilled hole:** a plunge at its centre, or a hole bored with a helix as a round pocket (`wrappedHoles`). A hole
+///   drawn narrower than the bit is the drawn circle itself at the drill's depth, never the bit's (#381): the ring a
+///   wider bit cuts past it is a gouge. A hole with no drawn size (a point) has no design, so the toolpath isn't judged;
 /// - **flute:** its pieces (`flutePieces`, or `fluteOnModelPieces` following a model), ramps and all.
 ///
 /// Every toolpath is stamped on one grid, in the job's order, starting from what the other designs keep there (a turned
@@ -109,8 +111,12 @@ extension DeviationTarget {
             return (inset.map { run($0, p.depth.cutDepth) }, [(inset, p.depth.cutDepth)])
         case let .drill(p):
             var paths: [[Vec3]] = [], fills: [(loops: [Polyline], depth: Double)] = []
-            for (c, r) in wrappedHoles(shapes, params: p, tool: tool) {
-                if r - tool.radius < 1e-6 {
+            guard let holes = wrappedHoles(shapes, params: p, tool: tool) else { return nil }
+            for (c, r) in holes {
+                if r < tool.radius - 0.0125 {
+                    // Drawn narrower than the bit: the drawn hole, not the bit's (#381).
+                    fills.append(([ProtectedRegions.circle(c, radius: r, tolerance: arc).oriented(counterClockwise: true)], p.depth))
+                } else if r - tool.radius < 1e-6 {
                     paths.append([Vec3(c.x, c.y, -p.depth)])
                 } else {
                     let inset = offset([ProtectedRegions.circle(c, radius: r, tolerance: arc).oriented(counterClockwise: true)], -tool.radius)
@@ -119,7 +125,7 @@ extension DeviationTarget {
                     fills.append((inset, p.depth))
                 }
             }
-            return paths.isEmpty ? nil : (paths, fills)
+            return paths.isEmpty && fills.isEmpty ? nil : (paths, fills)
         case let .fluting(p):
             guard p.depth > 1e-6 else { return nil }
             var pieces: [FluteSweep.Piece] = []
@@ -127,7 +133,8 @@ extension DeviationTarget {
                 let vectors = shapes.filter { $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: flatten) }
                 guard case let .success(surface) = FlutingGenerator.Surface.make(modelID: modelID, tool: tool, project: project,
                                                                                 stock: project.stock) else { return nil }
-                pieces = vectors.filter { $0.count >= 2 }.flatMap { fluteOnModelPieces($0, params: p, surface: surface) }
+                let floor = wrappedModelFloor(modelID, project: project)
+                pieces = vectors.filter { $0.count >= 2 }.flatMap { fluteOnModelPieces($0, params: p, surface: surface, floor: floor) }
             } else {
                 pieces = lines.filter { $0.count >= 2 }.flatMap { flutePieces($0, params: p) }
             }
@@ -138,27 +145,47 @@ extension DeviationTarget {
         }
     }
 
+    /// The map's own reading of a wrapped model's surface, for a flute that follows it (#377): how far the model's outside
+    /// is from the axis along the ray through a point on the sheet, less the sheet's radius (the flute surface's Z), from a
+    /// ray cast of the model's triangles as the map's own model target reads them (`RotaryDropCutter`'s probe and its
+    /// `crossings`), never the generator's drop-cutter. -infinity where the ray misses the model.
+    static func wrappedModelFloor(_ modelID: UUID, project: Project) -> ((Vec2) -> Double)? {
+        guard let blank = project.stock.rotary, blank.isWrapped,
+              let model = project.shapes.first(where: { $0.id == modelID && $0.modelSpec != nil && !$0.isKeepOut }) else { return nil }
+        var tri: [Double] = []
+        model.forEachBlankTriangle { a, b, c in tri.append(contentsOf: [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]) }
+        guard let probe = RotaryDropCutter(probe: tri, angleBins: 360) else { return nil }
+        let top = blank.topRadius, centreY = project.stock.originPoint.y
+        return { q in
+            guard let outer = probe.crossings(x: q.x, angle: (q.y - centreY) / top).outer else { return -.infinity }
+            return outer - top
+        }
+    }
+
     /// The holes a Drill toolpath's drawing asks for, read from the drawing itself (not the generator's own reading, so a
-    /// bug there isn't in the target too): a circle's centre and radius, a closed path's centre and half its mean width,
-    /// anything else its placement point. Plunged, a hole is the bit's; bored with a helix, it's the drawn circle when that's
-    /// wider than the bit (a narrower hole is plunged, which leaves the bit's).
-    static func wrappedHoles(_ shapes: [DesignShape], params: DrillParams, tool: Tool) -> [(center: Vec2, radius: Double)] {
+    /// bug there isn't in the target too): a circle's centre and radius, and each closed loop of imported paths at its
+    /// centre, with its radius when it's round. Plunged, a hole is the bit's, or the drawn circle when that's narrower
+    /// (#381); bored with a helix, it's the drawn circle when that's wider than the bit (a hole up to 1.05 × the bit is
+    /// plunged, which leaves the bit's). Nil when any hole has no drawn size (a point, or a loop that isn't round): no
+    /// design to judge it against.
+    static func wrappedHoles(_ shapes: [DesignShape], params: DrillParams, tool: Tool) -> [(center: Vec2, radius: Double)]? {
         var out: [(center: Vec2, radius: Double)] = []
         for shape in shapes {
-            var drawn: [(Vec2, Double?)] = []
+            var drawn: [(Vec2, Double)] = []
             switch shape.kind {
             case let .circle(radius):
                 drawn.append((shape.position, radius * shape.scale))
             case let .paths(paths) where paths.allSatisfy({ $0.isClosed }):
                 for loop in shape.polylines(tolerance: 0.01) {
-                    let b = loop.bounds
-                    drawn.append((b.center, (b.width + b.height) / 4))
+                    guard let d = SizeFilter.circleDiameter(loop) else { return nil }
+                    drawn.append((loop.bounds.center, d / 2))
                 }
             default:
-                drawn.append((shape.position, nil))
+                return nil
             }
-            for (c, r) in drawn {
-                out.append((c, params.helix != nil ? max(tool.radius, r ?? 0) : tool.radius))
+            for (c, r) in drawn where r > 1e-6 {
+                let bored = params.helix != nil && 2 * r > tool.diameter * HelixBore.plungeRatio
+                out.append((c, bored ? r : min(r, tool.radius)))
             }
         }
         return out
