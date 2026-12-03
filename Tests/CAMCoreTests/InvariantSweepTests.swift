@@ -213,7 +213,7 @@ struct InvariantSweepTests {
     /// the posted moves are checked against the models they follow.
     static func outcome(_ project: Project, everyPost: Bool, flippedUnits: Bool, gouges: Bool = true) -> (reported: [(Severity, String)], violations: [InvariantSweep.Violation]) {
         let job = CAMEngine.generate(project)
-        // No files: the machine has no post, or nothing on any side or sheet to cut. Reported as `post` reports it.
+        // No files: the machine has no post (nil, reported as `post` reports it), or nothing to cut anywhere (no files, #305).
         let output = JobExport.files(project, job: job)
         let files = output?.files ?? []
         let dialect = output?.post.dialect ?? Dialect.for(project.machine) ?? .avidMach4

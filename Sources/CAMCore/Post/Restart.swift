@@ -196,6 +196,7 @@ public enum Restart {
         guard let export = JobExport.files(project, job: job, date: date) else {
             throw Refusal(PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine.")
         }
+        guard !export.files.isEmpty else { throw Refusal("The job has nothing to cut, so there's nothing to restart.") }
         guard export.files.indices.contains(request.file) else {
             throw Refusal("The job has \(export.files.count) file\(export.files.count == 1 ? "" : "s"); there's no file \(request.file + 1).")
         }
