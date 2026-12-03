@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# Pockets along the edge the faces at 0° and 90° share meet in the corner (#360).
+warning: Edge pocket 1 @ 0°: Breaks
