@@ -72,6 +72,15 @@ struct RotaryNegativeAllowanceTests {
         #expect(negative.toolpaths.map(\.motions) == zero.toolpaths.map(\.motions))
     }
 
+    /// Compare's `--against allowance` (#250) takes a negative rotary roughing allowance as 0, as it's cut: a target inside
+    /// the part would read a gouge as material left.
+    @Test func compareAgainstTheAllowanceTakesANegativeRotaryOneAsZero() throws {
+        let turning = try TurnedProfileMessageTests.fixture("negative-allowance")
+        #expect(DeviationTarget.roughingAllowance(turning) == 0)
+        #expect(DeviationTarget.roughingAllowance(Rotary3DRoughingTests.legJob(params: RotaryRoughParams(allowance: -0.5))) == 0)
+        #expect(DeviationTarget.roughingAllowance(Rotary3DRoughingTests.legJob(params: RotaryRoughParams(allowance: 0.75))) == 0.75)
+    }
+
     /// The warning is in the job's unit, and a value that shows as 0 there isn't warned about.
     @Test func theWarningIsInTheJobsUnitAndSkipsWhatShowsAsZero() {
         let inch = Rotary3DGenerator.negativeAllowanceWarning(-0.508, what: "x", inside: "y", length: { "\(LengthUnit.inch.format($0)) in" })
