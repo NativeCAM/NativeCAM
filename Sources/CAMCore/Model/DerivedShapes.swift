@@ -701,6 +701,11 @@ public extension Project {
         // not this run asks for the outline again (#345), and then before anything else that frees their part.
         let existingOutline = outlineID ?? shapes.first { $0.derived?.model == modelID && $0.derived?.feature == .outline }?.id
         let at = existingOutline.flatMap { id in operations.firstIndex { $0.shapeIDs.contains(id) } } ?? operations.count
+        // A cut-out in a group (the "From <model>" group the app makes) takes them into it, just before it: left out of
+        // it, they'd be moved after the whole group, cut-out and all, to keep its members together.
+        if at < operations.count, let g = operations[at].groupID {
+            for i in made.indices { made[i].groupID = g }
+        }
         operations.insert(contentsOf: made, at: at)
         placeBeforeFreeingCuts(made.map(\.id))
         result.operations = made.map(\.id)
@@ -785,7 +790,9 @@ public extension Project {
     @discardableResult
     mutating func deriveFromModelGrouped(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
         let result = deriveFromModel(modelID, request)
-        if result.operations.count > 1, let name = shape(id: modelID)?.name {
+        // Run again, they've joined the group their cut-out is in.
+        let joined = result.operations.contains { id in operations.first { $0.id == id }?.groupID != nil }
+        if !joined, result.operations.count > 1, let name = shape(id: modelID)?.name {
             _ = groupOperations(Set(result.operations), name: "From \(name)")
         }
         return result
