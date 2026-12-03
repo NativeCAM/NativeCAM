@@ -9,19 +9,21 @@ struct DeviationViewTests {
         #expect(DeviationTarget.refusal(for: try DeviationTests.relief()) == nil)
         // The demo sign has no model, but its profile, pocket and holes are a 2.5D design to judge.
         #expect(DeviationTarget.refusal(for: Project.demoSign()) == nil)
+        // A relief wrapped round a blank: a wrapped job's 2.5D and flat 3D toolpaths aren't compared yet (#250 PR 2b).
         var rotary = try DeviationTests.relief()
         rotary.stock.rotary = RotaryStock(chuckGrip: 0)
+        rotary.stock.rotary?.layout = .wrapped
         #expect(DeviationTarget.refusal(for: rotary) == .rotary)
         // A 3D toolpath that's turned off doesn't count.
         var off = try DeviationTests.relief()
         for k in off.operations.indices { off.operations[k].enabled = false }
         #expect(DeviationTarget.refusal(for: off) == .nothing)
         // A saved 3D rotary finish is compared (#250, from the command line: the app's Compare still refuses rotary,
-        // in `DeviationTarget.appRefusal`); a job of indexed faces alone isn't yet.
+        // in `DeviationTarget.appRefusal`), and so is a job of indexed faces alone, on its faces (#250 PR 2a).
         let saved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-finish-v7.nativecam")))
         #expect(DeviationTarget.refusal(for: saved) == nil)
         let indexed = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-by-hand-v4.nativecam")))
-        #expect(DeviationTarget.refusal(for: indexed) == .rotary)
+        #expect(DeviationTarget.refusal(for: indexed) == nil)
     }
 
     /// The shader's formula on the packed target, cell by cell, against `DeviationMap`: model and surround cells, with

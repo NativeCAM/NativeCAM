@@ -1,0 +1,166 @@
+{
+  "against" : "2.5D design",
+  "allowance" : 0,
+  "bands" : [
+    0,
+    0,
+    0,
+    204368,
+    0,
+    0,
+    0
+  ],
+  "cellSize" : 0.2,
+  "compared" : 204368,
+  "design" : 204368,
+  "excludedCut" : 0,
+  "gougeClusters" : 0,
+  "gouged" : 0,
+  "gouges" : [
+
+  ],
+  "left" : 0,
+  "leftoverClusters" : 0,
+  "leftovers" : [
+
+  ],
+  "narrowest" : 0.4,
+  "sections" : [
+    {
+      "against" : "2.5D design",
+      "allowance" : 0,
+      "bands" : [
+        0,
+        0,
+        0,
+        51092,
+        0,
+        0,
+        0
+      ],
+      "cellSize" : 0.2,
+      "compared" : 51092,
+      "design" : 51092,
+      "excludedCut" : 0,
+      "face" : 0,
+      "gougeClusters" : 0,
+      "gouged" : 0,
+      "gouges" : [
+
+      ],
+      "left" : 0,
+      "leftoverClusters" : 0,
+      "leftovers" : [
+
+      ],
+      "narrowest" : 0.4,
+      "steep" : 0,
+      "tolerance" : 0.102,
+      "toleranceFloor" : 0.029,
+      "within" : 51092
+    },
+    {
+      "against" : "2.5D design",
+      "allowance" : 0,
+      "bands" : [
+        0,
+        0,
+        0,
+        51092,
+        0,
+        0,
+        0
+      ],
+      "cellSize" : 0.2,
+      "compared" : 51092,
+      "design" : 51092,
+      "excludedCut" : 0,
+      "face" : 90,
+      "gougeClusters" : 0,
+      "gouged" : 0,
+      "gouges" : [
+
+      ],
+      "left" : 0,
+      "leftoverClusters" : 0,
+      "leftovers" : [
+
+      ],
+      "narrowest" : 0.4,
+      "steep" : 0,
+      "tolerance" : 0.102,
+      "toleranceFloor" : 0.029,
+      "within" : 51092
+    },
+    {
+      "against" : "2.5D design",
+      "allowance" : 0,
+      "bands" : [
+        0,
+        0,
+        0,
+        51092,
+        0,
+        0,
+        0
+      ],
+      "cellSize" : 0.2,
+      "compared" : 51092,
+      "design" : 51092,
+      "excludedCut" : 0,
+      "face" : 180,
+      "gougeClusters" : 0,
+      "gouged" : 0,
+      "gouges" : [
+
+      ],
+      "left" : 0,
+      "leftoverClusters" : 0,
+      "leftovers" : [
+
+      ],
+      "narrowest" : 0.4,
+      "steep" : 0,
+      "tolerance" : 0.102,
+      "toleranceFloor" : 0.029,
+      "within" : 51092
+    },
+    {
+      "against" : "2.5D design",
+      "allowance" : 0,
+      "bands" : [
+        0,
+        0,
+        0,
+        51092,
+        0,
+        0,
+        0
+      ],
+      "cellSize" : 0.2,
+      "compared" : 51092,
+      "design" : 51092,
+      "excludedCut" : 0,
+      "face" : 270,
+      "gougeClusters" : 0,
+      "gouged" : 0,
+      "gouges" : [
+
+      ],
+      "left" : 0,
+      "leftoverClusters" : 0,
+      "leftovers" : [
+
+      ],
+      "narrowest" : 0.4,
+      "steep" : 0,
+      "tolerance" : 0.102,
+      "toleranceFloor" : 0.029,
+      "within" : 51092
+    }
+  ],
+  "steep" : 0,
+  "tolerance" : 0.102,
+  "toleranceFloor" : 0.029,
+  "within" : 204368
+}
