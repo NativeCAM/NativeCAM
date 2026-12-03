@@ -139,6 +139,34 @@ struct SheetDependsOnTests {
         try Self.check(html, golden: "flip-meet-through-holes-setup.html")
     }
 
+    static func flipID(_ n: Int) -> UUID { UUID(uuidString: String(format: "374F0000-0000-4000-8001-%012d", n))! }
+
+    /// Two sides, with the dependency inside one side: a rest pocket on side B, after a larger pocket there, prints on the
+    /// cover with the "Side B:" its message gets. From `projects/flip-shelf-v33b` with a square recess on side B.
+    @Test func aDependencyInsideOneSidePrintsOnTheCover() throws {
+        let p = try Self.fixture("two-sided-rest-pocket") {
+            var base = try InvariantSweep.project("projects/flip-shelf-v33b.nativecam")
+            var recess = DesignShape(id: Self.flipID(10), name: "Recess", kind: .rectangle(width: 60, height: 40, cornerRadius: 0),
+                                     position: Vec2(400, 150))
+            recess.side = .b
+            base.shapes.append(recess)
+            var p = Self.withRestPocket(base, on: [recess.id], depth: 6, id: Self.flipID)
+            for i in 0..<2 { p.operations[i].side = .b }
+            p.name = "Two sides with a rest pocket on side B"
+            return p
+        }
+        let job = CAMEngine.generate(p)
+        #expect(job.sides != nil)
+        let note = try #require(job.issues.first { $0.operation == "Rest 1/8\"" && $0.dependsOn != nil })
+        #expect(note.message.hasPrefix("Side B: Cuts only what “Pocket 1/4\"” left"), "\(note.message)")
+        let html = Self.sheet(p, job: job)
+        let cover = try #require(html.components(separatedBy: "<section class=\"tile\">").first)
+        let section = try #require(Self.runOrder(cover))
+        #expect(section.contains("Rest 1/8&quot;: Side B: Cuts only what “Pocket 1/4&quot;” left"), "\(section)")
+        #expect(section.contains("<b>Depends on Pocket 1/4&quot;</b>"))
+        try Self.check(html, golden: "two-sided-rest-pocket-setup.html")
+    }
+
     static func nestID(_ n: Int) -> UUID { UUID(uuidString: String(format: "374D0000-0000-4000-8001-%012d", n))! }
 
     /// Nested sheets: a rest pocket on the shelf's hand hold prints on the cover, once. From
