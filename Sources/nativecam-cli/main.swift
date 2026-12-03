@@ -1251,9 +1251,10 @@ case "import":
 
 case "from-model":
     let usage = "usage: nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline]"
-        + " [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]"
-    let files = positionals(from: 1, valued: ["-o", "--model", "--slices", "--clearance", "--bit"],
-                            flags: ["--in-place", "--outline", "--section", "--vectors-only"], usage: usage)
+        + " [--slices d1,d2,…] [--section] [--floors] [--holes] [--hole-size inscribed|vertex] [--clearance x] [--bit n]"
+        + " [--drill-bit n] [--vectors-only]"
+    let files = positionals(from: 1, valued: ["-o", "--model", "--slices", "--clearance", "--bit", "--drill-bit", "--hole-size"],
+                            flags: ["--in-place", "--outline", "--section", "--floors", "--holes", "--vectors-only"], usage: usage)
     guard files.count == 1 else { fail(usage) }
     let projectPath = files[0]
     let out = requiredOutput(project: projectPath, usage: usage)
@@ -1278,15 +1279,22 @@ case "from-model":
     guard let spec = model.modelSpec, spec.rotary == nil, let features = ModelFeatures.analyse(model) else {
         fail("Not written: “\(model.name)” is on the rotary blank. 2.5D from a model works on flat jobs.")
     }
-    var tool = ToolLibrary.starter.tool(number: 1)!
-    if let text = option("--bit", in: args) {
+    func bit(_ flag: String) -> Tool? {
+        guard let text = option(flag, in: args) else { return nil }
         let number = Int(text.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: "T"))) ?? -1
         guard let t = project.operations.map(\.tool).first(where: { $0.number == number }) ?? ToolLibrary.starter.tool(number: number) else {
-            fail("--bit \(text): no such tool in the project or the starter library")
+            fail("\(flag) \(text): no such tool in the project or the starter library")
         }
-        tool = t
+        return t
     }
-    var request = DeriveRequest(outline: args.contains("--outline"), tool: tool)
+    let tool = bit("--bit") ?? ToolLibrary.starter.tool(number: 1)!
+    var request = DeriveRequest(outline: args.contains("--outline"), floors: args.contains("--floors"), holes: args.contains("--holes"),
+                                tool: tool, drillTool: bit("--drill-bit"))
+    switch option("--hole-size", in: args)?.lowercased() {
+    case nil, "inscribed": break
+    case "vertex": request.holeSize = .vertex
+    case let other?: fail("--hole-size takes inscribed (the largest circle inside the faceted hole, the default) or vertex (through its corners), not \(other)")
+    }
     if let text = option("--clearance", in: args) {
         guard let v = Double(text), v >= 0, v <= 1 else { fail("--clearance takes a length from 0 to 1 \(u.symbol)") }
         request.clearance = u.toMM(v)
@@ -1307,7 +1315,12 @@ case "from-model":
     }
     request.sections = args.contains("--section")
     if request.sections && request.sliceDepths.isEmpty { fail("--section draws the cross-section at each slice: pass --slices too.\n" + usage) }
-    if !request.outline && request.sliceDepths.isEmpty { request.outline = true }
+    if !request.outline && request.sliceDepths.isEmpty && !request.floors && !request.holes {
+        // Nothing asked for: the outline, its floors and its holes.
+        request.outline = true
+        request.floors = true
+        request.holes = true
+    }
     request.toolpaths = !args.contains("--vectors-only")
     if let notes = ModelFeatures.sizeNotes(model, stock: project.stock, units: u) {
         print(notes.info)
@@ -1322,6 +1335,14 @@ case "from-model":
         var line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")),"
             + " \(u.format(b.width)) × \(u.format(b.height)) \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y)))"
         switch feature.feature {
+        case let .floor(h):
+            line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "loop")), \(u.format(b.width)) × \(u.format(b.height))"
+                + " \(u.symbol) from (\(u.format(b.min.x)), \(u.format(b.min.y))), \(len(-spec.designZ(height: h))) deep;"
+                + " the cut keeps \(len(feature.clearance)) clear of the model"
+        case let .holes(_, d, _, size):
+            line = "\(what) “\(s.name)” on layer “\(s.layer)”: \(counted(loops.count, "hole")) at the \(size.rawValue) size,"
+                + " cut at Ø\(len(d * model.scale - 2 * (feature.clearance + DerivedFeature.toolpathAllowance(project.machine))))"
+                + " to keep \(len(feature.clearance)) clear of the walls"
         case .outline, .slice: line += "; the cut keeps \(len(feature.clearance)) clear of the model"
         case let .section(h):
             let slice = features.slice(at: spec.designZ(height: h))
@@ -1347,8 +1368,18 @@ case "from-model":
     }
     for id in result.operations {
         guard let op = project.operations.first(where: { $0.id == id }) else { continue }
-        print("Added toolpath “\(op.name)”: an outside profile through the material with T\(op.tool.number) \(op.tool.name), tabs on")
+        let bit = "T\(op.tool.number) \(op.tool.name)"
+        switch op.kind {
+        case let .pocket(p): print("Added toolpath “\(op.name)”: a pocket \(len(p.depth.cutDepth)) deep with \(bit), following the model's depth")
+        case let .drill(p):
+            let how = p.helix != nil ? "bored on a helix" : "plunged"
+            let deep = p.fromBottom != nil ? "through the material" : "\(len(p.depth)) deep, following the model's depth"
+            print("Added toolpath “\(op.name)”: holes \(how) with \(bit), \(deep)")
+        default: print("Added toolpath “\(op.name)”: an outside profile through the material with \(bit), tabs on")
+        }
     }
+    for w in result.warnings { print("[warning] \(w)") }
+    for n in result.notes { print(n) }
     printBinding(project.bindVectorChanges(), project: project)
     write(project, to: out)
 

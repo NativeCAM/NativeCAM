@@ -49,3 +49,14 @@ Part 2 (`FromModelLiveTests`), shapes derived from a model that follow it (forma
   cut-out with a −0.3 mm allowance, and a straight move passing a corner 0.001 mm inside the bit's radius exactly between
   two samples. The gouge gate finds each, and the job's errors block posting. The inside profile is also posted from the
   command line (refused, exit 1), and `sim --deviation --fail-on-gouge` flags it (exit 1).
+
+Part 3 (`FromModelFloorsHolesTests`), floors as pockets and holes as drills, depths that follow the model (format 38):
+
+- `projects/t16-from-model-v38.nativecam`: the cabinet side in inches with its outline, both floors (dados and rebate)
+  as pockets, and its three shelf-pin holes plunged with a 3/16" drill (`golden/decoded-t16-from-model-v38.tap`).
+- `golden/t16-apron-floors-mm.tap`: the apron's mortises pocketed and the apron cut out, in mm.
+- `golden/t16-holes-helical.tap`: the faceted plate's holes bored on a helix with a 1/8" bit, the counterbore as two.
+- `golden/cli-from-model-cabinet.txt` and `golden/cli-from-model-holes.txt`: `nativecam-cli from-model` with floors and
+  holes, and holes at the vertex size, listing the hexagon socket, the slanted hole and the hole no bit fits.
+- Every derived toolpath on eight of the meshes passes the gouge gate; planted gouges (a pocket 0.5 mm below its floor,
+  holes bored at the vertex size, a hole's circle grown 0.3 mm by hand) are refused.

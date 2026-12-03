@@ -1,0 +1,15 @@
+$ nativecam-cli from-model <out>/cab.nativecam --bit 2 -o <out>/cab-d.nativecam
+“cabinet-side” is 24.0000 × 12.0000 × 0.7500 in as placed; its true size is 24.0000 × 12.0000 × 0.7500 in; the material is 0.7500 in thick
+Added “cabinet-side outline” on layer “From model · Outline”: 1 loop, 24.0020 × 12.0020 in from (-0.0010, 2.9990); the cut keeps 0.0004 in clear of the model
+Added “cabinet-side floor 0.3750 in down” on layer “From model · Floor 0.3750 in”: 1 loop, 24.0000 × 0.3740 in from (0.0000, 14.6260), 0.3750 in deep; the cut keeps 0.0004 in clear of the model
+Added “cabinet-side floor 0.2500 in down” on layer “From model · Floor 0.2500 in”: 1 loop, 24.0000 × 12.0000 in from (0.0000, 3.0000), 0.2500 in deep; the cut keeps 0.0004 in clear of the model
+Added “cabinet-side holes Ø0.1952 in × 0.5000 in” on layer “From model · Holes Ø0.1952 in × 0.5000 in”: 3 holes at the inscribed size, cut at Ø0.1932 in to keep 0.0004 in clear of the walls
+Added toolpath “Pocket floor 0.2500 in down”: a pocket 0.2500 in deep with T2 1/8" Upcut End Mill, following the model's depth
+Added toolpath “Pocket floor 0.3750 in down”: a pocket 0.3750 in deep with T2 1/8" Upcut End Mill, following the model's depth
+Added toolpath “Bore holes Ø0.1952 in × 0.5000 in”: holes bored on a helix with T2 1/8" Upcut End Mill, 0.5000 in deep, following the model's depth
+Added toolpath “Cut out cabinet-side”: an outside profile through the material with T2 1/8" Upcut End Mill, tabs on
+Pockets keep the bit's radius (0.0625 in) in inside corners: square corners in the model are left round (corner reliefs are off).
+No changes: every toolpath that finds its vectors by layer or kind already has them.
+Kept as chosen by hand: Hand-picked V-carve (1 vector), Pocket floor 0.2500 in down (1 vector), Pocket floor 0.3750 in down (1 vector), Bore holes Ø0.1952 in × 0.5000 in (1 vector), Cut out cabinet-side (1 vector)
+Wrote <out>/cab-d.nativecam (format 38)
+exit 0

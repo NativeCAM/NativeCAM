@@ -49,8 +49,10 @@ public struct Project: Hashable, Sendable {
     /// sheet names. A V-carve without one doesn't raise it. Format 36 adds Turned Profile toolpaths
     /// (`OperationKind.turning`, #176), which an older build can't read. Format 37 adds shapes derived from a 3D model
     /// (`DesignShape.derived`, #180), which follow the model; an older build would cut their stored loops where the model
-    /// was, without checking their toolpaths against it. A project without them doesn't raise it.
-    public static let currentFormatVersion = 37
+    /// was, without checking their toolpaths against it. A project without them doesn't raise it. Format 38 adds
+    /// floors and holes derived from a model and depths that follow it (`DepthSettings.followsModel`), which a format-37
+    /// build can't read.
+    public static let currentFormatVersion = 38
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.
@@ -67,7 +69,8 @@ public struct Project: Hashable, Sendable {
         let sheets = sheetCount > 1 ? 16 : 1
         let strips = HoldingTabs.Job(self).hasStrips ? CAMOperation.holdsTabsFormatVersion : 1
         let sides = flip != nil || usesSideB ? FlipSetup.formatVersion : 1
-        let derived = shapes.contains { $0.derived != nil } ? DerivedFeature.formatVersion : 1
+        let derived = shapes.contains { $0.derived?.feature.isFloorOrHoles == true } || operations.contains(where: \.followsModel)
+            ? DerivedFeature.floorsFormatVersion : shapes.contains { $0.derived != nil } ? DerivedFeature.formatVersion : 1
         return parts.reduce(max(machine.requiredFormatVersion, stock.requiredFormatVersion, byHand, tiled, sheets, strips, sides,
                                 derived), max)
     }
@@ -120,6 +123,9 @@ public struct Project: Hashable, Sendable {
     /// Shapes derived from a 3D model that were found moved, turned or scaled when the file was read, and put back where
     /// their model has them (#180): `generate` says so once. Not saved.
     public var derivedPutBack: [String] = []
+    /// Toolpaths whose depth follows a 3D model's floor or holes (`followsModel`) found set to another depth when the file
+    /// was read, and put back (#180): `generate` says so once. Not saved.
+    public var depthsPutBack: [DepthPutBack] = []
     /// The sheets after the first on a job nested onto several (each shape says which it's on); empty = one sheet.
     public var additionalSheets: [MaterialSheet] = []
     /// Layers made by name with no shapes on them yet (applying a template whose layers the design doesn't have), so
@@ -241,7 +247,9 @@ extension Project: Codable {
         normalizeGroups()
         // Shapes derived from a model follow it, whatever loops the file holds.
         derivedPutBack = shapes.filter { $0.derived != nil && ($0.position != .zero || $0.rotation != 0 || $0.scale != 1) }.map(\.name)
+        let before = self
         refreshDerived()
+        depthsPutBack = DepthPutBack.changes(from: before, to: self)
     }
 
     public func encode(to encoder: Encoder) throws {
