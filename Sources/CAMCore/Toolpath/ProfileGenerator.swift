@@ -228,6 +228,9 @@ enum ProfileGenerator {
             /// The loop goes round a part (an outside cut's outer loop) or the waste inside a hole (an inside cut): with
             /// no tabs on it, a cut through the material frees what's inside.
             var holds = false
+            /// The loop gets evenly spaced tabs (#307): it holds a part, or it's the hole another part of this cut is
+            /// nested in. An empty hole's slug is scrap, so its loop gets none.
+            var tabbed = false
             /// The drawn region (in `regions`) this loop is offset from; -1 for an 'On' cut.
             var source = -1
         }
@@ -240,6 +243,8 @@ enum ProfileGenerator {
         var finishRegions: [Region] = []
         var finishLoops: [Polyline] = []
         var finishSources: [Int] = []
+        // Whether each finishing loop gets evenly spaced tabs (as `Contour.tabbed`, #307).
+        var finishTabbed: [Bool] = []
 
         switch params.side {
         case .on:
@@ -264,6 +269,15 @@ enum ProfileGenerator {
                 region.offset(by: delta, arcTolerance: context.arcTolerance).map { (i, $0) }
             }
             offsetRegions = offsetSourced.map(\.1)
+            // Whether loop `k` of a region offset from drawn region `source` gets evenly spaced tabs (#307). An inside
+            // cut's loops all do, and so does an outside cut's outer loop. An outside cut's hole loop does only when
+            // another part of this cut is nested in that hole: its tabs then hold the slug the nested part is tabbed to
+            // (or, with the kerfs overlapping, the nested part itself). An empty hole's slug is scrap.
+            func tabbed(_ loop: Polyline, k: Int, source: Int) -> Bool {
+                params.side == .inside || k == 0 || regions.indices.contains { j in
+                    j != source && regions[j].loops.first.flatMap(\.points.first).map(loop.contains) == true
+                }
+            }
             if let finish {
                 let finishDelta = params.side == .outside ? offset : -offset
                 let sourced = regions.enumerated().flatMap { i, region in
@@ -273,6 +287,7 @@ enum ProfileGenerator {
                 let reverse = (params.side == .outside) == (finish.direction == .climb)
                 finishLoops = finishRegions.flatMap(\.loops).map { reverse ? $0.reversed : $0 }
                 finishSources = sourced.flatMap { i, region in region.loops.map { _ in i } }
+                finishTabbed = sourced.flatMap { i, region in region.loops.enumerated().map { k, loop in tabbed(loop, k: k, source: i) } }
             }
             if params.side == .inside && offsetRegions.isEmpty && finishRegions.isEmpty && !regions.isEmpty {
                 warnings.append("The tool (\(context.length(tool.diameter))) is too large to fit inside the selected shape(s).")
@@ -285,6 +300,7 @@ enum ProfileGenerator {
                 for (k, loop) in region.loops.enumerated() {
                     var c = Contour(loop: reverse ? loop.reversed : loop, closed: true, nesting: 0)
                     c.holds = params.side == .inside || k == 0
+                    c.tabbed = tabbed(loop, k: k, source: source)
                     c.source = source
                     contours.append(c)
                 }
@@ -408,12 +424,14 @@ enum ProfileGenerator {
             var tabAt: [Vec2] = []
             /// The drawn region (in `regions`) this loop is offset from.
             var source = -1
+            /// The loop gets evenly spaced tabs, as `Contour.tabbed`.
+            var tabbed = false
         }
         var finishes: [FinishLoop] = []
         var refusedLoops = 0
         let finishWasteOnLeft = finish?.direction == .climb
         if finish != nil {
-            finishes = zip(finishLoops, finishSources).map { FinishLoop(loop: $0, source: $1) }
+            finishes = finishLoops.indices.map { FinishLoop(loop: finishLoops[$0], source: finishSources[$0], tabbed: finishTabbed[$0]) }
             if let relief = params.cornerRelief {
                 let design = CornerRelief.Design(regions.flatMap(\.loops))
                 let index = CornerRelief.ShapeIndex(shapes, tolerance: context.flattenTolerance)
@@ -740,9 +758,16 @@ enum ProfileGenerator {
             return TabPlan(centres: centres, length: L, params: paramsAtDepth, tool: tool, lastLevel: levels[levels.count - 1])
         }
         /// The tabs on a loop as cut: evenly spaced from its start, or those placed by hand at `placedAt` (nil when the
-        /// tabs aren't placed by hand). `source` is the drawn region the loop is offset from.
-        func planTabs(_ loop: Polyline, placedAt: [Vec2]?, source: Int) -> TabPlan {
-            guard let placedAt else { return evenTabs(loop, source: source) }
+        /// tabs aren't placed by hand). `source` is the drawn region the loop is offset from. A loop with `tabbed`
+        /// false (an empty hole's on an outside cut, whose slug is scrap) gets no evenly spaced tabs, so no slug is left
+        /// held in its hole and no warning that it's too short for them (#307); tabs placed on it by hand stay.
+        func planTabs(_ loop: Polyline, placedAt: [Vec2]?, source: Int, tabbed: Bool) -> TabPlan {
+            guard let placedAt else {
+                guard tabbed else {
+                    return TabPlan(centres: [], length: loop.length, params: paramsAtDepth, tool: tool, lastLevel: levels[levels.count - 1])
+                }
+                return evenTabs(loop, source: source)
+            }
             let walker = LoopWalker(loop)
             let centres = placedAt.map { p -> Double in
                 let c = loop.closestPoint(to: p)
@@ -754,7 +779,7 @@ enum ProfileGenerator {
         /// direction of the cut), and whether it moved: a loop never starts on a tab.
         func offTabs(_ p: Vec2, on loop: Polyline, placedAt: [Vec2]) -> (point: Vec2, moved: Bool) {
             guard placing, !placedAt.isEmpty else { return (p, false) }
-            let plan = planTabs(loop, placedAt: placedAt, source: -1)
+            let plan = planTabs(loop, placedAt: placedAt, source: -1, tabbed: true)
             guard !plan.intervals.isEmpty else { return (p, false) }
             let walker = LoopWalker(loop)
             let c = loop.closestPoint(to: p)
@@ -773,7 +798,7 @@ enum ProfileGenerator {
         func finishReference(_ g: Int, startingNear p: Vec2) -> (loop: Polyline, tabs: TabPlan) {
             let start = offTabs(p, on: finishes[g].loop, placedAt: finishes[g].tabAt).point
             let loop = CornerRelief.insert(finishes[g].reliefs, into: finishes[g].loop.startingNearest(start))
-            return (loop, planTabs(loop, placedAt: placing ? finishes[g].tabAt : nil, source: finishes[g].source))
+            return (loop, planTabs(loop, placedAt: placing ? finishes[g].tabAt : nil, source: finishes[g].source, tabbed: finishes[g].tabbed))
         }
         /// A roughing loop's tabs with a finishing pass: the finishing loop's, carried onto it. nil without one.
         func roughTabs(_ contour: Contour, _ cut: Polyline) -> TabPlan? {
@@ -880,7 +905,7 @@ enum ProfileGenerator {
                     let relieved = CornerRelief.insert(contour.reliefs, into: contour.loop)
                     if let lead = LeadPlanner.fit(contour.loop, relieved: relieved, near: near, settings: leads, wasteOnLeft: wasteOnLeft,
                                                   clearance: centreClearance, rampLength: rampLength,
-                                                  tabs: { roughTabs(contour, $0) ?? planTabs($0, placedAt: placedAt, source: contour.source) },
+                                                  tabs: { roughTabs(contour, $0) ?? planTabs($0, placedAt: placedAt, source: contour.source, tabbed: contour.tabbed) },
                                                   linkLimit: max(3 * tool.diameter, 10), chordTolerance: context.arcTolerance) {
                         // The lead planner shortens a lead that doesn't fit; an undercut bit needs the whole length.
                         if undercut, !(clearOfWalls(lead.start) && clearOfWalls(lead.leadOut[lead.leadOut.count - 1])) {
@@ -891,7 +916,7 @@ enum ProfileGenerator {
                         if contour.group >= 0, finishes[contour.group].reference == nil {
                             finishes[contour.group].reference = finishReference(contour.group, startingNear: lead.loop.points[0])
                         }
-                        let tabs = roughTabs(contour, lead.loop) ?? planTabs(lead.loop, placedAt: placedAt, source: contour.source)
+                        let tabs = roughTabs(contour, lead.loop) ?? planTabs(lead.loop, placedAt: placedAt, source: contour.source, tabbed: contour.tabbed)
                         if finish == nil { recordTabs(lead.loop, tabs, source: contour.source) }
                         recordStart(contour, cut: lead.loop)
                         if let start = contour.start {
@@ -914,7 +939,7 @@ enum ProfileGenerator {
                 if finish != nil, contour.group >= 0, finishes[contour.group].reference == nil {
                     finishes[contour.group].reference = finishReference(contour.group, startingNear: loop.points[0])
                 }
-                let tabs = roughTabs(contour, loop) ?? planTabs(loop, placedAt: placedAt, source: contour.source)
+                let tabs = roughTabs(contour, loop) ?? planTabs(loop, placedAt: placedAt, source: contour.source, tabbed: contour.tabbed)
                 if finish == nil { recordTabs(loop, tabs, source: contour.source) }
                 recordStart(contour, cut: loop)
                 cutClosed(loop, levels: levels, params: paramsAtDepth, tool: tool, tabs: tabs, builder: &b, warnings: &warnings)
@@ -996,6 +1021,7 @@ enum ProfileGenerator {
                     + "so the finish entered on the wall there, which may leave a mark. A larger finish allowance gives the lead room.")
             }
         }
+        summarizeTooShort(&warnings, params)
         var toolpath = b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)
         // A part with tabs, every one of them cut away (another part's kerf through its bridge), is cut free: refused.
         let throughMaterial = context.stock.rotary == nil && params.depth.cutDepth >= context.stock.thickness - 0.01
@@ -1170,6 +1196,18 @@ enum ProfileGenerator {
         params.tabs.isPlaced
             ? "A tab placed by hand is too long for the loop it's on (with the bit's width it would take most of the loop); it was left off."
             : "A contour is too short for \(params.tabs.count) tabs; tabs were skipped on it."
+    }
+
+    /// One warning for every loop too short for its tabs, with the count, where each loop cut added its own (#307):
+    /// put where the first was. One loop keeps `tooShortWarning`'s wording.
+    static func summarizeTooShort(_ warnings: inout [String], _ params: ProfileParams) {
+        let one = tooShortWarning(params)
+        let n = warnings.filter { $0 == one }.count
+        guard n > 1, let at = warnings.firstIndex(of: one) else { return }
+        warnings.removeAll { $0 == one }
+        warnings.insert(params.tabs.isPlaced
+            ? "\(n) tabs placed by hand are too long for the loops they're on (with the bit's width each would take most of its loop); they were left off."
+            : "\(n) contours are too short for \(params.tabs.count) tabs; tabs were skipped on them.", at: min(at, warnings.count))
     }
 
     private static func cutOpen(_ line: Polyline, levels: [Double], builder b: inout ToolpathBuilder) {

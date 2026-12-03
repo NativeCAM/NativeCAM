@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# #307 control: one part too small for its tabs keeps the single-loop warning.
+warning: Cut out washer: A contour is too short for 6 tabs

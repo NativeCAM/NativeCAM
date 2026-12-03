@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# #307: three parts each too small for six tabs: one warning with the count, not one per part.
+warning: Cut out washers: 3 contours are too short for 6 tabs
