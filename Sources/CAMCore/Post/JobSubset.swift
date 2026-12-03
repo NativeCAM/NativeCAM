@@ -144,6 +144,7 @@ public enum JobSubset {
         guard let export = JobExport.files(p, job: cut, airCut: request.airCut, date: date) else {
             throw Refusal(PostProcessors.unavailableReason(for: project.machine) ?? "No post processor for this machine.")
         }
+        guard !export.files.isEmpty else { throw Refusal("The \(request.label) has nothing to cut.") }
         let number = Dictionary(project.operations.filter { $0.enabled && cuts.contains($0.id) }.enumerated().map { ($1.id, $0 + 1) },
                                 uniquingKeysWith: { a, _ in a })
         func named(_ op: CAMOperation) -> String { "\(number[op.id].map { "\($0) " } ?? "")\(op.name) (T\(op.tool.number))" }
