@@ -176,6 +176,34 @@ enum Model3DGenerator {
 
     // MARK: 3D roughing
 
+    /// 3D roughing's targets: as `targets`, with the allowance square to the model rather than only above it. `targets`
+    /// raises each cell by the allowance, which on a steep wall moves the wall out by almost nothing, so a narrow
+    /// island's corner kept as little as 0.4 mm of a 0.5 mm allowance (#316). Here each cell over the model is at least
+    /// the model grown by the allowance all round: the centre of a ball that size dropped onto its triangles (as the
+    /// finish's and the gouge check's cutters grow by it). Finishing and rest machining drop their own cutter, grown
+    /// by the allowance, onto the triangles, so they don't need this. No allowance: `targets` unchanged.
+    static func roughTargets(_ s: Setup, allowance: Double, tool: Tool) -> [Float] {
+        var t = targets(s, allowance: allowance)
+        let a = max(0, allowance)
+        guard a > 0 else { return t }
+        var ball = tool
+        ball.shape = .ballNose
+        ball.diameter = 2 * a
+        ball.cornerRadius = 0
+        guard let grown = TriangleDropCutter(tool: ball, allowance: 0, triangles: triangles(of: s.models)) else { return t }
+        let g = s.surface
+        var hint: Int32 = -1
+        for r in 0..<g.rows {
+            for c in 0..<g.columns {
+                let i = g.index(c, r)
+                guard g.covered[i], t[i].isFinite else { continue }
+                let z = grown.z(at: g.center(c, r), hint: &hint) + a
+                if z.isFinite { t[i] = max(t[i], min(0, Float(z))) }
+            }
+        }
+        return t
+    }
+
     static func rough(op: CAMOperation, params: Rough3DParams, shapes: [DesignShape], context: GenerationContext) -> Toolpath {
         let tool = op.tool
         var warnings: [String] = []
@@ -196,7 +224,7 @@ enum Model3DGenerator {
                 + "its small tip and leaves ridges between its passes. Rough with an end mill and finish with the tapered ball nose.")
         }
         let g = s.surface
-        let target = targets(s, allowance: params.allowance)
+        let target = roughTargets(s, allowance: params.allowance, tool: tool)
         let deepest = target.filter { $0.isFinite }.min().map(Double.init) ?? 0
         guard deepest < -1e-3 else {
             warnings.append("Nothing to rough: the model sits at the material surface.")
@@ -223,12 +251,10 @@ enum Model3DGenerator {
         }
         for layer in layers where clearing != .adaptive && !layer.regions.isEmpty {
             let z = layer.z, previous = layer.above
-            // The pocket engine keeps the tool radius inside each region, plus a margin covering grid sampling
-            // (interpolated contours sit within three quarters of a cell of a steep wall, closer on slopes),
-            // outline simplification (a quarter cell) and a quarter cell spare, so walls can't be nicked.
+            // The pocket engine keeps the tool radius inside each region, plus `wallMargin` for the grid's sampling.
             let pp = PocketParams(strategy: clearing == .raster ? .raster : .offset, direction: params.wallDirection,
                                   depth: DepthSettings(startDepth: -previous, cutDepth: -z, passDepth: abs(z - previous) + 1),
-                                  allowance: g.cellSize * 1.25, rasterAngle: params.rasterAngle ?? 0,
+                                  allowance: wallMargin(cell: g.cellSize), rasterAngle: params.rasterAngle ?? 0,
                                   stepoverFraction: params.stepoverFraction)
             // Roughing leaves an allowance, so its outermost rings may be rounded too (never outward).
             let w = PocketGenerator.generate(regions: layer.regions, tool: tool, params: pp, context: context,
@@ -259,6 +285,12 @@ enum Model3DGenerator {
         /// Those cells' outline inside the boundary: where the layer is cleared, its walls the model at that depth.
         var regions: [Region]
     }
+
+    /// How far a roughing layer keeps the tool's edge off its walls, mm, past the allowance its targets already hold
+    /// (`roughTargets`): a cell and a quarter for the grid the layers are contoured on. Interpolated contours sit within
+    /// three quarters of a cell of a steep wall (closer on slopes), outline simplification takes a quarter cell, and a
+    /// quarter cell is spare, so walls can't be nicked. Offset, raster and adaptive clearing all keep it.
+    static func wallMargin(cell: Double) -> Double { cell * 1.25 }
 
     /// The layers from the material top down to `deepest`, evenly spaced no more than the layer depth apart.
     static func roughLayers(_ s: Setup, target: [Float], deepest: Double, params: Rough3DParams, tool: Tool) -> [RoughLayer] {
@@ -351,8 +383,8 @@ enum Model3DGenerator {
     static func adaptiveLayer(_ layer: RoughLayer, above: Double, seed: [Polyline], params: Rough3DParams, tool: Tool, cell: Double,
                               arcTolerance tol: Double) -> AdaptiveLayer? {
         guard !layer.regions.isEmpty else { return nil }
-        // The same margin offset roughing keeps for the grid's sampling (see `rough`).
-        let allowance = cell * 1.25
+        // The same margin offset and raster roughing keep (`wallMargin`).
+        let allowance = wallMargin(cell: cell)
         let boundary = layer.regions.flatMap { $0.offset(by: -(tool.radius + allowance), arcTolerance: tol) }
         guard !boundary.isEmpty else { return nil }
         if !seed.isEmpty {
@@ -393,7 +425,7 @@ enum Model3DGenerator {
         let cell = max(0.2, min(1.0, tool.diameter / 10))
         guard let s = setup(shapes: shapes, boundary: params.boundary, margin: params.boundaryMargin ?? Rough3DParams.autoMargin(tool: tool),
                             tool: tool, stock: context.stock, preferredCell: cell, hold: context.floorHold, strips: context.holdingStrips, warnings: &warnings) else { return [] }
-        let target = targets(s, allowance: params.allowance)
+        let target = roughTargets(s, allowance: params.allowance, tool: tool)
         guard let deepest = target.filter({ $0.isFinite }).min().map(Double.init), deepest < -1e-3 else { return [] }
         let layers = roughLayers(s, target: target, deepest: deepest, params: params, tool: tool)
         return adaptiveSchedule(layers, setup: s, target: target, params: params, tool: tool, context: context).map { a in

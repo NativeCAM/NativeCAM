@@ -1,5 +1,5 @@
 $ nativecam-cli sim deviation/relief.nativecam --deviation --fail-on-gouge --deviation-report <out>/relief.json --deviation-png <out>/relief.png
-Simulated 20185 steps on a 889x635 grid (0.20 mm cells) in <time>
+Simulated 20191 steps on a 889x635 grid (0.20 mm cells) in <time>
 Removed 101.5 cm³ of material; job time 0:08:26
 Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
   Compared 306866 cells: 94.6% within tolerance, 5.4% left, 0.0% gouged

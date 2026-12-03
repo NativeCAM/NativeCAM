@@ -1,7 +1,7 @@
 (RESTART of Demo relief)
 (Full file: this project as it is now. Check it matches)
 (Starts at toolpath 2 of 3: Finish relief, pass 6 of 11)
-(Line 19667 of the full file: G01 X1.4366 Y3.7258 Z-0.1650)
+(Line 19672 of the full file: G01 X1.4366 Y3.7258 Z-0.1650)
 (Exact: feeds straight down to that move)
 (Load T7 1/4in Ball Nose, the same bit)
 (After a power cut or E-stop: re-home, check XY zero on setup sheet)
