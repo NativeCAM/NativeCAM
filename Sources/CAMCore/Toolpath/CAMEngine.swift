@@ -620,6 +620,9 @@ public enum CAMEngine {
                     defer { models[face] = model }
                     // Flutes that follow a model on a flat job: the material over it before they cut (#203).
                     let uncutForReach = wrap == nil && FluteReach.follows(op) ? model.grid : nil
+                    // A 3D finish: the material before it cuts, to see what it really meets (#365).
+                    let finishExpected = wrap == nil ? FinishStock.expected(before: op, in: project) : nil
+                    let uncutForFinish = finishExpected != nil ? model.grid : nil
                     // Feeds that follow the load measure the material as it is before this toolpath cuts.
                     let uncut = layout == nil && wrap == nil && op.adjustsFeedsForLoad && FeedScheduler.suits(tp.tool) ? model.grid : nil
                     // Wrapped toolpaths link through safe Z: the blank turns as the tool moves across the sheet, and
@@ -680,6 +683,9 @@ public enum CAMEngine {
                     }
                     // After arc fitting: the arcs are what's posted.
                     checkAgainstModel(&tp)
+                    if let e = finishExpected, let grid = uncutForFinish, let found = FinishStock.excess(before: grid, after: model.grid, expected: e) {
+                        tp.warnings.append(FinishStock.warning(found, expected: e, project: project))
+                    }
                     if let twin {
                         // The planner's times, as the links will be, before arc fitting (which the twin doesn't get).
                         let mine = CycleTimeEstimator.estimate([tp], project: project).toolpathSeconds.first ?? 0

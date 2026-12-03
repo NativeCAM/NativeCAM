@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The layers below the floor are only a 3 mm trench, which the bit fits nowhere in (#365).
+warning: Rough the trenched floor: '1/4" Upcut End Mill' doesn't fit at every layer
