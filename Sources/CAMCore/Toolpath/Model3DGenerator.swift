@@ -233,7 +233,8 @@ enum Model3DGenerator {
         let spots = droppedSpots(layers, setup: s, target: target, tool: tool, arcTolerance: context.arcTolerance) { layer in
             tops.map { alreadyCleared(mask: layer.mask, tops: $0, level: layer.level, grid: g, arcTolerance: context.arcTolerance) } ?? []
         }
-        if let w = droppedWarning(spots, tool: tool, context: context) { warnings.append(w) }
+        let dropped = droppedWarning(spots, tool: tool, context: context)
+        if let dropped { warnings.append(dropped.warning) }
         if clearing == .adaptive {
             var narrow: [Double]? = []
             for a in adaptiveSchedule(layers, setup: s, target: target, params: params, tool: tool, context: context) {
@@ -268,6 +269,7 @@ enum Model3DGenerator {
         var tp = b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)
         if clearing == .adaptive { tp.radialLoad = params.adaptiveSettings.load }
         if !notes.isEmpty { tp.notes = notes }
+        tp.droppedCheck = dropped
         return tp
     }
 

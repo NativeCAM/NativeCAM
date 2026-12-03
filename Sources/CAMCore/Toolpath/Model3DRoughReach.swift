@@ -13,6 +13,10 @@ extension Model3DGenerator {
         var top: Double
         var bottom: Double
         var left: Double
+        /// Points inside it, clear of the skin its walls keep, each with the highest the material may stand there and
+        /// still count as roughed (design XY, then that Z): what a later toolpath must clear for the spot to be reached
+        /// (`DroppedCheck`).
+        var samples: [Vec3] = []
     }
 
     /// The spots no layer's clearing reaches, largest first. A layer clears its regions shrunk by the bit's radius and
@@ -62,14 +66,30 @@ extension Model3DGenerator {
             // any layer leaves: the finish meets nothing more there.
             let left = top - Double(target[best.i])
             guard left > spacing + 0.05 else { continue }
+            // Sample points clear of the skin a later bit's walls keep, at most a couple of hundred.
+            let skin = margin + g.cellSize
+            var samples: [Vec3] = []
+            if c0 <= c1, r0 <= r1 {
+                let stride = max(1, Int(((Double((c1 - c0 + 1) * (r1 - r0 + 1)) / 200).squareRoot()).rounded(.up)))
+                for r in Swift.stride(from: r0, through: r1, by: stride) {
+                    for c in Swift.stride(from: c0, through: c1, by: stride) {
+                        let i = r * g.columns + c, p = g.center(c, r)
+                        guard target[i].isFinite, spot.contains(p),
+                              spot.loops.allSatisfy({ $0.closestPoint(to: p).distance > skin }) else { continue }
+                        samples.append(Vec3(p.x, p.y, Double(target[i]) + spacing + 0.25))
+                    }
+                }
+            }
+            if samples.isEmpty { samples = [Vec3(best.p.x, best.p.y, Double(target[best.i]) + spacing + 0.25)] }
             spots.append(DroppedSpot(area: spot.area, point: best.p, top: top, bottom: layers[last].z,
-                                     left: left))
+                                     left: left, samples: samples))
         }
         return spots.sorted { $0.area > $1.area }
     }
 
-    /// The warning for `spots` (nil when there are none), in the project's units.
-    static func droppedWarning(_ spots: [DroppedSpot], tool: Tool, context: GenerationContext) -> String? {
+    /// The warning for `spots` (nil when there are none), in the project's units, with what a later toolpath must
+    /// clear to reach them.
+    static func droppedWarning(_ spots: [DroppedSpot], tool: Tool, context: GenerationContext) -> DroppedCheck? {
         guard let first = spots.first else { return nil }
         let stock = context.stock
         let place: String
@@ -80,8 +100,40 @@ extension Model3DGenerator {
             place = "X \(context.length(first.point.x)) along this face"
         }
         let count = spots.count == 1 ? "1 spot isn't" : "\(spots.count) spots aren't"
-        return "'\(tool.name)' doesn't fit at every layer: \(count) roughed at some layer, so the finish meets more "
-            + "than a layer of stock there. The largest is at \(place), where it isn't roughed from \(context.length(-first.top)) to \(context.length(-first.bottom)) deep, leaving "
-            + "\(context.length(first.left)) over the target (the model plus the allowance). A smaller roughing bit reaches them."
+        let largest = "The largest is at \(place), where it isn't roughed from \(context.length(-first.top)) to "
+            + "\(context.length(-first.bottom)) deep, leaving \(context.length(first.left)) over the target (the model plus the allowance)."
+        let head = "'\(tool.name)' doesn't fit at every layer: \(count) roughed at some layer"
+        return DroppedCheck(
+            warning: head + ", so the finish meets more than a layer of stock there. " + largest
+                + " Rough them with a smaller bit in another 3D roughing after this one (a rest roughing), before the finish.",
+            reachedLead: head + ". " + largest,
+            samples: spots.map(\.samples))
+    }
+}
+
+/// A 3D roughing's dropped spots (#365), carried on its toolpath until the job's later toolpaths are cut: when a later
+/// one (a smaller rest roughing, say) clears them before any 3D finish, the warning becomes a note naming it (#371).
+struct DroppedCheck: Hashable, Codable, Sendable {
+    /// The warning, as the toolpath carries it.
+    var warning: String
+    /// The note's opening, when a later toolpath reaches them: "… roughed at some layer. The largest is at …".
+    var reachedLead: String
+    /// Per spot, its sample points with the highest the material may stand at each (`DroppedSpot.samples`).
+    var samples: [[Vec3]]
+
+    /// The note when `name` reaches them.
+    func note(reachedBy name: String) -> String {
+        reachedLead + " '\(name)' roughs them after it, before any finish meets them."
+    }
+
+    /// Whether `grid` (the material) is down to every sample's height, in every spot.
+    func reached(_ grid: HeightGrid) -> Bool {
+        samples.allSatisfy { spot in
+            spot.allSatisfy { q in
+                let c = Int(((q.x - grid.origin.x) / grid.cellSize).rounded()), r = Int(((q.y - grid.origin.y) / grid.cellSize).rounded())
+                guard c >= 0, r >= 0, c < grid.columns, r < grid.rows else { return true }
+                return Double(grid.heights[grid.index(c, r)]) <= q.z
+            }
+        }
     }
 }
