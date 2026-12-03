@@ -9,10 +9,9 @@ struct DeviationViewTests {
         #expect(DeviationTarget.refusal(for: try DeviationTests.relief()) == nil)
         // The demo sign has no model, but its profile, pocket and holes are a 2.5D design to judge.
         #expect(DeviationTarget.refusal(for: Project.demoSign()) == nil)
-        // A relief wrapped round a blank: a wrapped job's 2.5D and flat 3D toolpaths aren't compared yet (#250 PR 2b).
+        // A relief on a rotary blank's face: a 3D toolpath on an indexed face isn't compared yet (#250 PR 2a).
         var rotary = try DeviationTests.relief()
         rotary.stock.rotary = RotaryStock(chuckGrip: 0)
-        rotary.stock.rotary?.layout = .wrapped
         #expect(DeviationTarget.refusal(for: rotary) == .rotary)
         // A 3D toolpath that's turned off doesn't count.
         var off = try DeviationTests.relief()

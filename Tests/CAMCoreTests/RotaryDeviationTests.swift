@@ -322,7 +322,7 @@ struct RotaryDeviationTests {
             _ = try DeviationTarget.buildRotary(project: indexed, job: CAMEngine.generate(indexed),
                                                 grid: RadialGrid(stock: indexed.stock, cellSize: nil, maxCells: 10_000))
         }
-        #expect(DeviationTarget.Refusal.rotary.description.contains("not indexed faces or wrapped 2.5D toolpaths"))
+        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped 2.5D toolpaths or a 3D toolpath on a face yet"))
     }
 
     // MARK: The command line

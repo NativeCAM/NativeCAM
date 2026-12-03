@@ -57,6 +57,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     public var sections: [DeviationReport]?
     /// Faces whose cuts aren't compared, because nothing the map judges is cut there; nil (left out) when there are none.
     public var uncomparedFaces: [Double]?
+    /// The uncompared faces that have a 3D toolpath, which isn't compared on a face yet; nil (left out) when there are
+    /// none.
+    public var faces3D: [Double]?
     /// On a job compared only on its faces, toolpaths round the blank whose cuts aren't compared; nil (left out) when
     /// there are none.
     public var uncomparedRoundToolpaths: Int?
@@ -116,7 +119,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// A rotary job's report over several grids (#250): round the blank and each indexed face, `sections` in that order
     /// (each built with its `face`). The counts are the sections' added up, the spots the worst of all of them, and what
     /// only the blank has (hidden rays, the cutter's reach past a model's ends, the jaws) is the blank's section's.
-    public init(sections: [DeviationReport], uncomparedFaces: [Double] = [], uncomparedFaceToolpaths: Int = 0,
+    public init(sections: [DeviationReport], uncomparedFaces: [Double] = [], faces3D: [Double] = [], uncomparedFaceToolpaths: Int = 0,
                 uncomparedRoundToolpaths: Int = 0) {
         precondition(!sections.isEmpty, "a report needs a section")
         let round = sections.first { $0.face == nil }
@@ -145,6 +148,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         for i in plain.indices { plain[i].indexedToolpaths = nil }
         self.sections = plain
         self.uncomparedFaces = uncomparedFaces.isEmpty ? nil : uncomparedFaces
+        self.faces3D = faces3D.isEmpty ? nil : faces3D
         self.uncomparedRoundToolpaths = uncomparedRoundToolpaths > 0 ? uncomparedRoundToolpaths : nil
         bands = sections.reduce([Int](repeating: 0, count: 7)) { sum, s in zip(sum, s.bands).map { $0 + $1 } }
         gougeClusters = sections.reduce(0) { $0 + $1.gougeClusters }
@@ -182,8 +186,14 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out += s.sectionLines(units: u).map { "  " + $0 }
         }
         if let n = indexedToolpaths, let faces = uncomparedFaces {
+            let threeD = faces3D ?? []
+            var why: [String] = []
+            if !threeD.isEmpty {
+                why.append("a 3D toolpath on a face isn't compared yet: " + threeD.map(RotaryIndex.label).joined(separator: ", "))
+            }
+            if threeD.count < faces.count { why.append("nothing cut on the others is a design the map judges") }
             out.append("Not compared: what \(n) indexed-face toolpath\(n == 1 ? "" : "s") cut on the face\(faces.count == 1 ? "" : "s") at "
-                + faces.map(RotaryIndex.label).joined(separator: ", ") + " (nothing cut there is a design the map judges)")
+                + faces.map(RotaryIndex.label).joined(separator: ", ") + " (" + why.joined(separator: "; ") + ")")
         }
         if let n = uncomparedRoundToolpaths {
             out.append("Not compared: what \(n) toolpath\(n == 1 ? "" : "s") cut round the blank (nothing cut there is a design the map judges)")

@@ -172,6 +172,47 @@ struct RotaryFaceDeviationTests {
         #expect(!text.contains { $0.contains("indexed-face toolpath") })
     }
 
+    /// A face whose only toolpaths are 3D (a relief roughed and finished on the face at 0°) isn't compared yet, and
+    /// says why; the job is refused when nothing else is compared.
+    @Test func a3DToolpathOnAFaceIsNotComparedYet() throws {
+        var p = try DeviationTests.relief()
+        p.stock.rotary = RotaryStock(chuckGrip: 0)
+        #expect(DeviationTarget.faceAngles(p) == [0])
+        #expect(DeviationTarget.faceHas3D(p, angle: 0) && !DeviationTarget.faceComparable(p, angle: 0))
+        #expect(DeviationTarget.refusal(for: p) == .rotary)
+        let report = DeviationReport(sections: try Self.compare(Self.squareBar()).sections, uncomparedFaces: [270], faces3D: [270],
+                                     uncomparedFaceToolpaths: 2)
+        #expect(report.lines(units: .mm).contains { $0.contains("a 3D toolpath on a face isn't compared yet: 270°") })
+    }
+
+    /// The operations a face is compared with are the ones whose toolpaths the job put on that face, as the simulation
+    /// carves them: the rule worked out from kinds and angles (`refusal(for:)` has no job) agrees on every rotary fixture
+    /// with faces.
+    @Test func eachFacesOperationsAreTheOnesItsToolpathsComeFrom() throws {
+        let names = ["deviation/indexed/square-bar-faces", "deviation/indexed/square-bar-flat-flute-270",
+                     "deviation/rotary/baluster-pin-holes", "projects/rotary-by-hand-v4"]
+        for name in names {
+            let p = try RotaryDeviationTests.copy(name)
+            let job = CAMEngine.generate(p)
+            let angles = Set(job.toolpaths.filter { $0.wrapDiameter == nil && !$0.isEmpty }.map { RotaryIndex.normalized($0.indexAngle ?? 0) })
+            #expect(Set(DeviationTarget.faceAngles(p)) == angles, "\(name)")
+            for a in angles {
+                let fromToolpaths = Set(DeviationTarget.faceToolpaths(job.toolpaths, angle: a).filter { !$0.isEmpty }.map(\.sourceOperationID))
+                let byRule = Set(try #require(DeviationTarget.faceProject(p, angle: a)).operations.map(\.id))
+                #expect(fromToolpaths == byRule, "\(name) at \(a)°")
+            }
+        }
+    }
+
+    /// Round the blank, a spot is named only from the wrapped toolpaths: an indexed toolpath's face XY isn't the
+    /// unrolled sheet's.
+    @Test func theBlanksSectionNamesOnlyWrappedToolpaths() throws {
+        let p = try RotaryDeviationTests.copy("deviation/rotary/baluster-pin-holes")
+        let c = try Self.compare(p)
+        let round = try #require(c.job.sections.first { $0.face == nil })
+        #expect(!round.toolpaths.isEmpty && round.toolpaths.allSatisfy { $0.wrapDiameter != nil })
+    }
+
     // MARK: The picture
 
     /// The PNG stacks a labelled strip per grid over one legend; a job on one grid draws exactly as before.
