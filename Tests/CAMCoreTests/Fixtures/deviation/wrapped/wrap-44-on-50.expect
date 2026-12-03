@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# Drawn at a 44 mm wrap on the 50 mm blank on purpose, with no Rounding first: the target is clamped to the blank as entered.
+warning: Pocket: The rotary axis turns at most
+warning: Designs wrap at

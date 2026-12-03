@@ -160,12 +160,37 @@ public struct RadialSimulator: Sendable {
         rapidCollisions = []
     }
 
+    /// Starts from `grid` as it is: its cells, not the blank's, are what the first cut meets (the deviation map's design
+    /// stamps, which start on the design they cut into).
+    init(grid: RadialGrid) {
+        self.grid = grid
+        outer = Double(grid.initial.max() ?? 0)
+    }
+
+    /// Lowers cell `i` to `radius` wherever that's nearer the axis.
+    mutating func lower(_ i: Int, to radius: Double) {
+        if radius < Double(grid.radii[i]) { grid.radii[i] = Float(max(0, radius)) }
+    }
+
     private mutating func kernel(for tool: Tool) -> MaterialSimulator.Kernel {
         if let k = kernels[tool.id] { return k }
         let table = (0...512).map { Float(tool.profileHeight(atRadius: tool.radius * Double($0) / 512) ?? 0) }
         let k = MaterialSimulator.Kernel(table: table, radius: tool.radius, flat: tool.isFlatBottomed)
         kernels[tool.id] = k
         return k
+    }
+
+    /// `tool`'s kernel `grow` wider: the same profile out to its radius, then its side straight up to the wider radius.
+    private func grownKernel(for tool: Tool, grow: Double) -> MaterialSimulator.Kernel {
+        let radius = tool.radius + grow
+        let table = (0...512).map { Float(tool.profileHeight(atRadius: min(tool.radius, radius * Double($0) / 512)) ?? 0) }
+        return MaterialSimulator.Kernel(table: table, radius: radius, flat: tool.isFlatBottomed)
+    }
+
+    /// `cutLine` with the tool `grow` wider (`grownKernel`): where a hair's difference in the tool's path could reach.
+    mutating func cutLine(from a: Vec3, to b: Vec3, tool: Tool, grow: Double) {
+        guard grow > 0 else { return cutLine(from: a, to: b, tool: tool) }
+        cutLine(from: a, to: b, kernel: grownKernel(for: tool, grow: grow))
     }
 
     /// The tool tip on the sheet as (station, material angle, distance from the axis).
@@ -199,7 +224,12 @@ public struct RadialSimulator: Sendable {
     public mutating func cutLine(from a: Vec3, to b: Vec3, tool: Tool) {
         let p = polar(a), q = polar(b)
         if p.r >= outer && q.r >= outer { return }
-        let k = kernel(for: tool)
+        cutLine(from: a, to: b, kernel: kernel(for: tool))
+    }
+
+    private mutating func cutLine(from a: Vec3, to b: Vec3, kernel k: MaterialSimulator.Kernel) {
+        let p = polar(a), q = polar(b)
+        if p.r >= outer && q.r >= outer { return }
         let around = abs(q.a - p.a) * max(p.r, q.r, 0)
         let span = max(abs(q.x - p.x), around, abs(q.r - p.r))
         let steps = max(1, Int((span / (grid.cellSize * 0.5)).rounded(.up)))

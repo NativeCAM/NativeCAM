@@ -213,7 +213,7 @@ extension Workspace {
 
     static func problem(_ refusal: DeviationTarget.Refusal) -> String {
         switch refusal {
-        case .rotary: "Not available in the app on rotary jobs yet: nativecam-cli sim --deviation compares 3D rotary toolpaths, Turned Profiles and Rounding"
+        case .rotary: "Not available in the app on rotary jobs yet: nativecam-cli sim --deviation compares 3D rotary toolpaths, Turned Profiles, Rounding, wrapped profiles, pockets, holes and flutes, and indexed faces"
         case .sheets: "Not available on jobs nested onto several sheets yet"
         case .nothing: "Nothing to compare: the job has no 3D toolpath with a model, and no 2.5D toolpath it can judge (rounding and mouldings aren't)"
         }

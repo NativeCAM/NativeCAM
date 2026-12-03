@@ -1,0 +1,269 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 5,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "FDE1E36E-F8B6-4C3E-9B2C-E4A5EDD926B8",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 5,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket",
+      "shapeIDs" : [
+        "171A5063-ED77-412D-AF98-E8BBB99DF370"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 6500,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 31.75,
+        "id" : "4E415449-5645-4341-4D00-000000000010",
+        "includedAngle" : 90,
+        "name" : "1\/2\" Upcut End Mill",
+        "notes" : "",
+        "number" : 10,
+        "shankDiameter" : 12.7,
+        "shape" : "flatEndMill",
+        "stickout" : 44.45,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "6ED3E40C-A386-4F05-B5DB-6319CDF9BDBB",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 5,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "inside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Window",
+      "shapeIDs" : [
+        "C6C65059-6504-4823-8E9C-B4B7C725E01E"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 6500,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 31.75,
+        "id" : "4E415449-5645-4341-4D00-000000000010",
+        "includedAngle" : 90,
+        "name" : "1\/2\" Upcut End Mill",
+        "notes" : "",
+        "number" : 10,
+        "shankDiameter" : 12.7,
+        "shape" : "flatEndMill",
+        "stickout" : 44.45,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "C49BFBFB-F088-4E72-AFF8-F09A59DC2682",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 5,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Boss",
+      "shapeIDs" : [
+        "43284466-050E-4E36-9BE4-77F78F7ED18D"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 6500,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 31.75,
+        "id" : "4E415449-5645-4341-4D00-000000000010",
+        "includedAngle" : 90,
+        "name" : "1\/2\" Upcut End Mill",
+        "notes" : "",
+        "number" : 10,
+        "shankDiameter" : 12.7,
+        "shape" : "flatEndMill",
+        "stickout" : 44.45,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "171A5063-ED77-412D-AF98-E8BBB99DF370",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 20,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pocket",
+      "position" : {
+        "x" : 80,
+        "y" : 39.27
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "C6C65059-6504-4823-8E9C-B4B7C725E01E",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 20,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Window",
+      "position" : {
+        "x" : 160,
+        "y" : 39.27
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "43284466-050E-4E36-9BE4-77F78F7ED18D",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 20,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Boss",
+      "position" : {
+        "x" : 240,
+        "y" : 39.27
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 78.53981633974483,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 25,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 12.5,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 5,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "8127BC9D-6EB2-42F3-AEE7-8D3C8626F681",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "sampleSpacing" : 0.25
+          }
+        }
+      },
+      "name" : "Lettering",
+      "shapeIDs" : [
+        "8B1EDA7B-9FA9-4900-B75D-FC019831E7B9"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 10.998199999999999,
+        "id" : "4E415449-5645-4341-4D00-000000000005",
+        "includedAngle" : 60,
+        "name" : "60° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 23.6982,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "8B1EDA7B-9FA9-4900-B75D-FC019831E7B9",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 30,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "MW"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "MW",
+      "position" : {
+        "x" : 200,
+        "y" : 78.54
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 157.07963267948966,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 50,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 25,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

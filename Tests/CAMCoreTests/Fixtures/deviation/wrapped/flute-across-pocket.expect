@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Pocket: The rotary axis turns at most
+warning: Flute across: The rotary axis turns at most
+warning: Flute across: Chip load comes down to
+warning: Pocket: Cuts
+warning: Flute across: Cuts

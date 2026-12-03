@@ -63,6 +63,12 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// On a job compared only on its faces, toolpaths round the blank whose cuts aren't compared; nil (left out) when
     /// there are none.
     public var uncomparedRoundToolpaths: Int?
+    /// On a wrapped rotary job, the 2.5D operations whose cuts aren't judged round the blank (V-carves, prisms, chamfers,
+    /// edge profiles, or one whose design can't be built from its drawing); nil (left out) when there are none.
+    public var wrappedNotJudged: [String]?
+    /// On a wrapped rotary job, cells past a profile's toolpath on the waste side, where its leads may go, not compared;
+    /// nil (left out) when there are none.
+    public var leadCells: Int?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
     public var bands: [Int]
     public var gougeClusters: Int
@@ -90,9 +96,12 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         nearEnds = radial?.nearEnds
         jaws = radial?.jaws
         indexedToolpaths = radial.flatMap { $0.indexed > 0 ? $0.indexed : nil }
+        wrappedNotJudged = radial.flatMap { $0.notJudged.isEmpty ? nil : $0.notJudged }
+        leadCells = radial.flatMap { $0.leads > 0 ? $0.leads : nil }
         self.face = face
         switch (target.hasModel, target.against) {
-        case (false, _) where radial != nil: against = "rounding"
+        case (false, _) where radial != nil:
+            against = radial?.rounding == true ? (target.designCells > 0 ? "rounding and 2.5D design" : "rounding") : "2.5D design"
         case (false, _): against = "2.5D design"
         case (true, .model): against = target.designCells > 0 ? "model and 2.5D design" : "model"
         case (true, .allowance): against = target.designCells > 0 ? "model + allowance and 2.5D design" : "model + allowance"
@@ -143,6 +152,8 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         nearEnds = round?.nearEnds
         jaws = round?.jaws
         indexedToolpaths = uncomparedFaceToolpaths > 0 ? uncomparedFaceToolpaths : nil
+        wrappedNotJudged = round?.wrappedNotJudged
+        leadCells = round?.leadCells
         face = nil
         var plain = sections
         for i in plain.indices { plain[i].indexedToolpaths = nil }
@@ -234,6 +245,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         let target = switch against {
         case "2.5D design": "2.5D design (gouges only)"
         case "rounding": "the rounding's diameter"
+        case "rounding and 2.5D design": "the rounding's diameter and 2.5D design"
         case "model", "model and 2.5D design": "model\(design)"
         default: "model + \(len(allowance)) \(u.symbol) allowance\(design)"
         }
@@ -259,9 +271,17 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's 2.5D toolpaths")
         }
         if excludedCut > 0 {
-            out.append(hidden != nil
-                ? "  Not compared: \(excludedCut) cells that wrapped 2.5D toolpaths cut by design (they aren't judged on a rotary job yet)"
-                : "  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design")
+            if hidden != nil {
+                let names = (wrappedNotJudged ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
+                out.append("  Not compared: \(excludedCut) cells that wrapped toolpaths the map doesn't judge round the blank cut by design"
+                    + (names.isEmpty ? "" : ": \(names)") + " (V-carves, prisms, chamfers and edge profiles aren't judged round the"
+                    + " blank yet, nor a pocket or inside profile narrower than its bit)")
+            } else {
+                out.append("  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design")
+            }
+        }
+        if let n = leadCells {
+            out.append("  Not compared: \(n) cells past a profile's toolpath on the waste side, where its leads may go")
         }
         if let hidden, let nearEnds, let jaws {
             var skipped: [String] = []

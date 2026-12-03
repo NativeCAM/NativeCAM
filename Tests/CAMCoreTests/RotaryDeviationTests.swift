@@ -167,17 +167,19 @@ struct RotaryDeviationTests {
         #expect(g.toolpath == tp.name, "\(g)")
     }
 
-    /// A 3D rotary finish with flutes wrapped round it after: the flutes are cut by design, so their cells aren't
-    /// compared (PR 2 judges them) rather than read as gouges into the finished leg.
-    @Test func wrappedFlutesAreNotReadAsGouges() throws {
+    /// A 3D rotary finish with flutes wrapped round it after: the flutes are judged against their own ball's envelope
+    /// round the axis (#250 PR 2b), grooved into the leg's target, so a correct job reads clean and nothing is left out.
+    @Test func wrappedFlutesAreJudgedAgainstTheirOwnEnvelope() throws {
         let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
         let c = try Self.compare(p)
-        #expect(c.target.excludedCut > 0)
+        #expect(c.target.excludedCut == 0)
+        #expect(c.target.designCells > 0)
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
-        #expect(c.report.lines(units: .inch).contains { $0.contains("wrapped 2.5D toolpaths cut by design") })
+        #expect(c.report.against == "model and 2.5D design")
+        #expect(!c.report.lines(units: .inch).contains { $0.contains("Not compared") && $0.contains("wrapped") })
     }
 
-    /// A dent between two flutes on the fluted leg is still found: the flutes' mask doesn't swallow the circumference.
+    /// A dent between two flutes on the fluted leg is still found: the flutes' design doesn't swallow the circumference.
     @Test func aDentBetweenFlutesIsFound() throws {
         let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
         // Flutes 1 and 2 are drawn at sheet Y 13.09 and 39.27 mm; between them is 26.18 mm, at the sheet's radius.
@@ -192,7 +194,7 @@ struct RotaryDeviationTests {
     }
 
     /// The #348 tryout's case: a gouge just beside a flute's groove, where the flute's ball never reaches, is compared
-    /// and found. The groove is about ±6.8° at the surface; the old mask hid about ±11°.
+    /// and found. The groove is about ±6.8° at the surface; PR 1's first mask hid about ±11°.
     @Test func aDentBesideAFluteIsFound() throws {
         let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
         let clean = try Self.compare(p)
@@ -206,10 +208,9 @@ struct RotaryDeviationTests {
         let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
         #expect(abs((g.a ?? 999) - degrees) < 2, "\(g) vs \(degrees)° (flute at \(flute)°)")
         #expect(g.deviation < -0.3, "\(g)")
-        // And the mask is no wider than the grooves: six grooves about 13.6° wide are 23% of the way round, over the
-        // flutes' stretch only (the old mask's ±11° came to about a quarter of every compared cell).
-        let total = c.target.excludedCut + c.summary.compared
-        #expect(Double(c.target.excludedCut) / Double(total) < 6 * 13.6 / 360, "excluded \(c.target.excludedCut) of \(total)")
+        // And nothing round the flutes is left out: since #250 PR 2b the grooves are judged against their design, not
+        // masked (PR 1's mask, no wider than the grooves, came to under 23% of the way round).
+        #expect(c.target.excludedCut == 0)
     }
 
     // MARK: A lower target never hides a gouge (#348 tryout)
@@ -307,10 +308,14 @@ struct RotaryDeviationTests {
 
     // MARK: Refusals
 
-    /// A wrapped job with only 2.5D toolpaths has nothing the map judges yet (PR 2b): refused, with the reason. A job of
-    /// indexed faces alone is compared on its faces now (`RotaryFaceDeviationTests`), but not round the blank.
-    @Test func wrapped2DOnlyIsRefused() throws {
-        let p = try Self.copy("restart/wrapped-rectangle")
+    /// A wrapped job of only V-carves has nothing the map judges round the blank (decision P4): refused, with the reason.
+    /// One with a pocket is compared (`RotaryWrappedDeviationTests`). A job of indexed faces alone is compared on its faces
+    /// (`RotaryFaceDeviationTests`), but not round the blank.
+    @Test func aWrappedJobOfOnlyVCarvesIsRefused() throws {
+        var p = try Self.copy("restart/wrapped-rectangle")
+        #expect(DeviationTarget.refusal(for: p) == nil)
+        p.operations[0].kind = .vcarve(VCarveParams())
+        p.operations[0].tool = ToolLibrary.starter.tool(number: 5)!
         #expect(DeviationTarget.refusal(for: p) == .rotary)
         #expect(throws: DeviationTarget.Refusal.rotary) {
             _ = try DeviationTarget.buildRotary(project: p, job: CAMEngine.generate(p),
@@ -322,7 +327,7 @@ struct RotaryDeviationTests {
             _ = try DeviationTarget.buildRotary(project: indexed, job: CAMEngine.generate(indexed),
                                                 grid: RadialGrid(stock: indexed.stock, cellSize: nil, maxCells: 10_000))
         }
-        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped 2.5D toolpaths or a 3D toolpath on a face yet"))
+        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped V-carves, prisms, chamfers or edge profiles, or a 3D toolpath on a face yet"))
     }
 
     // MARK: The command line
