@@ -6,8 +6,9 @@ A fixture that trips a warning lists it in its `.expect` sidecar for the invaria
 
 | Fixture | What it is | Covered by |
 |---|---|---|
-| `wrapped-sign` | Four cuts: a pocket, a raised panel cut round with an outside profile, two drilled holes, and a ball-nose flute with ramps | `aWrappedSignComparesClean`, `aNegativeAllowanceIsFoundAlongTheWall`, `aDentBesideAPocketWallIsFound`, `aFluteCutTooDeepIsFoundAndNamed`, and the CLI goldens `golden/deviation-wrapped-sign-cli.txt` and `.json` |
-| `small-blank-big-bit` | A 1/2" end mill on a 25 mm blank: a pocket, an inside profile and an outside profile, 5 mm deep. The bit reaches 0.31 mm past the flat design's wall at the surface. | `aBigBitOnASmallBlankComparesClean` |
+| `wrapped-sign` | Four cuts: a pocket, a raised panel cut round with an outside profile, two drilled holes, and a ball-nose flute with ramps | `aWrappedSignComparesClean`, `aNegativeAllowanceIsFoundAlongTheWall`, `aDentBesideAPocketWallIsFound`, `aFluteCutTooDeepIsFoundAndNamed`, the wrong-toolpath cases (`aToolpathOffsetTooFarInIsAGouge`, `aToolpathWrappedAtTheWrongRadiusIsAGouge`, `aToolpathOneStepDownTooDeepIsAGouge`), and the CLI goldens `golden/deviation-wrapped-sign-cli.txt` and `.json` |
+| `panel-cut-into` | The sign with its panel cut at a −0.5 mm allowance | `theCommandLineFailsOnAWrappedGouge` (`--fail-on-gouge` exits 1) |
+| `small-blank-big-bit` | A 1/2" end mill on a 25 mm blank: a pocket, an inside profile and an outside profile, 5 mm deep. The bit reaches 0.31 mm past the flat design's wall at the surface. | `aBigBitOnASmallBlankComparesClean`, `theTargetStopsWhereTheBitsOwnReachDoes` |
 | `deep-flutes` | A 1/4" ball-nose flute 8 mm deep and a 90° V flute 6 mm deep | `deepFlutesCompareClean` |
 | `profile-leads` | An outside profile with arc leads and a 25 mm ramp | `aProfileWithLeadsLeavesItsLeadBandOut` |
 | `profile-finish` | An outside profile with a 0.5 mm allowance and a finishing pass, and an inside profile with a finishing pass | `finishedProfilesCompareClean` |

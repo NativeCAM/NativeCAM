@@ -12,13 +12,14 @@ import Foundation
 ///
 /// So each toolpath's design is its own bit's envelope round the axis (decision P3): the bit stamped with the
 /// simulation's own kernel (`RadialSimulator`) along a tip path worked out from the drawing and the bit, never from the
-/// toolpath:
+/// toolpath, and never with the generators' own offset, hole or wrap code, so a bug in a generator isn't in the target
+/// too, where it would hide the gouge it causes:
 /// - **profile:** the drawn outline offset by the bit's radius to the waste side, and again by the radius plus a positive
 ///   allowance, and past that by a finishing pass's own allowance (where its roughing runs); a negative allowance is
 ///   the part cut into, so it's never the design. Or the line itself, cut on the line; open paths along their line. At
 ///   the cut depth;
 /// - **pocket:** the area inset by the bit's radius, round its loops, and the inset area itself at the cut depth;
-/// - **drilled hole:** a plunge at its centre, or a hole bored with a helix as a round pocket;
+/// - **drilled hole:** a plunge at its centre, or a hole bored with a helix as a round pocket (`wrappedHoles`);
 /// - **flute:** its pieces (`flutePieces`, or `fluteOnModelPieces` following a model), ramps and all.
 ///
 /// Every toolpath is stamped on one grid, in the job's order, starting from what the other designs keep there (a turned
@@ -108,7 +109,7 @@ extension DeviationTarget {
             return (inset.map { run($0, p.depth.cutDepth) }, [(inset, p.depth.cutDepth)])
         case let .drill(p):
             var paths: [[Vec3]] = [], fills: [(loops: [Polyline], depth: Double)] = []
-            for (c, r) in DrillGenerator.cutHoles(shapes, params: p, tool: tool, tolerance: flatten) {
+            for (c, r) in wrappedHoles(shapes, params: p, tool: tool) {
                 if r - tool.radius < 1e-6 {
                     paths.append([Vec3(c.x, c.y, -p.depth)])
                 } else {
@@ -135,6 +136,32 @@ extension DeviationTarget {
         default:
             return nil
         }
+    }
+
+    /// The holes a Drill toolpath's drawing asks for, read from the drawing itself (not the generator's own reading, so a
+    /// bug there isn't in the target too): a circle's centre and radius, a closed path's centre and half its mean width,
+    /// anything else its placement point. Plunged, a hole is the bit's; bored with a helix, it's the drawn circle when that's
+    /// wider than the bit (a narrower hole is plunged, which leaves the bit's).
+    static func wrappedHoles(_ shapes: [DesignShape], params: DrillParams, tool: Tool) -> [(center: Vec2, radius: Double)] {
+        var out: [(center: Vec2, radius: Double)] = []
+        for shape in shapes {
+            var drawn: [(Vec2, Double?)] = []
+            switch shape.kind {
+            case let .circle(radius):
+                drawn.append((shape.position, radius * shape.scale))
+            case let .paths(paths) where paths.allSatisfy({ $0.isClosed }):
+                for loop in shape.polylines(tolerance: 0.01) {
+                    let b = loop.bounds
+                    drawn.append((b.center, (b.width + b.height) / 4))
+                }
+            default:
+                drawn.append((shape.position, nil))
+            }
+            for (c, r) in drawn {
+                out.append((c, params.helix != nil ? max(tool.radius, r ?? 0) : tool.radius))
+            }
+        }
+        return out
     }
 
     /// Where a profile's leads may go: a band as far as a lead reaches past its tip path, on the waste side of that path

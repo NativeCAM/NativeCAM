@@ -82,7 +82,13 @@ struct RotaryWrappedDeviationTests {
     /// flat design puts the wall (R·asin(r/R) against r), more than the half-cell wall margin. The flat design read every
     /// such wall as a full-depth gouge (#250 PR 2b's measurement); the bit's own envelope doesn't.
     @Test func aBigBitOnASmallBlankComparesClean() throws {
-        let p = try Self.fixture("small-blank-big-bit") {
+        let p = try Self.smallBlank()
+        let c = try RotaryDeviationTests.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
+    }
+
+    static func smallBlank() throws -> Project {
+        try fixture("small-blank-big-bit") {
             var p = try Self.blank()
             p.stock.rotary?.diameter = 25
             p.stock.height = .pi * 25
@@ -92,8 +98,6 @@ struct RotaryWrappedDeviationTests {
             Self.add(&p, "Boss", Self.profile(.outside, 5), tool: 10, shape: Self.rect("Boss", 40, 20, at: Vec2(240, 39.27)))
             return p
         }
-        let c = try RotaryDeviationTests.compare(p)
-        #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
     }
 
     /// Deep ball-nose and V flutes: round the axis each bit cuts deeper than the flat slope rule says (by about
@@ -270,6 +274,96 @@ struct RotaryWrappedDeviationTests {
         #expect(g.toolpath == "Flute", "\(g)")
     }
 
+    // MARK: A wrong toolpath against the right design
+
+    // The target is built from the drawing alone, never with the generators' offset, hole or wrap code, so a generator
+    // bug isn't in the target too. Each case generates the toolpaths from a wrong copy of the job (what a generator bug
+    // would cut) and compares them with the right job's design: a gouge, which is what `--fail-on-gouge` exits 1 on
+    // (`hasGouge`). The command line simulates only a project's own toolpaths (a posted rotary file is #342), so the one
+    // a project can carry, a negative allowance, is also checked end to end below.
+
+    /// The raised panel's toolpath offset 0.5 mm too far in, into the part.
+    @Test func aToolpathOffsetTooFarInIsAGouge() throws {
+        let p = try Self.sign()
+        var wrong = p
+        let k = try #require(wrong.operations.firstIndex { $0.name == "Panel" })
+        wrong.operations[k].kind = Self.profile(.outside, 3, allowance: -0.5)
+        let c = try RotaryDeviationTests.compare(p, toolpaths: CAMEngine.generate(wrong).toolpaths)
+        #expect(c.report.hasGouge)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.deviation < -0.3 && g.toolpath == "Panel", "\(g)")
+    }
+
+    /// The whole job laid out for a 46 mm wrap and cut on the 50 mm one: every cut lands at the wrong angle round the
+    /// blank, by up to 8.7% of its distance from A0.
+    @Test func aToolpathWrappedAtTheWrongRadiusIsAGouge() throws {
+        let p = try Self.sign()
+        let cy = RadialGrid(stock: p.stock, cellSize: nil, maxCells: 10_000).centerY, factor = 25.0 / 23
+        func moved(_ q: Vec3) -> Vec3 { Vec3(q.x, cy + (q.y - cy) * factor, q.z) }
+        let toolpaths = CAMEngine.generate(p).toolpaths.map { tp -> Toolpath in
+            var out = tp
+            var motions: [Motion] = []
+            tp.forEachMotion { s, m in
+                switch m.kind {
+                case .rapid: motions.append(.rapid(moved(m.end)))
+                case .feed: motions.append(.feed(moved(m.end), m.feed))
+                case .dwell: motions.append(m)
+                case .arcCW, .arcCCW: motions += m.samples(from: s, maxStep: 0.25).map { .feed(moved($0), m.feed) }
+                }
+            }
+            out.motions = motions
+            return out
+        }
+        let c = try RotaryDeviationTests.compare(p, toolpaths: toolpaths)
+        #expect(c.report.hasGouge)
+        let g = try #require(c.report.gouges.first)
+        #expect(g.deviation < -1, "\(g)")
+    }
+
+    /// The pocket cut one step-down (its bit's, 1/8") deeper than drawn.
+    @Test func aToolpathOneStepDownTooDeepIsAGouge() throws {
+        let p = try Self.sign()
+        var wrong = p
+        let k = try #require(wrong.operations.firstIndex { $0.name == "Pocket" })
+        let step = wrong.operations[k].tool.cutting.stepdown
+        wrong.operations[k].kind = Self.pocket(4 + step)
+        let c = try RotaryDeviationTests.compare(p, toolpaths: CAMEngine.generate(wrong).toolpaths)
+        #expect(c.report.hasGouge)
+        let g = try #require(c.report.gouges.first)
+        #expect(abs(g.deviation + step) < 0.3 && g.toolpath == "Pocket", "\(g) vs \(step)")
+    }
+
+    // MARK: The class rule: never below the true design, but for the bit's own reach (P3)
+
+    /// Beside the pocket's long wall on the small blank: within the bit's own reach round the blank at the surface
+    /// (R·asin(r/R) − r = 0.311 mm past the drawn wall, decision P3), the target is cut; a cell past that is the blank's
+    /// surface, untouched (half a cell either side of that edge is the wall margin's, not compared). And nowhere is the
+    /// target below the cut depth.
+    @Test func theTargetStopsWhereTheBitsOwnReachDoes() throws {
+        let p = try Self.smallBlank()
+        let c = try RotaryDeviationTests.compare(p)
+        let t = c.target
+        let R = 12.5, r = Self.tool(10).radius
+        let sliver = R * asin(r / R) - r
+        #expect(abs(sliver - 0.311) < 0.005)
+        var inside = 0, outside = 0
+        // The pocket at (80, 39.27), 40 × 20: its long wall at sheet Y 49.27, straight from X 63 to 97.
+        for row in 0..<t.rows {
+            let d = t.origin.y + Double(row) * t.cellSize - 49.27
+            guard d > 0, d < 4 else { continue }
+            for col in 0..<t.columns {
+                let x = t.origin.x + Double(col) * t.cellSize
+                guard x > 66, x < 94 else { continue }
+                let z = t.z[row * t.columns + col]
+                guard z.isFinite else { continue }
+                if d < sliver - t.cellSize / 2 { #expect(z < -1, "X \(x), \(d) mm past the wall: \(z)"); inside += 1 }
+                if d > sliver + t.cellSize { #expect(abs(z) < 1e-4, "X \(x), \(d) mm past the wall: \(z)"); outside += 1 }
+            }
+        }
+        #expect(inside > 0 && outside > 0)
+        #expect(t.z.filter(\.isFinite).allSatisfy { $0 > -5 - 1e-3 })
+    }
+
     // MARK: The command line
 
     @Test(.enabled(if: CLIImportTests.cliBuilt)) func theSummaryAndReportOfTheWrappedSign() throws {
@@ -284,5 +378,20 @@ struct RotaryWrappedDeviationTests {
         try CLIImportTests.checkText(String(decoding: Data(contentsOf: out.appendingPathComponent("w.json")), as: UTF8.self),
                                      golden: "deviation-wrapped-sign.json")
         #expect(FileManager.default.fileExists(atPath: out.appendingPathComponent("w.png").path))
+    }
+
+    /// The sign with its panel cut at a −0.5 mm allowance: `--fail-on-gouge` exits 1 and names it.
+    @Test(.enabled(if: CLIImportTests.cliBuilt)) func theCommandLineFailsOnAWrappedGouge() throws {
+        _ = try Self.fixture("panel-cut-into") {
+            var p = try Self.sign()
+            let k = try #require(p.operations.firstIndex { $0.name == "Panel" })
+            p.operations[k].kind = Self.profile(.outside, 3, allowance: -0.5)
+            return p
+        }
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("wrapped-gouge-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: out) }
+        let t = try CLIImportTests.run(["sim", "deviation/wrapped/panel-cut-into.nativecam", "--deviation", "--fail-on-gouge"], out: out)
+        #expect(t.status == 1 && t.text.contains("[warning] Gouge:") && t.text.contains("\"Panel\""), "\(t.text)")
     }
 }
