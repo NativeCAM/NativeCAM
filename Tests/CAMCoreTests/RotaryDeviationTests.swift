@@ -177,18 +177,6 @@ struct RotaryDeviationTests {
         #expect(c.report.lines(units: .inch).contains { $0.contains("wrapped 2.5D toolpaths cut by design") })
     }
 
-    /// The baluster with indexed pin holes drilled at 0°, 90°, 180° and 270° too: the turned part is compared as
-    /// before, and the report says the indexed toolpaths' cuts weren't.
-    @Test func indexedToolpathsAlongsideAreSaidToBeUncompared() throws {
-        let p = try Self.copy("deviation/rotary/baluster-pin-holes")
-        let c = try Self.compare(p)
-        let n = try #require(c.report.indexedToolpaths)
-        #expect(n > 0)
-        #expect(c.report.lines(units: .inch).contains { $0.contains("indexed-face toolpath") }, "\(c.report.lines(units: .inch))")
-        #expect(c.summary.gouges.isEmpty)
-        #expect(try Self.compare(Self.baluster()).report.indexedToolpaths == nil)
-    }
-
     /// A dent between two flutes on the fluted leg is still found: the flutes' mask doesn't swallow the circumference.
     @Test func aDentBetweenFlutesIsFound() throws {
         let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
@@ -319,15 +307,22 @@ struct RotaryDeviationTests {
 
     // MARK: Refusals
 
-    /// A rotary job with only indexed faces has nothing the radial map judges yet: refused, with the reason.
-    @Test func indexedOnlyIsRefused() throws {
-        let p = try Self.copy("projects/rotary-by-hand-v4")
+    /// A wrapped job with only 2.5D toolpaths has nothing the map judges yet (PR 2b): refused, with the reason. A job of
+    /// indexed faces alone is compared on its faces now (`RotaryFaceDeviationTests`), but not round the blank.
+    @Test func wrapped2DOnlyIsRefused() throws {
+        let p = try Self.copy("restart/wrapped-rectangle")
         #expect(DeviationTarget.refusal(for: p) == .rotary)
         #expect(throws: DeviationTarget.Refusal.rotary) {
             _ = try DeviationTarget.buildRotary(project: p, job: CAMEngine.generate(p),
                                                 grid: RadialGrid(stock: p.stock, cellSize: nil, maxCells: 10_000))
         }
-        #expect(DeviationTarget.Refusal.rotary.description.contains("not indexed faces or wrapped 2.5D toolpaths"))
+        let indexed = try Self.copy("projects/rotary-by-hand-v4")
+        #expect(DeviationTarget.refusal(for: indexed) == nil)
+        #expect(throws: DeviationTarget.Refusal.rotary) {
+            _ = try DeviationTarget.buildRotary(project: indexed, job: CAMEngine.generate(indexed),
+                                                grid: RadialGrid(stock: indexed.stock, cellSize: nil, maxCells: 10_000))
+        }
+        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped 2.5D toolpaths or a 3D toolpath on a face yet"))
     }
 
     // MARK: The command line
