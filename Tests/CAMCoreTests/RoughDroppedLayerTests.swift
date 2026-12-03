@@ -130,7 +130,7 @@ struct RoughDroppedLayerTests {
         let s = try #require(Model3DGenerator.setup(
             shapes: p.shapes(for: op), boundary: params.boundary, margin: params.boundaryMargin ?? Rough3DParams.autoMargin(tool: tool),
             tool: tool, stock: p.stock, preferredCell: max(0.2, min(1.0, tool.diameter / 10)), warnings: &w))
-        let target = Model3DGenerator.roughTargets(s, allowance: params.allowance, tool: tool)
+        let target = Model3DGenerator.roughTargets(s, allowance: params.allowance)
         let deepest = Double(try #require(target.filter { $0.isFinite }.min()))
         let layers = Model3DGenerator.roughLayers(s, target: target, deepest: deepest, params: params, tool: tool)
         return Model3DGenerator.droppedSpots(layers, setup: s, target: target, tool: tool, arcTolerance: 0.005) { _ in [] }

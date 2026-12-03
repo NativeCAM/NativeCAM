@@ -5,8 +5,8 @@ import simd
 /// toolpaths cut to, sampled on the simulation's own cells so cell (c, r) of the target is cell (c, r) of the
 /// `HeightGrid`.
 ///
-/// - **Model** cells: where a 3D model covers the cell centre, its top surface there (plus the roughing allowance when
-///   comparing against it). Every toolpath's cuts count against it.
+/// - **Model** cells: where a 3D model covers the cell centre, its top surface there (grown by the roughing allowance
+///   all round when comparing against it, `GrownModel`). Every toolpath's cuts count against it.
 /// - **Base** cells: with Boundary: Selected vectors or Whole material, inside the boundary and off the model, the
 ///   model's base, which the 3D toolpaths cut down to.
 /// - **Surround** cells: with Boundary: Model outline, the material round the model, within the bit's radius and the
@@ -209,8 +209,10 @@ public struct DeviationTarget: Sendable {
         var surface = SurfaceGrid(origin: grid.origin, cellSize: cell, columns: cols, rows: rws)
         var cosine = [Float](repeating: 1, count: cols * rws)
         var seen = Set<UUID>()
+        var models: [DesignShape] = []
         for op in ops {
             for m in op.models where seen.insert(m.id).inserted {
+                models.append(m)
                 m.forEachModelTriangle { a, b, c in rasterize(&surface, &cosine, a, b, c) }
             }
         }
@@ -224,9 +226,17 @@ public struct DeviationTarget: Sendable {
         var z = [Float](repeating: .infinity, count: cols * rws)
         var kind = [Kind](repeating: .none, count: cols * rws)
         let stockRect = stock.bounds
-        // The model itself, where it covers the cell centre.
+        // The model itself, where it covers the cell centre. Against the allowance, the model grown by it all round, as 3D
+        // roughing leaves it (`GrownModel`, #357): raised only upward, a steep wall's correct allowance read as left (#362).
+        let grown = GrownModel(triangles: a > 0 ? Model3DGenerator.triangles(of: models) : [], allowance: Double(a))
+        var hint: Int32 = -1
         for i in z.indices where surface.covered[i] {
-            z[i] = max(floor, min(0, surface.heights[i] + a))
+            var t = surface.heights[i] + a
+            if let grown {
+                let g = grown.z(at: surface.center(i % cols, i / cols), hint: &hint)
+                if g.isFinite { t = max(t, Float(g)) }
+            }
+            z[i] = max(floor, min(0, t))
             kind[i] = .model
         }
         // A model only derived toolpaths cut: its surface, gouges only, where no 3D toolpath's model is.

@@ -9,7 +9,8 @@ import simd
 /// What's compared (indexed faces are compared on their own grids, `DeviationTargetFaces.swift`; wrapped 2.5D
 /// toolpaths come next):
 /// - **3D rotary roughing and finishing:** the model's outside along the ray from the axis (`RotaryDropCutter`'s
-///   farthest crossing, as the preview shows it), plus the roughing allowance when comparing against it. A ray that
+///   farthest crossing, as the preview shows it), grown by the roughing allowance all round when comparing against it
+///   (`GrownRotaryModel`, as rotary roughing grows its bit). A ray that
 ///   crosses the model an even number of times (the axis isn't inside it there) is hidden: counted, not compared.
 /// - **Turned Profile:** the drawn profile itself (`TurnedProfile.radius(at:)`), not the surface the cutter follows,
 ///   which is built a little outside it. Its spans drawn on the blank's surface are gouges only.
@@ -149,6 +150,19 @@ extension DeviationTarget {
                 }
             }
             let found = hits.array
+            // Against the allowance: the model grown by it all round, as rotary roughing grows its bit (`GrownRotaryModel`,
+            // #362), at each cell whose ray meets the model.
+            var grownRadius: [Double]? = nil
+            if let grown = GrownRotaryModel(triangles: tri, allowance: a) {
+                let cells = (0..<n).filter { i in
+                    let xc = g.originX + Double(i % cols) * g.cellSize
+                    return onModel.lowerBound <= onModel.upperBound && onModel.contains(xc) && !found[i].x.isNaN
+                }
+                let radii = grown.radii(cells.map { (g.originX + Double($0 % cols) * g.cellSize, g.angle(row: $0 / cols)) })
+                var all = [Double](repeating: -.infinity, count: n)
+                for (k, i) in cells.enumerated() { all[i] = radii[k] }
+                grownRadius = all
+            }
             for c in 0..<cols {
                 let xc = x(c)
                 let inModel = onModel.lowerBound <= onModel.upperBound && onModel.contains(xc)
@@ -169,7 +183,7 @@ extension DeviationTarget {
                         }
                         continue
                     }
-                    design(i, min(Double(h.x) + a, base[i]), .model)
+                    design(i, min(max(Double(h.x) + a, grownRadius?[i] ?? -.infinity), base[i]), .model)
                 }
             }
         }
@@ -187,9 +201,11 @@ extension DeviationTarget {
                 guard xc >= profile.minX, xc <= profile.maxX else { continue }
                 let span = profile.surfaceSpans.contains { $0.contains(xc) }
                 let drawn = profile.radius(at: xc) ?? 0
+                // Grown by the allowance all round, as its roughing (`Rotary3DRoughing`) leaves it (#362).
+                let grownDrawn = max(drawn + a, GrownRotaryModel.profileRadius(at: xc, allowance: a) { profile.radius(at: $0) } ?? 0)
                 for j in 0..<rws {
                     let i = j * cols + c
-                    if span { design(i, base[i], .surround) } else { design(i, min(drawn + a, base[i]), .model) }
+                    if span { design(i, base[i], .surround) } else { design(i, min(grownDrawn, base[i]), .model) }
                 }
             }
         }
