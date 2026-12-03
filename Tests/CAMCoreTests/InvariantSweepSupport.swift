@@ -126,7 +126,7 @@ enum InvariantSweep {
         /// An F word (OpenSBP: an MS or JS speed) of zero or less.
         case feed = "feed"
         /// A G93 move whose F is out of bounds: above `RotaryWrap.maxInverseTime`, turning the axis faster than its turn
-        /// speed, or moving the tip faster than the machine's maximum feed.
+        /// speed, or moving the tip faster than the machine's maximum feed with no warning from `GCodeCheck` (#317).
         case inverseTimeFeed = "g93-feed"
         /// A line longer than the controller reads.
         case lineLength = "line-length"
@@ -212,6 +212,10 @@ enum InvariantSweep {
             return out
         }
 
+        // A G93 move over the machine's maximum feed is a finding only when `GCodeCheck` doesn't warn of it (#317).
+        let tipWarned = dialect.readsBack && (try? GCodeParser.parse(gcode, dwellUnit: dialect.dwell.parserUnit)).map {
+            !GCodeCheck.inverseTimeSpeed($0, project: project, dialect: dialect).isEmpty } == true
+
         // Stops, spindle and feeds, line by line.
         var spindleOn = false
         var inverse = false
@@ -275,7 +279,7 @@ enum InvariantSweep {
                                  abs(a1 - a0) * slowest, turn)
                 }
                 let along0 = frame.alignment == .x ? x : y, along1 = frame.alignment == .x ? nx : ny
-                if why == nil, let s0 = along0, let s1 = along1, let r0 = z, let r1 = nz, let a0 = a, let a1 = na {
+                if why == nil, !tipWarned, let s0 = along0, let s1 = along1, let r0 = z, let r1 = nz, let a0 = a, let a1 = na {
                     let length = RotaryWrap.tipLength(x0: units.toMM(s0), r0: units.toMM(r0), degrees0: a0,
                                                       x1: units.toMM(s1), r1: units.toMM(r1), degrees1: a1)
                     let speed = max(0, length - 4 * q) * slowest

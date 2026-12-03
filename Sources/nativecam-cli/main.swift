@@ -1257,7 +1257,7 @@ case "from-model":
     let out = requiredOutput(project: projectPath, usage: usage)
     var project = loadProject(projectPath)
     let u = project.displayUnits
-    func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+    func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
     let models = project.shapes.filter { $0.modelSpec != nil }
     let model: DesignShape
     if let name = option("--model", in: args) {

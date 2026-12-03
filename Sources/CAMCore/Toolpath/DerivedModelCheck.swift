@@ -88,7 +88,7 @@ enum DerivedModelCheck {
         guard !models.isEmpty else { return (errors, [], []) }
         let u = project.displayUnits
         // Enough digits that a depth just past the tolerance doesn't read as the tolerance itself.
-        func len(_ mm: Double) -> String { "\(u.format(mm + 0, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
+        func len(_ mm: Double) -> String { "\(u.format(mm, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
         let name = models.map { "“\($0.name)”" }.joined(separator: ", ")
         switch wrapped ? .refused : coverage(op) {
         case .refused:

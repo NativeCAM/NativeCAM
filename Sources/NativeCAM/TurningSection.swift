@@ -12,12 +12,15 @@ struct TurningSection: View {
 
     private func len(_ mm: Double) -> String { "\(units.format(mm)) \(units.symbol)" }
     private func set(_ p: TurningParams) { op.kind = .turning(p) }
+    /// A stretch along the blank, as the G-code gives it: "X 3.5500 in to 8.2500 in".
+    private func range(_ r: ClosedRange<Double>) -> String {
+        "\(RotaryFrame(project).alignment.axisName) \(len(project.stock.workAlong(r.lowerBound))) to \(len(project.stock.workAlong(r.upperBound)))"
+    }
 
     var body: some View {
         let p = params
         let made = TurningGenerator.surface(op: op, params: p, shapes: project.shapes(for: op), stock: project.stock,
                                             machine: project.machine, units: units)
-        let axis = RotaryFrame(project).alignment.axisName
         Section("Turned Profile") {
             let choices = TurningProfiles.candidates(project)
             Picker("Profile", selection: Binding(get: { p.profileID }, set: { id in
@@ -35,8 +38,19 @@ struct TurningSection: View {
                 let r = op.tool.radius
                 let lo = max(s.profile.minX, s.envelope.lowerBound + r), hi = min(s.profile.maxX, s.envelope.upperBound - r)
                 LabeledContent("Part", value: "\(len(s.profile.maxX - s.profile.minX)) long, Ø\(len(2 * s.profile.maxRadius)) at most")
-                LabeledContent("Finish cuts from", value: "\(axis) \(len(project.stock.workAlong(lo))) to \(len(project.stock.workAlong(hi)))")
-                    .help("Where the finishing bit's centre runs along the blank, as the G-code gives it")
+                // Where the part is turned, and apart from that where it's left uncut (a square pommel), so a pass over the
+                // pommel isn't read as the part starting there (#329).
+                let turned = s.profile.turnedStretches
+                if let first = turned.first, let last = turned.last {
+                    LabeledContent("Turned", value: range(first.lowerBound...last.upperBound))
+                        .help("Where the profile is turned along the blank, as the G-code gives it")
+                }
+                if !s.profile.surfaceSpans.isEmpty {
+                    LabeledContent("Left uncut", value: s.profile.surfaceSpans.map(range).joined(separator: "; "))
+                        .help("Where the profile is drawn on the blank's surface\(project.stock.rotary?.shape == .squareBar ? ", so the bar stays square there" : "")")
+                }
+                LabeledContent("Finish passes", value: range(lo...hi))
+                    .help("Where the finishing bit's centre runs along the blank, as the G-code gives it. Over a stretch left uncut it passes clear of the blank without cutting")
                 if let blank = project.stock.rotary {
                     LabeledContent("Chuck stub", value: "\(len(s.profile.minX)) (\(len(blank.grip)) in the jaws)")
                     LabeledContent("Tailstock stub", value: len(blank.length - s.profile.maxX))
