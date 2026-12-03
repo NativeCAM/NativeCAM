@@ -14,7 +14,7 @@ demo: demo-nesting | warning: G-code: Feed F5588.0 is above the machine's maximu
 demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
 demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
-demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (110 more lines like this.)
+demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (102 more lines like this.)
 demo: demo-pawn | error: Carbide Motion has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
 demo: demo-pawn | error: G-code: Carbide Motion has no A axis, so it can't run the rotary moves (A words) in this file. (6779 more lines like this.)
 flip/meet-through.nativecam | warning: Back pocket: Side B: Feed 220.0000 in/min exceeds the machine's configured maximum.

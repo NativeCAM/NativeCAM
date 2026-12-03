@@ -27,7 +27,7 @@ demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool 
 demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (3.3000 in).
 demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (3.3000 in).
-demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (110 more lines like this.)
+demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (102 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
 demo: demo-pawn | error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
