@@ -302,7 +302,8 @@ enum VCarveGenerator {
                          rpm: detail.cutting.spindleRPM, warnings: warnings)
         tp.operationID = op.id
         tp.toolChangeNote = detailToolChangeNote
-        if !notes.isEmpty { tp.notes = notes }
+        // The places held at the V's height stay as the main bit left them: the detail pass relies on it (#374).
+        for note in notes { tp.addNote(note, dependsOn: op.name) }
         // On or above the main bit's walls everywhere (the bound holds for a bit no blunter than the main bit's angle).
         let found = VCarveSurfaceCheck.violations(tp, regions: regions, start: start, tip: tip, tanHalfAngle: t, rCap: rCap,
                                                   step: min(spacing, max(tip, 0.05)) / 2)

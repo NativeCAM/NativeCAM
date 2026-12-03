@@ -141,7 +141,7 @@ struct RoughDroppedLayerTests {
         let job = CAMEngine.generate(p)
         let first = try #require(job.toolpaths.first)
         let w = try #require(first.warnings.first { $0.contains("doesn't fit at every layer") })
-        #expect(w.contains("in another 3D roughing after this one (a rest roughing)"), "\(w)")
+        #expect(w.contains("Add a 3D roughing with a smaller bit after this one, before the finish, or use a smaller bit for this roughing; a second roughing re-cuts the whole area, so it may take longer."), "\(w)")
         #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("This finish cuts") }, "\(job.issues.map(\.message))")
     }
 

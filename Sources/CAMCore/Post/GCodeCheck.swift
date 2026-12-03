@@ -18,11 +18,15 @@ public enum GCodeCheck {
         public var message: String
         public var id: String { "\(severity.rawValue):\(line ?? 0):\(message)" }
         public var text: String { (line.map { "Line \($0): " } ?? "") + message }
+        /// The toolpaths this file relies on being cut before it, when it says so (#374): the setup sheet prints it,
+        /// whatever its severity.
+        public var dependsOn: String?
 
-        public init(_ severity: Severity, line: Int? = nil, _ message: String) {
+        public init(_ severity: Severity, line: Int? = nil, _ message: String, dependsOn: String? = nil) {
             self.severity = severity
             self.line = line
             self.message = message
+            self.dependsOn = dependsOn
         }
     }
 
