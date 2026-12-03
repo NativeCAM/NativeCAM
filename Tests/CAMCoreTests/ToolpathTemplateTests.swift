@@ -121,7 +121,8 @@ struct ToolpathTemplateTests {
                          tool: Self.quarter, vectorSelection: .selection),
         ])
         let applied = template.apply(to: design, library: .starter, selection: [pocket.id])
-        let ops = applied.project.operations.suffix(3).map { $0 }
+        // By name: the template's toolpaths go before the sign's cut-out, which frees their part (#345).
+        let ops = ["Holes", "Carve", "Picked"].map { n in applied.project.operations.first { $0.name == n }! }
         #expect(ops[0].shapeIDs == design.shapes.filter { $0.name.hasPrefix("Mounting hole") }.map(\.id))
         #expect(ops[1].shapeIDs == design.shapes.filter { $0.name == "Title" }.map(\.id))
         #expect(ops[2].shapeIDs == [pocket.id])

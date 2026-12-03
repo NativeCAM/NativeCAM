@@ -69,6 +69,9 @@ struct InvariantSweepTests {
         #expect(InvariantSweep.foreignUnit(in: "Cuts 3 in a row.", units: .mm, names: []) == "3 in")
         #expect(InvariantSweep.foreignUnit(in: "It reaches 1.2000 in (30.480 mm) from the axis.", units: .inch, names: []) == nil)
         #expect(InvariantSweep.foreignUnit(in: "It reaches 30.480 mm (1.2000 in) from the axis.", units: .mm, names: []) == nil)
+        // A range in both systems (#309); a range in the other system alone is still caught.
+        #expect(InvariantSweep.foreignUnit(in: "No circles 7.5–8.5 mm (0.295–0.335 in) across.", units: .inch, names: []) == nil)
+        #expect(InvariantSweep.foreignUnit(in: "No circles 7.5–8.5 mm across.", units: .inch, names: []) == "8.5 mm")
     }
 
     /// Each invariant fires on a file that breaks it, and stays quiet on one that doesn't.
@@ -210,7 +213,7 @@ struct InvariantSweepTests {
     /// the posted moves are checked against the models they follow.
     static func outcome(_ project: Project, everyPost: Bool, flippedUnits: Bool, gouges: Bool = true) -> (reported: [(Severity, String)], violations: [InvariantSweep.Violation]) {
         let job = CAMEngine.generate(project)
-        // No files: the machine has no post, or nothing on any side or sheet to cut. Reported as `post` reports it.
+        // No files: the machine has no post (nil, reported as `post` reports it), or nothing to cut anywhere (no files, #305).
         let output = JobExport.files(project, job: job)
         let files = output?.files ?? []
         let dialect = output?.post.dialect ?? Dialect.for(project.machine) ?? .avidMach4

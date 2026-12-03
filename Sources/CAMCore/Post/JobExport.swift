@@ -21,6 +21,9 @@ public enum JobExport {
     }
 
     /// The files for `job`, raised for an air cut when `airCut` (mm) is set; nil when the machine has no post.
+    ///
+    /// A job, side, sheet or tile with nothing to cut gets no file, so a job with nothing to cut anywhere returns no files
+    /// (with the post): callers say so with `nothingToCut(_:)` rather than taking it for a missing post (#305, #335).
     public static func files(_ project: Project, job: JobResult, airCut: Double? = nil, date: Date = Date())
         -> (files: [File], post: any PostProcessor)? {
         if let sides = job.sides, let flip = project.flip {
@@ -50,7 +53,7 @@ public enum JobExport {
                     out.append(file)
                 }
             }
-            guard let post = anyPost else { return nil }
+            guard let post = anyPost ?? PostProcessors.post(for: project, date: date) else { return nil }
             return (out, post)
         }
         if let sheets = job.sheets {
@@ -71,10 +74,14 @@ public enum JobExport {
                     out.append(file)
                 }
             }
-            guard let post = anyPost else { return nil }
+            guard let post = anyPost ?? PostProcessors.post(for: project, date: date) else { return nil }
             return (out, post)
         }
         guard let tiled = job.tiling else {
+            if !job.toolpaths.contains(where: { !$0.isEmpty }) {
+                guard let post = PostProcessors.post(for: project, date: date) else { return nil }
+                return ([], post)
+            }
             if let height = airCut {
                 guard let air = AirCut.files(project, toolpaths: job.toolpaths, height: height, date: date) else { return nil }
                 return (air.files.map { File(suffix: $0.suffix, gcode: $0.gcode, toolpaths: $0.toolpaths, project: air.project, tile: nil) }, air.post)
@@ -86,7 +93,9 @@ public enum JobExport {
         var out: [File] = []
         var anyPost: (any PostProcessor)?
         for tile in layout.tiles {
+            // A tile with nothing to cut gets no file (the others keep their numbers), not one of just a header and an end.
             let tp = tiled.toolpaths(inTile: tile.index)
+            guard tp.contains(where: { !$0.isEmpty }) else { continue }
             let p = tileProject(project, layout: layout, tile: tile.index)
             let posted: (files: [PostedFile], project: Project, post: any PostProcessor)
             if let height = airCut {
@@ -104,8 +113,19 @@ public enum JobExport {
                 out.append(File(suffix: suffix, gcode: f.gcode, toolpaths: f.toolpaths, project: posted.project, tile: tile.index))
             }
         }
-        guard let post = anyPost else { return nil }
+        guard let post = anyPost ?? PostProcessors.post(for: project, date: date) else { return nil }
         return (out, post)
+    }
+
+    /// What to say when `files` returns no files: the job has nothing to cut on any side, sheet or tile.
+    public static func nothingToCut(_ job: JobResult) -> String {
+        let where_ = job.sides != nil ? " on either side" : job.sheets != nil ? " on any sheet" : job.tiling != nil ? " in any tile" : ""
+        return "Nothing to cut\(where_), so there's no G-code to save."
+    }
+
+    /// The tiles of a tiled job with nothing to cut, which get no file, from 0.
+    public static func emptyTiles(_ tiled: TiledJob) -> [Int] {
+        tiled.layout.tiles.map(\.index).filter { i in !tiled.tiles[i].contains { !$0.isEmpty } }
     }
 
     /// " - tile 1 of 2", zero-padded so the files sort in order.

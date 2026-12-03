@@ -178,6 +178,8 @@ public extension Project {
         guard !layout.design.isEmpty else { return nil }
         let pair = settings.operations(design: layout.design, boundaryVector: layout.boundary)
         operations += [pair.pocket, pair.plug]
+        // Never after the cut that frees the part they're carved in (#345).
+        placeBeforeFreeingCuts([pair.pocket.id, pair.plug.id])
         return pair
     }
 

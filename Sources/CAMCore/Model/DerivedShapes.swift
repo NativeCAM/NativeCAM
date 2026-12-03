@@ -697,9 +697,12 @@ public extension Project {
                                                                   tabs: TabSettings(enabled: true))),
                                      shapeIDs: [id], tool: request.tool))
         }
-        // Before the model's cut-out, if it's already there, so the part is still held while they're cut.
-        let at = outlineID.flatMap { id in operations.firstIndex { $0.shapeIDs.contains(id) } } ?? operations.count
+        // Before the model's cut-out, if it's already there, so the part is still held while they're cut: found whether or
+        // not this run asks for the outline again (#345), and then before anything else that frees their part.
+        let existingOutline = outlineID ?? shapes.first { $0.derived?.model == modelID && $0.derived?.feature == .outline }?.id
+        let at = existingOutline.flatMap { id in operations.firstIndex { $0.shapeIDs.contains(id) } } ?? operations.count
         operations.insert(contentsOf: made, at: at)
+        placeBeforeFreeingCuts(made.map(\.id))
         result.operations = made.map(\.id)
         return result
     }

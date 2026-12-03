@@ -269,9 +269,14 @@ public enum CAMEngine {
         }
         let cutting = sides.filter(\.cutsAnything)
         let files = cutting.reduce(0) { $0 + (JobExport.files($1.project, job: $1.job)?.files.count ?? 1) }
+        if cutting.isEmpty {
+            // #305: say so, rather than "Export saves 0 files".
+            combined.append(JobIssue(.info, "Two sides, but neither has anything to cut, so Export saves no G-code."))
+        } else {
         combined.append(JobIssue(.info, "Two sides: side A, then the board turned over \(flip.axis.turn), then side B. Export saves "
             + "\(files) file\(files == 1 ? "" : "s")\(files > cutting.count ? ", one per tool on each side," : cutting.count > 1 ? ", one per side," : "") "
             + "and a setup sheet with a cover page and a page for each side."))
+        }
         var job = JobResult(toolpaths: jobA.toolpaths + jobB.toolpaths, issues: combined, estimate: combinedEstimate(sides.map(\.job)))
         job.sides = sides
         job.registrationHoles = holes
@@ -356,8 +361,12 @@ public enum CAMEngine {
         let cutting = sheets.filter(\.cutsAnything)
         let files = cutting.reduce(0) { $0 + (JobExport.files($1.project, job: $1.job)?.files.count ?? 1) }
         let perTool = files > cutting.count ? ", one per tool on each sheet," : ", one per sheet,"
-        issues.append(JobIssue(.info, "Nested onto \(n) sheets, cut one after another. Export saves \(files) files\(perTool) "
-            + "and a setup sheet with a page for each sheet."))
+        if cutting.isEmpty {
+            issues.append(JobIssue(.info, "Nested onto \(n) sheets, but none has anything to cut, so Export saves no G-code."))
+        } else {
+            issues.append(JobIssue(.info, "Nested onto \(n) sheets, cut one after another. Export saves \(files) "
+                + "file\(files == 1 ? "" : "s")\(files > 1 ? perTool : "") and a setup sheet with a page for each sheet."))
+        }
         var estimate: CycleTimeEstimate?
         let estimates = sheets.compactMap(\.job.estimate)
         if estimates.count == n {
@@ -467,7 +476,7 @@ public enum CAMEngine {
             let op = holding.anchoring(given)
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
             if shapes.isEmpty && op.kind.needsShapes {
-                issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage ?? "No shapes selected.", operation: op.name))
+                issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage(project.displayUnits) ?? "No shapes selected.", operation: op.name))
                 return nil
             }
             // Rounding and 3D rotary finishing work all the way round the blank, wrapped round it at the sheet's radius,
@@ -842,9 +851,19 @@ public enum CAMEngine {
         case .feedThroughX: how = "moving the material \(len(pitch)) \(u.symbol) along X between them"
         case .grid: how = "\(layout.columns) across and \(layout.rows) up, \(len(layout.pitch.x)) × \(len(layout.pitch.y)) \(u.symbol) each"
         }
-        let files = JobExport.files(project, job: JobResult(toolpaths: [], issues: [], tiling: tiled))?.files.count ?? layout.count
-        let perTool = files > layout.count ? ", one per tool in each tile," : ""
-        return [JobIssue(.info, "Cut in \(layout.count) tiles, \(how). Export saves \(files) files\(perTool) and a setup sheet with a page for each tile.")]
+        let empty = JobExport.emptyTiles(tiled)
+        let cutting = layout.count - empty.count
+        let files = JobExport.files(project, job: JobResult(toolpaths: [], issues: [], tiling: tiled))?.files.count ?? cutting
+        guard cutting > 0 else {
+            return [JobIssue(.info, "Cut in \(layout.count) tiles, \(how), but none has anything to cut, so Export saves no G-code.")]
+        }
+        let perTool = files > cutting ? ", one per tool in each tile," : ""
+        // #335: a tile with nothing to cut gets no file; say which, in the same line.
+        let skipped = empty.isEmpty ? ""
+            : " (" + (empty.count == 1 ? "tile \(empty[0] + 1) has" : "tiles " + CollisionCheck.list(empty.map { "\($0 + 1)" }) + " have")
+            + " nothing to cut, so no file)"
+        return [JobIssue(.info, "Cut in \(layout.count) tiles, \(how). Export saves \(files) file\(files == 1 ? "" : "s")\(perTool)\(skipped) "
+            + "and a setup sheet with a page for each tile.")]
     }
 
     /// For each operation on a rotary blank, how far the stock reaches from the axis along the blank once the enabled
@@ -1315,7 +1334,7 @@ public enum CAMEngine {
         let hi = stock.toWork(Vec3(ext.max.x, ext.max.y, ext.max.z))
         let travel = RotaryFrame(stock: stock, machine: machine).blankTravel(machine.travel)
         if checkTravel, hi.x - lo.x > travel.x || (!wrapped && hi.y - lo.y > travel.y) {
-            issues.append(JobIssue(.error, "Toolpath is larger than the \(machine.displayName) work area.", operation: tp.name))
+            issues.append(JobIssue(.error, "Toolpath is larger than \(machine.workAreaName).", operation: tp.name))
         }
         if let blank = stock.rotary {
             // Safe Z above the spoilboard: the axis height, the blank's radius and the clearance.

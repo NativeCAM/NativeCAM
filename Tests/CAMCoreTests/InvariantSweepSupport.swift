@@ -752,8 +752,9 @@ enum InvariantSweep {
                 text.replaceSubrange(a.lowerBound..<b.upperBound, with: "‹›")
             }
         }
-        // A length given in both systems on purpose: "1.2000 in (30.480 mm)".
-        let both = #"[0-9][0-9.,]*\s?(mm|in)\s?\([0-9][0-9.,]*\s?(mm|in)\)"#
+        // A length, or a range of lengths, given in both systems on purpose: "1.2000 in (30.480 mm)", "7.5–8.5 mm
+        // (0.295–0.335 in)" (#309).
+        let both = #"[0-9][0-9.,]*(–[0-9][0-9.,]*)?\s?(mm|in)\s?\([0-9][0-9.,]*(–[0-9][0-9.,]*)?\s?(mm|in)\)"#
         while let r = text.range(of: both, options: .regularExpression) { text.replaceSubrange(r, with: "‹›") }
         let pattern = units == .inch
             ? #"(?<![A-Za-z0-9.])[0-9]+(\.[0-9]+)?\s?(mm|cm³|cm3|cm)(?![A-Za-z])"#
