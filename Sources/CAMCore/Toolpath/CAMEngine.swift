@@ -77,12 +77,16 @@ public struct JobIssue: Hashable, Sendable, Identifiable {
     /// tabs, a cut-out leaving holes to a drill (#374). Whatever its severity, the setup sheet prints it, so the
     /// operator doesn't skip or reorder the toolpaths it names.
     public var dependsOn: String?
+    /// The names of the toolpaths `dependsOn` speaks of, so a file for part of the job (`JobSubset`) can tell whether
+    /// they're in it (#383). Without one given, `dependsOn` itself.
+    public var reliesOn: [String]
 
-    public init(_ severity: Severity, _ message: String, operation: String? = nil, dependsOn: String? = nil) {
+    public init(_ severity: Severity, _ message: String, operation: String? = nil, dependsOn: String? = nil, reliesOn: [String]? = nil) {
         self.severity = severity
         self.message = message
         self.operation = operation
         self.dependsOn = dependsOn
+        self.reliesOn = reliesOn ?? dependsOn.map { [$0] } ?? []
     }
 }
 
@@ -572,21 +576,22 @@ public enum CAMEngine {
                     generated = generated.map { tp in
                         guard tp.id == op.id else { return tp }
                         var t = tp
-                        t.addNote(note, dependsOn: restsOn.joined(separator: ", "))
+                        t.addNote(note, dependsOn: restsOn)
                         return t
                     }
                 }
                 // The holes a drill cuts through are left out of the cut-out round a model's outline (#346): it relies on
                 // that drill (#374).
-                if leftOut.count > 0, let drill = leftOut.drills.first {
+                if leftOut.count > 0, !leftOut.drills.isEmpty {
                     let names = leftOut.drills.map { "“\($0)”" }.joined(separator: " and ")
+                    // "Drill" toolpaths drill, peck or bore (#383): the note names the toolpath, not the method.
                     let note = "Leaves out the \(leftOut.count == 1 ? "through hole" : "\(leftOut.count) through holes") "
-                        + "\(names) \(leftOut.drills.count == 1 ? "cuts" : "cut"), so \(leftOut.drills.count == 1 ? "that drilling" : "those drillings") "
+                        + "\(names) \(leftOut.drills.count == 1 ? "cuts" : "cut"), so \(leftOut.drills.count == 1 ? "that toolpath" : "those toolpaths") "
                         + "must run too."
                     generated = generated.map { tp in
                         guard tp.id == op.id else { return tp }
                         var t = tp
-                        t.addNote(note, dependsOn: leftOut.drills.count == 1 ? drill : leftOut.drills.joined(separator: ", "))
+                        t.addNote(note, dependsOn: leftOut.drills)
                         return t
                     }
                 }
@@ -701,7 +706,7 @@ public enum CAMEngine {
                         // Checked and kept tile by tile instead.
                         issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                         issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
-                        issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]) })
+                        issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]?.joined(separator: ", "), reliesOn: tp.dependencies?[$0]) })
                         if tp.cuttingExtents == nil, !tp.motions.isEmpty || tp.warnings.isEmpty {
                             issues.append(JobIssue(.warning, "Toolpath is empty.", operation: tp.name))
                         }
@@ -739,7 +744,7 @@ public enum CAMEngine {
                     issues.append(contentsOf: notes)
                     issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                     issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
-                    issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]) })
+                    issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]?.joined(separator: ", "), reliesOn: tp.dependencies?[$0]) })
                     var stockOverModel: Double?
                     if let surface = FluteReach.surface(op, project: project) {
                         stockOverModel = uncutForReach.flatMap { FluteReach.stockOver(tp, surface: surface, grid: $0) }

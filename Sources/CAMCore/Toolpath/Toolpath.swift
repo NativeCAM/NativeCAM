@@ -230,9 +230,9 @@ public struct Toolpath: Identifiable, Hashable, Codable, Sendable {
     /// A 3D roughing's spots its bit doesn't fit at some layer (#365), until the engine has cut the toolpaths after it
     /// (#371); always nil on a finished job's toolpaths.
     var droppedCheck: DroppedCheck?
-    /// Notes (in `notes`) that say this toolpath relies on another being cut before or after it, each with that one's
-    /// name (#374): they reach the setup sheet whatever their severity (`JobIssue.dependsOn`).
-    var dependencies: [String: String]?
+    /// Notes (in `notes`) that say this toolpath relies on others being cut before or after it, each with their names
+    /// (#374): they reach the setup sheet whatever their severity (`JobIssue.dependsOn`).
+    var dependencies: [String: [String]]?
     /// Rest machining: the areas left for this toolpath's bit, for shading on the canvas (where a 3D rest pass's centre
     /// goes; what a pocket resting from earlier toolpaths has left to clear). Empty when nothing is left; nil for every
     /// other toolpath. Posts and checks don't read it.
@@ -376,7 +376,12 @@ public struct BoredHole: Hashable, Codable, Sendable {
 extension Toolpath {
     /// Adds `note`, recording the toolpath it relies on when it states an order between them (#374).
     mutating func addNote(_ note: String, dependsOn other: String? = nil) {
+        addNote(note, dependsOn: other.map { [$0] } ?? [])
+    }
+
+    /// Adds `note`, recording the toolpaths it relies on (none: a plain note).
+    mutating func addNote(_ note: String, dependsOn others: [String]) {
         notes = (notes ?? []) + [note]
-        if let other { dependencies = (dependencies ?? [:]).merging([note: other]) { $1 } }
+        if !others.isEmpty { dependencies = (dependencies ?? [:]).merging([note: others]) { $1 } }
     }
 }
