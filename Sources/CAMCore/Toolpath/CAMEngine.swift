@@ -467,7 +467,8 @@ public enum CAMEngine {
         func generateAll(_ given: CAMOperation, stockRadius: (@Sendable (Double) -> Double)?) -> Generated? {
             // A cut-out with strips under its evenly spaced tabs is cut with them at their fixed places.
             let op = holding.anchoring(given)
-            let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
+            // A model's cut-out leaves out the through holes a drill already cuts (#346).
+            let shapes = project.withoutDrilledHoles(project.shapes(for: op).filter { !$0.isKeepOut }, for: op)
             if shapes.isEmpty && op.kind.needsShapes {
                 issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage(project.displayUnits) ?? "No shapes selected.", operation: op.name))
                 return nil
