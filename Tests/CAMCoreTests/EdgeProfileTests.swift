@@ -326,9 +326,10 @@ struct EdgeProfileTests {
         #expect(p.operations.map(\.kind.isEdgeProfile) == [true, false])
         let r = OperationScheduler.optimize(p)
         #expect(r.outOfOrder.isEmpty && !r.changed)
-        // Anything else still goes at the end.
+        // Anything else inside the part goes before the cut-out that frees it too (#345), after the edge profile.
         p.addOperation(CAMOperation(kind: .pocket(PocketParams(depth: DepthSettings(cutDepth: 3))), shapeIDs: [board.id], tool: Self.endMill))
-        #expect(p.operations.last.map { if case .pocket = $0.kind { true } else { false } } == true)
+        #expect(p.operations.map { if case .pocket = $0.kind { "pocket" } else if $0.kind.isEdgeProfile { "edge" } else { "cut-out" } }
+                == ["edge", "pocket", "cut-out"])
     }
 
     /// An edge profile and the cut-out of its part: the profile first, and the tabs the cut-out leaves are untouched.

@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# #319: a machine set up by hand has no name to give.
+error: Drill mounting holes: Toolpath is larger than the machine's work area.
+error: Cut out sign: Toolpath is larger than the machine's work area.
+warning: G-code: Whether M6 stops for the tool change
+error: G-code: The program moves 23.1250 in in X

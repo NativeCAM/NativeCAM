@@ -1,11 +1,10 @@
 # Invariant sweep (#303): what ShopBot Desktop trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# "the Custom work area": #319.
 demo: demo-relief | warning: Finish relief: Feed 250.0000 in/min exceeds the machine's configured maximum.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the ShopBot Desktop work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 27.3750 in more than the machine's 18.0000 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 23.3750 in more than the machine's 24.0000 in of X travel.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the ShopBot Desktop work area.
 demo: demo-pawn | error: G-code: Cuts with no A position where “Finish pawn” is turned to A0.000.
 demo: demo-pawn | error: G-code: Ends at X0.7500 Y1.3744 Z0.9250, but “Round to 1.55"” goes to X0.7500 Y0.0000 Z0.9250.
 demo: demo-pawn | error: G-code: The program moves 1426.3078 in in Y, retracts and park included, 1408.3078 in more than the machine's 18.0000 in of Y travel.

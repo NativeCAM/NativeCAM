@@ -1,8 +1,7 @@
 # Invariant sweep (#303): what FoxAlien 4040-XE trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# "the Custom work area": #319.
-demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
-demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the FoxAlien 4040-XE work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the FoxAlien 4040-XE work area.
 demo: demo-sign | error: G-code: The program moves 17.1250 in in Y, retracts and park included, 1.3770 in more than the machine's 15.7480 in of Y travel.
 demo: demo-sign | error: G-code: The program moves 17.4060 in in X, retracts and park included, 1.6580 in more than the machine's 15.7480 in of X travel.
 demo: demo-sign | error: G-code: The program moves 23.1250 in in X, retracts and park included, 7.3770 in more than the machine's 15.7480 in of X travel.
@@ -36,8 +35,8 @@ demo: demo-relief | warning: G-code: Feed F6350.0 is above the machine's maximum
 demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-relief | warning: Rough relief: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
 demo: demo-relief | warning: Rough relief: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
-demo: demo-nesting | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the FoxAlien 4040-XE work area.
+demo: demo-nesting | error: Drill shelf-pin holes: Toolpath is larger than the FoxAlien 4040-XE work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 29.6270 in more than the machine's 15.7480 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 31.6270 in more than the machine's 15.7480 in of X travel.
 demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 1.2296 in more than the machine's 2.1654 in of Z travel.
@@ -50,8 +49,8 @@ demo: demo-nesting | warning: Cut out parts: Spindle speed 13000 RPM is outside 
 demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).
 demo: demo-nesting | warning: Drill shelf-pin holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
 demo: demo-nesting | warning: G-code: Feed F5588.0 is above the machine's maximum of 78.7402 in/min. (58 more lines like this.)
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
-demo: demo-nesting-sheets | error: Drill shelf-pin holes: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the FoxAlien 4040-XE work area.
+demo: demo-nesting-sheets | error: Drill shelf-pin holes: Toolpath is larger than the FoxAlien 4040-XE work area.
 demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 1.2296 in more than the machine's 2.1654 in of Z travel.
 demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (2.1654 in).

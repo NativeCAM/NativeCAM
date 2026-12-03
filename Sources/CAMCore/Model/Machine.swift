@@ -281,7 +281,26 @@ public struct MachineProfile: Hashable, Codable, Sendable {
     /// Default profile: PRO6060 with a VFD spindle and manual tool changes using a touch plate.
     public static let avidPRO6060 = MachineProfile()
 
-    public var displayName: String { model.label }
+    /// The machine's name: an Avid model's, else the catalogue machine's this profile was copied from ("Sainsmart
+    /// Genmitsu 3018-PROVer V2"), else "Custom" (#319).
+    public var displayName: String { catalogueName ?? model.label }
+
+    /// The model number alone for an Avid machine, else the catalogue machine's name, else "Custom machine": for title
+    /// bars and summaries.
+    public var shortName: String { catalogueName ?? model.shortName }
+
+    /// The name of the catalogue machine a custom profile was copied from (`libraryID`); nil for an Avid model, whose
+    /// own name is used, and for a machine set up by hand.
+    public var catalogueName: String? {
+        guard model == .custom, let id = libraryID else { return nil }
+        return MachineCatalogue.builtIn.entries.first { $0.id == id }?.displayName
+    }
+
+    /// "the PRO6060 (5 × 5 ft) work area", "the Sainsmart Genmitsu 3018-PROVer V2 work area"; "the machine's work area"
+    /// for a machine set up by hand, which has no name to give.
+    public var workAreaName: String {
+        model == .custom && catalogueName == nil ? "the machine's work area" : "the \(displayName) work area"
+    }
 
     public func clampRPM(_ rpm: Double) -> Double { min(max(rpm, minRPM), maxRPM) }
 }
