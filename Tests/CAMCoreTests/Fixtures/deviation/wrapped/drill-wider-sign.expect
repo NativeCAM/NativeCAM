@@ -5,3 +5,5 @@ warning: Panel: Chip load comes down to
 warning: Pocket: Cuts
 warning: Panel: Cuts
 warning: Flute: Cuts
+# The holes are drawn narrower than the bit, so they come out larger than drawn (#381).
+warning: Holes: The bit is wider than the drawn hole

@@ -106,6 +106,13 @@ struct DrillWiderThanHoleTests {
         #expect(try RotaryFaceDeviationTests.compare(RotaryFaceDeviationTests.squareBar()).report.gouges.isEmpty)
     }
 
+    /// On a wrapped job too: `post` warns (the map's wrapped holes are `RotaryWrappedDeviationTests.aDrillWiderThanItsHolesIsAGouge`).
+    @Test func onAWrappedJobPostWarnsToo() throws {
+        let p = try Project.decode(Data(contentsOf: DeviationTests.dir.appendingPathComponent("wrapped/drill-wider-sign.nativecam")))
+        let job = CAMEngine.generate(p)
+        #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("The bit is wider than the drawn hole: Hole") })
+    }
+
     /// The command line: `post` writes the file with the warning, and `sim --deviation --fail-on-gouge` exits 1.
     @Test(.enabled(if: DeviationTests.cliBuilt)) func theCommandLineWarnsAndFailsOnTheGouge() throws {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("drill-wider-\(UUID().uuidString)")
