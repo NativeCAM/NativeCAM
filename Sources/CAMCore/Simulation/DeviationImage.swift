@@ -17,7 +17,9 @@ public enum DeviationImage {
 
     public static func cgImage(grid: HeightGrid, map: DeviationMap, units: LengthUnit, legend: [String]) -> CGImage? {
         let w = max(grid.columns, 480), mapW = grid.columns, h = grid.rows
-        let total = h + legendHeight
+        // Two legend lines fit the strip; each line past them (a rotary job's, #250) makes it taller, so none is lost.
+        let extra = max(0, legend.count - 2) * 11
+        let total = h + legendHeight + extra
         var pixels = [UInt8](repeating: 255, count: w * total * 4)
         let floor = grid.floorZ
         let light = (x: -0.4, y: 0.5, z: 0.77)
@@ -71,10 +73,10 @@ public enum DeviationImage {
         for (k, c) in colors.enumerated() {
             let x = 8 + Double(k) * swatch
             ctx.setFillColor(CGColor(red: c.r / 255, green: c.g / 255, blue: c.b / 255, alpha: 1))
-            ctx.fill(CGRect(x: x, y: 40, width: swatch - 4, height: 14))
-            text(labels[k], x: x, y: 27)
+            ctx.fill(CGRect(x: x, y: 40 + Double(extra), width: swatch - 4, height: 14))
+            text(labels[k], x: x, y: 27 + Double(extra))
         }
-        for (k, s) in legend.prefix(2).enumerated() { text(s, x: 8, y: 14 - Double(k) * 11) }
+        for (k, s) in legend.enumerated() { text(s, x: 8, y: 14 + Double(extra) - Double(k) * 11) }
         return ctx.makeImage()
     }
 

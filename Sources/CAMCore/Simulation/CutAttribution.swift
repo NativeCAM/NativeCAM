@@ -21,9 +21,13 @@ public struct CutAttribution: Sendable {
     private let moves: [Move]
     private let tools: [Tool]
     private let lines: [[Int]]?
+    private let period: Double?
 
-    /// `lines`, for toolpaths read from a G-code file: each toolpath's motions' source lines.
-    public init(toolpaths: [Toolpath], lines: [[Int]]? = nil) {
+    /// `lines`, for toolpaths read from a G-code file: each toolpath's motions' source lines. `wrap`, on a rotary job
+    /// (#250): the unrolled sheet's centre Y and the length of a turn. A wrapped toolpath's Y runs on past a turn (A is
+    /// cumulative, and a spiral can make hundreds), so each move is cut into pieces under a quarter turn and each piece
+    /// brought within half a turn of the centre; `deepest(at:)` then also looks a turn either side.
+    public init(toolpaths: [Toolpath], lines: [[Int]]? = nil, wrap: (center: Double, period: Double)? = nil) {
         var out: [Move] = []
         for (i, tp) in toolpaths.enumerated() {
             var k = 0
@@ -31,23 +35,48 @@ public struct CutAttribution: Sendable {
             tp.forEachMotion { s, m in
                 k += 1
                 guard m.kind != .dwell, s.z < 0 || m.end.z < 0 else { return }
-                var box = Rect2.empty.union(s.xy).union(m.end.xy)
-                if m.kind.isArc {
-                    let rad = s.xy.distance(to: m.center)
-                    box = box.union(Rect2(x: m.center.x - rad, y: m.center.y - rad, width: 2 * rad, height: 2 * rad))
+                func add(_ a: Vec3, _ m: Motion) {
+                    var box = Rect2.empty.union(a.xy).union(m.end.xy)
+                    if m.kind.isArc {
+                        let rad = a.xy.distance(to: m.center)
+                        box = box.union(Rect2(x: m.center.x - rad, y: m.center.y - rad, width: 2 * rad, height: 2 * rad))
+                    }
+                    out.append(Move(toolpath: i, move: k, a: a, m: m, box: box.insetBy(-r)))
                 }
-                out.append(Move(toolpath: i, move: k, a: s, m: m, box: box.insetBy(-r)))
+                guard let wrap, wrap.period > 0 else { return add(s, m) }
+                func shifted(_ v: Vec3, by d: Double) -> Vec3 { Vec3(v.x, v.y + d, v.z) }
+                func shift(forMid y: Double) -> Double { -((y - wrap.center) / wrap.period).rounded() * wrap.period }
+                if m.kind.isArc {
+                    let d = shift(forMid: (s.y + m.end.y) / 2)
+                    var mm = m
+                    mm.end = shifted(m.end, by: d)
+                    mm.center = Vec2(m.center.x, m.center.y + d)
+                    return add(shifted(s, by: d), mm)
+                }
+                let n = max(1, Int((abs(m.end.y - s.y) / (wrap.period / 4)).rounded(.up)))
+                var a = s
+                for j in 1...n {
+                    let b = j == n ? m.end : s + (m.end - s) * (Double(j) / Double(n))
+                    let d = shift(forMid: (a.y + b.y) / 2)
+                    var mm = m
+                    mm.end = shifted(b, by: d)
+                    add(shifted(a, by: d), mm)
+                    a = b
+                }
             }
         }
         moves = out
         tools = toolpaths.map(\.tool)
         self.lines = lines
+        self.period = wrap?.period
     }
 
     /// The move that brings the tool's bottom lowest at `p`, nil when none reaches it. A tie (within a micron) goes to
     /// the earlier move, which cut it first.
-    public func deepest(at p: Vec2) -> Hit? {
+    public func deepest(at q: Vec2) -> Hit? {
         var best: Hit?
+        let points = period.map { [q, Vec2(q.x, q.y - $0), Vec2(q.x, q.y + $0)] } ?? [q]
+        for p in points {
         for mv in moves where mv.box.contains(p) {
             let tool = tools[mv.toolpath]
             let z: Double?
@@ -65,6 +94,7 @@ public struct CutAttribution: Sendable {
             guard let z, z < (best?.z ?? .infinity) - 1e-3 else { continue }
             let line = lines.flatMap { l in mv.toolpath < l.count && mv.move - 1 < l[mv.toolpath].count ? l[mv.toolpath][mv.move - 1] : nil }
             best = Hit(toolpath: mv.toolpath, move: mv.move, z: z, line: line)
+        }
         }
         return best
     }

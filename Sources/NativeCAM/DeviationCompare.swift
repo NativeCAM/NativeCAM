@@ -130,7 +130,7 @@ extension Workspace {
         deviationProblem = nil
         clearProbes()
         guard showDeviation, let session else { return }
-        if let refusal = DeviationTarget.refusal(for: project) {
+        if let refusal = DeviationTarget.appRefusal(for: project) {
             deviationProblem = Self.problem(refusal)
             return
         }
@@ -213,7 +213,7 @@ extension Workspace {
 
     static func problem(_ refusal: DeviationTarget.Refusal) -> String {
         switch refusal {
-        case .rotary: "Not available on rotary jobs yet"
+        case .rotary: "Not available in the app on rotary jobs yet: nativecam-cli sim --deviation compares 3D rotary toolpaths, Turned Profiles and Rounding"
         case .sheets: "Not available on jobs nested onto several sheets yet"
         case .nothing: "Nothing to compare: the job has no 3D toolpath with a model, and no 2.5D toolpath it can judge (rounding and mouldings aren't)"
         }
@@ -411,5 +411,13 @@ struct DeviationProbeView: View {
     private func verdict(_ r: DeviationTarget.Reading, _ tol: Float) -> String {
         if abs(r.value) <= tol { return "Within tolerance (\(r.value < 0 ? "−" : "+")\(len(abs(r.value))))" }
         return r.value < 0 ? "Gouge: at least \(len(-r.value))" : "Left: \(len(r.value))"
+    }
+}
+
+extension DeviationTarget {
+    /// `refusal(for:)` as the app's Compare sees it: the rotary map (#250) is the command line's until the app draws it
+    /// on the blank.
+    static func appRefusal(for project: Project) -> Refusal? {
+        project.stock.rotary != nil ? .rotary : refusal(for: project)
     }
 }

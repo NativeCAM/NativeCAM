@@ -269,8 +269,9 @@ struct DeviationTests {
         try Self.nothingToJudge().encoded().write(to: out.appendingPathComponent("fluted.nativecam"))
         let flat = try CLIImportTests.run(["sim", "<out>/fluted.nativecam", "--fail-on-gouge"], out: out)
         #expect(flat.status == 1 && flat.text.contains("nothing to compare"), "\(flat.text)")
-        let rotary = try CLIImportTests.run(["sim", "projects/rotary-finish-v7.nativecam", "--deviation"], out: out)
-        #expect(rotary.status == 1 && rotary.text.contains("rotary"))
+        // Indexed faces alone aren't compared yet (#250 compares 3D rotary, Turned Profile and Rounding so far).
+        let rotary = try CLIImportTests.run(["sim", "projects/rotary-by-hand-v4.nativecam", "--deviation"], out: out)
+        #expect(rotary.status == 1 && rotary.text.contains("rotary"), "\(rotary.text)")
         let noProject = try CLIImportTests.run(["sim", "golden/relief-inch.tap", "--deviation"], out: out)
         #expect(noProject.status == 1 && noProject.text.contains("--project"))
         let fine = try CLIImportTests.run(["sim", "deviation/relief.nativecam", "--tolerance", "0.000001"], out: out)
