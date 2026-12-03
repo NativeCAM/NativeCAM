@@ -268,7 +268,7 @@ struct DeviationLegend: View {
                     Text("Model + \(u.format(a, decimals: u == .inch ? 3 : 2)) \(u.symbol) allowance").tag(true)
                 }
                 .fixedSize()
-                .help("Compare a roughing pass with what it should leave: the model plus the roughing allowance")
+                .help("Compare a roughing pass with what it should leave: the model grown by the roughing allowance all round")
             } else {
                 Text(verbatim: "Compared against: \(!state.hasModel ? "2.5D design (gouges only)" : state.hasDesign ? "Model and 2.5D design" : "Model")")
                     .bold()

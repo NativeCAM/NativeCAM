@@ -179,25 +179,19 @@ enum Model3DGenerator {
     /// 3D roughing's targets: as `targets`, with the allowance square to the model rather than only above it. `targets`
     /// raises each cell by the allowance, which on a steep wall moves the wall out by almost nothing, so a narrow
     /// island's corner kept as little as 0.4 mm of a 0.5 mm allowance (#316). Here each cell over the model is at least
-    /// the model grown by the allowance all round: the centre of a ball that size dropped onto its triangles (as the
-    /// finish's and the gouge check's cutters grow by it). Finishing and rest machining drop their own cutter, grown
+    /// the model grown by the allowance all round (`GrownModel`: the centre of a ball that size dropped onto its
+    /// triangles, as the finish's and the gouge check's cutters grow by it). Finishing and rest machining drop their own cutter, grown
     /// by the allowance, onto the triangles, so they don't need this. No allowance: `targets` unchanged.
-    static func roughTargets(_ s: Setup, allowance: Double, tool: Tool) -> [Float] {
+    static func roughTargets(_ s: Setup, allowance: Double) -> [Float] {
         var t = targets(s, allowance: allowance)
-        let a = max(0, allowance)
-        guard a > 0 else { return t }
-        var ball = tool
-        ball.shape = .ballNose
-        ball.diameter = 2 * a
-        ball.cornerRadius = 0
-        guard let grown = TriangleDropCutter(tool: ball, allowance: 0, triangles: triangles(of: s.models)) else { return t }
+        guard let grown = GrownModel(triangles: triangles(of: s.models), allowance: allowance) else { return t }
         let g = s.surface
         var hint: Int32 = -1
         for r in 0..<g.rows {
             for c in 0..<g.columns {
                 let i = g.index(c, r)
                 guard g.covered[i], t[i].isFinite else { continue }
-                let z = grown.z(at: g.center(c, r), hint: &hint) + a
+                let z = grown.z(at: g.center(c, r), hint: &hint)
                 if z.isFinite { t[i] = max(t[i], min(0, Float(z))) }
             }
         }
@@ -224,7 +218,7 @@ enum Model3DGenerator {
                 + "its small tip and leaves ridges between its passes. Rough with an end mill and finish with the tapered ball nose.")
         }
         let g = s.surface
-        let target = roughTargets(s, allowance: params.allowance, tool: tool)
+        let target = roughTargets(s, allowance: params.allowance)
         let deepest = target.filter { $0.isFinite }.min().map(Double.init) ?? 0
         guard deepest < -1e-3 else {
             warnings.append("Nothing to rough: the model sits at the material surface.")
@@ -425,7 +419,7 @@ enum Model3DGenerator {
         let cell = max(0.2, min(1.0, tool.diameter / 10))
         guard let s = setup(shapes: shapes, boundary: params.boundary, margin: params.boundaryMargin ?? Rough3DParams.autoMargin(tool: tool),
                             tool: tool, stock: context.stock, preferredCell: cell, hold: context.floorHold, strips: context.holdingStrips, warnings: &warnings) else { return [] }
-        let target = roughTargets(s, allowance: params.allowance, tool: tool)
+        let target = roughTargets(s, allowance: params.allowance)
         guard let deepest = target.filter({ $0.isFinite }).min().map(Double.init), deepest < -1e-3 else { return [] }
         let layers = roughLayers(s, target: target, deepest: deepest, params: params, tool: tool)
         return adaptiveSchedule(layers, setup: s, target: target, params: params, tool: tool, context: context).map { a in

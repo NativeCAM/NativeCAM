@@ -280,7 +280,7 @@ Simulates material removal on a heightmap and prints what it found.
 | `--deviation-png out.png` | none | Writes the deviation map: the stock tinted blue where material is left and red where it's gouged, with a legend |
 | `--deviation-report out.json` | none | Writes the summary and the worst places as JSON, lengths in mm |
 | `--tolerance x` | 0.004 in / 0.1 mm | The band either side of the model that counts as on target, in the project's units. Never below what the cells can show for the bits used: a finer one is refused |
-| `--against model\|allowance` | `model` | `allowance` compares with the model plus the largest 3D roughing allowance, to check a roughing pass |
+| `--against model\|allowance` | `model` | `allowance` compares with the model grown by the largest 3D roughing allowance all round (square to its surface, as roughing leaves it), to check a roughing pass |
 | `--fail-on-gouge` | off | Exits 1 when any gouge goes beyond the tolerance |
 
 **A project** is generated as `post` would generate it, and played at its run-time estimate's pace. **A G-code file** is read with `--project`'s block and bits when given, or else with the default project's settings: the 24 × 18 × 0.75 in sheet, the Avid Mach4 dialect, and the starter library's tools by number (an unknown number gets T1). A job on other material is simulated on the wrong block. Its job time is the simulator's own timing of the moves, without the estimate's planner model. Tapping and boring cycles are read as Avid Mach4 runs them. Words it can't read come out as `[warning]` lines.
@@ -374,7 +374,7 @@ How to read it:
 
 On a rotary job (#250), `--deviation` compares the simulation round the blank, laid flat as its unrolled sheet: X along the blank, and A round it with A0 in the middle. Each cell is compared by its distance from the axis:
 
-- **3D rotary roughing and finishing:** the model's outside along the ray from the axis, plus the allowance with `--against allowance`. A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
+- **3D rotary roughing and finishing:** the model's outside along the ray from the axis, grown by the allowance all round with `--against allowance` (a Turned Profile's drawn profile too). A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
 - **Turned Profile:** the drawn profile itself, not the slightly larger surface the cutter follows. Spans drawn on the blank's surface are gouges only, against the blank as entered, so a square pommel never reads as left.
 - **Rounding:** its diameter, over the stretch its cutter's centre covers, where no model or profile is the target.
 - **Where designs overlap,** the outermost is the target, whatever the order of the toolpaths, and the blank as entered is the only limit. So a Rounding cut smaller than the model or the drawn profile, or a second profile drawn lower, shows as a gouge, named.
