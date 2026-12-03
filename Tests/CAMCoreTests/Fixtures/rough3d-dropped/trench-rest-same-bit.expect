@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# A second roughing with the same 1/4" bit reaches no more of the trench, so the warning stays, and the finish takes the trench (#371).
+warning: Rough the trench: '1/4" Upcut End Mill' doesn't fit at every layer
+warning: Finish the trench: This finish cuts up to

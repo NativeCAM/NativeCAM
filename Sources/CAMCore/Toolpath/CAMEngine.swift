@@ -418,6 +418,9 @@ public enum CAMEngine {
         ctx.project = project
         var toolpaths: [Toolpath] = []
         var issues: [JobIssue] = []
+        // 3D roughings' dropped spots not yet reached by a later toolpath, by face: index in `toolpaths` and the check
+        // (#371).
+        var openDropped: [(face: Double, index: Int, check: DroppedCheck)] = []
         // Which flat 3D toolpaths leave strips under a cut-out's tabs, and which hold their whole floor (#155, #173).
         let holding = HoldingTabs.Job(project)
         // Coarse model of the material as each toolpath removes it (drives links and rest-aware depths). A rotary job
@@ -611,6 +614,8 @@ public enum CAMEngine {
                 for (position, angle) in g.angles.enumerated() where index < g.perAngle[position].count {
                     guard g.perAngle[position][index].phase == phase else { continue }
                     var tp = g.perAngle[position][index].tp
+                    let dropped = tp.droppedCheck
+                    tp.droppedCheck = nil
                     var twin = position < g.bothWays.count && index < g.bothWays[position].count ? g.bothWays[position][index] : nil
                     if layout != nil {
                         sources.append(TileSplitter.Source(toolpath: tp, operation: op, leads: tp.id == op.id ? breakLeads[op.id] : nil))
@@ -706,6 +711,23 @@ public enum CAMEngine {
                     }
                     issues.append(contentsOf: validate(tp, operation: op, project: project, stockOverModel: stockOverModel))
                     if wrap != nil, radial != nil { tp.forEachMotion { s, m in radial!.apply(m, from: s, tool: tp.tool) } }
+                    // A 3D roughing's dropped spots that a later toolpath clears before any 3D finish meets them (a
+                    // smaller rest roughing, say) are a note naming it, not a warning (#371). A finish meets the rest as
+                    // they are, so they stay warnings; its own stock check still applies.
+                    if case .finish3D = op.kind {
+                        openDropped.removeAll { $0.face == face }
+                    } else {
+                        for k in openDropped.indices.reversed() where openDropped[k].face == face && openDropped[k].check.reached(model.grid) {
+                            let o = openDropped.remove(at: k)
+                            let name = toolpaths[o.index].name, note = o.check.note(reachedBy: tp.name)
+                            toolpaths[o.index].warnings.removeAll { $0 == o.check.warning }
+                            toolpaths[o.index].notes = (toolpaths[o.index].notes ?? []) + [note]
+                            if let j = issues.firstIndex(where: { $0.severity == .warning && $0.operation == name && $0.message == o.check.warning }) {
+                                issues[j] = JobIssue(.info, note, operation: name)
+                            }
+                        }
+                    }
+                    if let dropped, wrap == nil, stock.rotary == nil { openDropped.append((face, toolpaths.count, dropped)) }
                     toolpaths.append(tp)
                 }
             }

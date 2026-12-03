@@ -42,10 +42,15 @@ struct RoughDroppedLayerTests {
         return t
     }
 
-    static func job(_ name: String, clearing: Rough3DClearing, roughTool: Tool = Catalog.quarter, finish: Bool = false) -> Project {
+    static func job(_ name: String, clearing: Rough3DClearing, roughTool: Tool = Catalog.quarter, rest: Tool? = nil,
+                    finish: Bool = false) -> Project {
         let shape = trench()
         var ops = [CAMOperation(id: id(3), name: "Rough the trench", kind: .rough3D(Rough3DParams(allowance: 0.5, clearing: clearing)),
                                 shapeIDs: [shape.id], tool: roughTool)]
+        if let rest {
+            ops.append(CAMOperation(id: id(5), name: "Rest rough with \(rest.name)", kind: .rough3D(Rough3DParams(allowance: 0.5)),
+                                    shapeIDs: [shape.id], tool: rest))
+        }
         if finish {
             ops.append(CAMOperation(id: id(4), name: "Finish the trench", kind: .finish3D(Finish3DParams(stepoverFraction: 0.2)),
                                     shapeIDs: [shape.id], tool: eighthBall))
@@ -108,6 +113,36 @@ struct RoughDroppedLayerTests {
         let x = try #require(FinishStock.excess(before: before, after: after, expected: e))
         #expect(x.depth > 7, "\(x.depth)")
         #expect(abs(x.at.y - Self.centre.y) < 3, "\(x.at)")
+    }
+
+    /// A smaller rest roughing after the 1/4" one reaches the trench before the finish (#371): the first roughing's
+    /// warning becomes a note naming it, and the finish meets nothing it shouldn't.
+    @Test func aLaterRoughingThatReachesTheSpotsTurnsTheWarningIntoANote() throws {
+        let p = try Self.fixture("trench-rest") {
+            Self.job("A smaller rest roughing reaches the trench", clearing: .offset, rest: ToolLibrary.starter.tool(number: 2)!, finish: true)
+        }
+        let job = CAMEngine.generate(p)
+        #expect(!job.hasErrors, "\(job.issues.map(\.message))")
+        let first = try #require(job.toolpaths.first)
+        #expect(!first.warnings.contains { $0.contains("doesn't fit at every layer") }, "\(first.warnings)")
+        let note = try #require(first.notes?.first { $0.contains("doesn't fit at every layer") })
+        #expect(note.contains("'Rest rough with 1/8\" Upcut End Mill' roughs them after it"), "\(note)")
+        #expect(job.issues.contains { $0.severity == .info && $0.message == note && $0.operation == first.name })
+        #expect(!job.issues.contains { $0.severity == .warning && ($0.message.contains("doesn't fit at every layer") || $0.message.contains("This finish cuts")) },
+                "\(job.issues.map(\.message))")
+        #expect(job.toolpaths.allSatisfy { $0.droppedCheck == nil })
+    }
+
+    /// A later roughing with the same 1/4" bit reaches nothing more, so the warning stays, and so does the finish's.
+    @Test func aLaterRoughingThatDoesntReachThemKeepsTheWarning() throws {
+        let p = try Self.fixture("trench-rest-same-bit") {
+            Self.job("A rest roughing with the same bit", clearing: .offset, rest: Catalog.quarter, finish: true)
+        }
+        let job = CAMEngine.generate(p)
+        let first = try #require(job.toolpaths.first)
+        let w = try #require(first.warnings.first { $0.contains("doesn't fit at every layer") })
+        #expect(w.contains("in another 3D roughing after this one (a rest roughing)"), "\(w)")
+        #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("This finish cuts") }, "\(job.issues.map(\.message))")
     }
 
     /// The demo relief: nothing is dropped and the finish meets nothing it shouldn't, though one floor cell at the foot
