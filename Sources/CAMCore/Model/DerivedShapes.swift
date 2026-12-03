@@ -129,10 +129,10 @@ extension DerivedFeature {
             // As a region: loops the mesh's internal walls split it into are merged.
             made = Clipper.union(ModelFeatures.crossSection(corners, at: spec.designZ(height: h)).loops, fill: .evenOdd)
         case let .floor(h):
-            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance + allowance))
+            let f = FeaturesCache.shared.features(key, corners: corners, clearance: clearance + allowance)
             made = Self.floorLoops(f, z: spec.designZ(height: h))
         case let .holes(b, d, through, size):
-            let f = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance))
+            let f = FeaturesCache.shared.features(key, corners: corners, clearance: clearance)
             made = Self.holes(f, bottom: spec.designZ(height: b), diameter: d * model.scale, through: through, size: size).map {
                 let r = d * model.scale / 2 - clearance - allowance
                 return Polyline(Curves.circle(center: $0.centre, radius: max(r, 0), tolerance: 0.0005), closed: true)
@@ -163,9 +163,48 @@ extension DerivedFeature {
         }
     }
 
+    /// A flat model's analysis at `clearance`, shared through `FeaturesCache` with the loops worked out from it.
+    static func analysis(of model: DesignShape, clearance: Double) -> ModelFeatures? {
+        guard let spec = model.modelSpec, spec.rotary == nil else { return nil }
+        var corners: [SIMD3<Double>] = []
+        model.forEachModelTriangle { a, b, c in corners += [a, b, c] }
+        guard !corners.isEmpty else { return nil }
+        let key = DerivedCache.Key(feature: DerivedFeature(model: model.id, feature: .outline), allowance: 0, spec: spec, position: model.position,
+                                   rotation: model.rotation, scale: model.scale)
+        return FeaturesCache.shared.features(key, corners: corners, clearance: clearance)
+    }
+
     static func grown(_ loops: [Polyline], by d: Double) -> [Polyline] {
         guard !loops.isEmpty else { return [] }
         return d > 0 ? Clipper.offset(loops, delta: d, join: .round, arcTolerance: 0.001) : loops
+    }
+}
+
+/// A model's analysis (`ModelFeatures`) already worked out, by its placement and the clearance: every floor and hole
+/// group of one model shares it, so working them out (and the app's preview) analyses the model once.
+final class FeaturesCache: @unchecked Sendable {
+    struct Key: Hashable {
+        var spec: ModelSpec
+        var position: Vec2
+        var rotation: Double
+        var scale: Double
+        var clearance: Double
+    }
+
+    static let shared = FeaturesCache()
+    private let lock = NSLock()
+    private var entries: [Key: ModelFeatures] = [:]
+
+    func features(_ k: DerivedCache.Key, corners: [SIMD3<Double>], clearance: Double) -> ModelFeatures {
+        let key = Key(spec: k.spec, position: k.position, rotation: k.rotation, scale: k.scale, clearance: clearance)
+        lock.lock()
+        if let hit = entries[key] { lock.unlock(); return hit }
+        lock.unlock()
+        let made = ModelFeatures(corners: corners, settings: FromModelSettings(clearance: clearance))
+        lock.lock(); defer { lock.unlock() }
+        if entries.count > 16 { entries.removeAll() }
+        entries[key] = made
+        return made
     }
 }
 
@@ -376,7 +415,14 @@ public extension Project {
 
 /// What to make from a model (`Project.deriveFromModel`): its outline (and a cut-out round it), slices at depths, its
 /// flat floors (a pocket each) and its round holes (a drill for each size and depth).
-public struct DeriveRequest: Sendable {
+/// Whose controls advice about making shapes from a 3D model names (#180): `nativecam-cli from-model`'s flags, or the
+/// 2.5D from 3D Model… dialog's pickers and buttons.
+public enum FromModelAdvice: Hashable, Sendable {
+    case commandLine
+    case dialog
+}
+
+public struct DeriveRequest: Hashable, Sendable {
     public var outline: Bool
     /// Depths below the material top to slice at, mm (positive).
     public var sliceDepths: [Double]
@@ -395,6 +441,8 @@ public struct DeriveRequest: Sendable {
     public var tool: Tool
     /// A drill for holes it fits (0.95 to 1 × the hole), plunged.
     public var drillTool: Tool?
+    /// Whose controls the warnings' advice names: the command line's flags, or the app dialog's pickers.
+    public var advice: FromModelAdvice = .commandLine
 
     public init(outline: Bool = true, sliceDepths: [Double] = [], sections: Bool = false, floors: Bool = false, holes: Bool = false,
                 holeSize: DerivedFeature.HoleSize = .inscribed, clearance: Double = FromModelSettings().clearance,
@@ -478,7 +526,7 @@ public extension Project {
     mutating func deriveFromModel(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
         var result = DeriveResult()
         guard let model = shape(id: modelID), let spec = model.modelSpec, spec.rotary == nil,
-              let found = ModelFeatures.analyse(model, settings: FromModelSettings(clearance: request.clearance)) else { return result }
+              let found = DerivedFeature.analysis(of: model, clearance: request.clearance) else { return result }
         let u = displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         var features: [DerivedFeature.Feature] = request.outline ? [.outline] : []
@@ -618,7 +666,8 @@ public extension Project {
                 // Too narrow for the bit anywhere: no pocket (it would cut nothing), said once.
                 if inside.reduce(0, { $0 + $1.signedArea }) < 1e-6 {
                     result.warnings.append("Not pocketed: “\(s.name)” is too narrow for T\(request.tool.number) (\(len(request.tool.diameter)))."
-                                           + " Choose a smaller bit (--bit), or pocket it with one by hand.")
+                                           + (request.advice == .dialog ? " Choose a smaller Bit, or pocket it with one by hand."
+                                                 : " Choose a smaller bit (--bit), or pocket it with one by hand."))
                     continue
                 }
                 made.append(CAMOperation(name: "Pocket \(s.name.replacingOccurrences(of: model.name + " ", with: ""))",
@@ -665,7 +714,9 @@ public extension Project {
                 case .skip:
                     let bits = ([request.tool] + (request.drillTool.map { [$0] } ?? [])).map { "T\($0.number) \(len($0.diameter))" }
                     result.warnings.append("Not drilled: \(count == 1 ? "1 hole" : "\(count) holes") \(label.replacingOccurrences(of: "holes ", with: "")):"
-                                           + " no bit fits a \(len(cutD)) hole (\(bits.joined(separator: ", "))). Add a smaller bit (--drill-bit).")
+                                           + " no bit fits a \(len(cutD)) hole (\(bits.joined(separator: ", "))). "
+                                           + (request.advice == .dialog ? "Choose a smaller Drill, adding one to the tool library if there's none."
+                                                                        : "Add a smaller bit (--drill-bit)."))
                 }
             default: break
             }
@@ -685,6 +736,11 @@ public extension Project {
         // not this run asks for the outline again (#345), and then before anything else that frees their part.
         let existingOutline = outlineID ?? shapes.first { $0.derived?.model == modelID && $0.derived?.feature == .outline }?.id
         let at = existingOutline.flatMap { id in operations.firstIndex { $0.shapeIDs.contains(id) } } ?? operations.count
+        // A cut-out in a group (the "From <model>" group the app makes) takes them into it, just before it: left out of
+        // it, they'd be moved after the whole group, cut-out and all, to keep its members together.
+        if at < operations.count, let g = operations[at].groupID {
+            for i in made.indices { made[i].groupID = g }
+        }
         operations.insert(contentsOf: made, at: at)
         placeBeforeFreeingCuts(made.map(\.id))
         result.operations = made.map(\.id)
@@ -698,6 +754,12 @@ public struct DepthPutBack: Hashable, Sendable {
     /// The depth it was set to, and the model's, mm below the material top.
     public var was: Double
     public var now: Double
+    /// The model changed depth (its derived shapes were renamed for the new depth), rather than the depth being set by hand.
+    public var modelMoved: Bool = false
+    /// With `modelMoved`, `was` was set by hand rather than where the model had it: the shape's old name doesn't carry it.
+    public var handSet: Bool = false
+    /// It drills holes, so it's the holes' bottom that moved, not a floor.
+    public var holes: Bool = false
 
     /// The followsModel toolpaths whose depth differs between `old` and `new` (the same project, refreshed).
     static func changes(from old: Project, to new: Project) -> [DepthPutBack] {
@@ -711,7 +773,89 @@ public struct DepthPutBack: Hashable, Sendable {
         return new.operations.compactMap { op in
             guard op.followsModel, let now = depth(op), let before = old.operations.first(where: { $0.id == op.id }),
                   let was = depth(before), abs(was - now) > 1e-6 else { return nil }
-            return DepthPutBack(name: op.name, was: was, now: now)
+            let renamed = op.shapeIDs.compactMap { id in old.shape(id: id).flatMap { $0.name != new.shape(id: id)?.name ? $0.name : nil } }
+            // The old name says the depth the model had then ("… floor 0.5512 in down", "… holes Ø… × 0.5512 in"): a
+            // depth it doesn't carry was set by hand.
+            let u = old.displayUnits, then = "\(u.format(was)) \(u.symbol)"
+            let handSet = !renamed.isEmpty && !renamed.contains { $0.hasSuffix(" \(then) down") || $0.hasSuffix("× \(then)") }
+            var isDrill = false
+            if case .drill = op.kind { isDrill = true }
+            return DepthPutBack(name: op.name, was: was, now: now, modelMoved: !renamed.isEmpty, handSet: handSet, holes: isDrill)
+        }
+    }
+}
+
+public extension Project {
+    /// Places a flat 3D model at its true size (#180): scale 1, carved to its own height from the material top, as
+    /// `import --true-size` places one. Its derived shapes follow on the next refresh.
+    mutating func placeAtTrueSize(_ id: UUID) {
+        guard let i = shapes.firstIndex(where: { $0.id == id }), case var .model(spec) = shapes[i].kind, spec.rotary == nil else { return }
+        spec.depth = max(1e-3, spec.naturalSize.z)
+        spec.topOffset = 0
+        shapes[i].kind = .model(spec)
+        shapes[i].scale = 1
+        refreshDerived()
+    }
+
+    /// What a derived shape follows, for the inspector: "Floor 12.700 mm down of “Apron”", or nil for an ordinary shape.
+    func derivedSummary(of shape: DesignShape) -> String? {
+        guard let f = shape.derived else { return nil }
+        guard let model = sourceModel(of: shape), let spec = model.modelSpec else {
+            return "Made from a 3D model that's no longer in the job (or no longer flat): it's empty."
+        }
+        let u = displayUnits
+        func len(_ mm: Double) -> String { "\(u.format(mm + 0)) \(u.symbol)" }
+        let depth = f.feature.height.map { len(-spec.designZ(height: $0)) } ?? ""
+        let what: String = switch f.feature {
+        case .outline: "The outline"
+        case .slice: "The slice \(depth) down"
+        case .section: "The cross-section \(depth) down (for reference)"
+        case .floor: "The floor \(depth) down"
+        case let .holes(_, d, through, size):
+            "The \(size.rawValue)-size holes Ø\(len(d * model.scale))\(through ? ", through" : " × \(depth)")"
+        }
+        let clear = f.clearance > 0 ? ", kept \(len(f.clearance)) clear of it" : ""
+        return "\(what) of “\(model.name)”\(clear). It's worked out from the model, so it follows it: move or resize the model, not this."
+    }
+}
+
+public extension Project {
+    /// `deriveFromModel`, with the toolpaths it makes in one toolpath group named for the model, as the app's
+    /// 2.5D from 3D Model… makes them (#180).
+    @discardableResult
+    mutating func deriveFromModelGrouped(_ modelID: UUID, _ request: DeriveRequest) -> DeriveResult {
+        let result = deriveFromModel(modelID, request)
+        // Run again, they've joined the group their cut-out is in.
+        let joined = result.operations.contains { id in operations.first { $0.id == id }?.groupID != nil }
+        if !joined, result.operations.count > 1, let name = shape(id: modelID)?.name {
+            _ = groupOperations(Set(result.operations), name: "From \(name)")
+        }
+        return result
+    }
+}
+
+public extension Project {
+    /// The flat 3D model 2.5D from 3D Model… works on (#180): the first selected shape that's one (or that a selected
+    /// derived shape follows), else the job's only flat model; nil when there's none, several and none selected, or the
+    /// only model is on a rotary blank.
+    func fromModelTarget(selected: [UUID]) -> UUID? {
+        let flat = shapes.filter { $0.modelSpec.map { $0.rotary == nil } ?? false }
+        for id in selected {
+            guard let s = shape(id: id) else { continue }
+            if flat.contains(where: { $0.id == s.id }) { return s.id }
+            if let m = sourceModel(of: s) { return m.id }
+        }
+        return flat.count == 1 ? flat[0].id : nil
+    }
+}
+
+public extension Project {
+    /// Whether `op` cuts a blind floor or holes made from a 3D model, whose depth it can follow (`followsModel`).
+    func cutsDerivedFloorsOrHoles(_ op: CAMOperation) -> Bool {
+        shapes(for: op).contains { s in
+            guard let f = s.derived?.feature, f.isFloorOrHoles else { return false }
+            if case .holes(_, _, true, _) = f { return false }
+            return sourceModel(of: s) != nil
         }
     }
 }
