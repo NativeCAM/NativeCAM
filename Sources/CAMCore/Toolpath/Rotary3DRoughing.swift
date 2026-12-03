@@ -59,13 +59,16 @@ enum Rotary3DRoughing {
             }
         }
         let allowance = max(0, p.allowance)
+        // A negative allowance would rough inside the model (#350): taken as 0, said.
+        let negative = Rotary3DGenerator.negativeAllowanceWarning(p.allowance, what: "3D rotary roughing", inside: "the model",
+                                                                  length: len)
         // The tool grown by the allowance all round (a flat end mill becomes a bull nose), so it stays the allowance
         // clear of the model square to its surface: beside a shoulder as well as above it.
         let grown = CutterProfile(tool: tool).flatMap { RotaryDropCutter(profile: $0, allowance: allowance, triangles: triangles) }
         guard let cutter = grown ?? RotaryDropCutter(tool: tool, allowance: allowance, triangles: triangles) else {
             return stop(["The model has no triangles to rough."])
         }
-        var warnings: [String] = []
+        var warnings: [String] = negative.map { [$0] } ?? []
         switch tool.shape {
         case .flatEndMill, .surfacing, .bullNose: break
         default:

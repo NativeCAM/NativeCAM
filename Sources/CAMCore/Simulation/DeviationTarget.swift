@@ -154,14 +154,15 @@ public struct DeviationTarget: Sendable {
     }
 
     /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
-    /// On a rotary job (#250), 3D rotary roughing's and a Turned Profile's roughing count too.
+    /// On a rotary job (#250), 3D rotary roughing's and a Turned Profile's roughing count too, a negative one as 0, as
+    /// they cut it (#350): a target inside the part would read a gouge as material left.
     public static func roughingAllowance(_ project: Project) -> Double? {
         project.operations.compactMap { op -> Double? in
             guard op.enabled else { return nil }
             switch op.kind {
             case let .rough3D(p): return p.allowance
-            case let .rotaryRough(p) where project.stock.rotary != nil: return p.allowance
-            case let .turning(p) where project.stock.rotary != nil: return p.roughing?.params.allowance
+            case let .rotaryRough(p) where project.stock.rotary != nil: return max(0, p.allowance)
+            case let .turning(p) where project.stock.rotary != nil: return p.roughing.map { max(0, $0.params.allowance) }
             default: return nil
             }
         }.max()

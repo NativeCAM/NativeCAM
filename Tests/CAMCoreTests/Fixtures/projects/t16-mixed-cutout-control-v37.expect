@@ -2,5 +2,4 @@
 # The control: the small part in its own cut-out; the shoulder and that cut-out reach into each other.
 error: Shoulder round slice: Refused: the cut round
 error: Cut out small part: Refused: the cut round
-warning: Cut out Block: A contour is too short for 4 tabs [#307]
 warning: Chip load

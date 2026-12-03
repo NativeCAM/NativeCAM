@@ -39,7 +39,7 @@ demo: demo-nesting-sheets | warning: Cut hand hold: Spindle speed 13000 RPM is o
 demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut out parts: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
 demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
-demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 196.8504 in/min. (110 more lines like this.)
+demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 196.8504 in/min. (102 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
 demo: demo-pawn | error: Grbl has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
