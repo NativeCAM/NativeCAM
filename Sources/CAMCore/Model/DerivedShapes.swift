@@ -380,6 +380,13 @@ public extension Project {
 
 /// What to make from a model (`Project.deriveFromModel`): its outline (and a cut-out round it), slices at depths, its
 /// flat floors (a pocket each) and its round holes (a drill for each size and depth).
+/// Whose controls advice about making shapes from a 3D model names (#180): `nativecam-cli from-model`'s flags, or the
+/// 2.5D from 3D Model… dialog's pickers and buttons.
+public enum FromModelAdvice: Hashable, Sendable {
+    case commandLine
+    case dialog
+}
+
 public struct DeriveRequest: Hashable, Sendable {
     public var outline: Bool
     /// Depths below the material top to slice at, mm (positive).
@@ -399,6 +406,8 @@ public struct DeriveRequest: Hashable, Sendable {
     public var tool: Tool
     /// A drill for holes it fits (0.95 to 1 × the hole), plunged.
     public var drillTool: Tool?
+    /// Whose controls the warnings' advice names: the command line's flags, or the app dialog's pickers.
+    public var advice: FromModelAdvice = .commandLine
 
     public init(outline: Bool = true, sliceDepths: [Double] = [], sections: Bool = false, floors: Bool = false, holes: Bool = false,
                 holeSize: DerivedFeature.HoleSize = .inscribed, clearance: Double = FromModelSettings().clearance,
@@ -622,7 +631,8 @@ public extension Project {
                 // Too narrow for the bit anywhere: no pocket (it would cut nothing), said once.
                 if inside.reduce(0, { $0 + $1.signedArea }) < 1e-6 {
                     result.warnings.append("Not pocketed: “\(s.name)” is too narrow for T\(request.tool.number) (\(len(request.tool.diameter)))."
-                                           + " Choose a smaller bit (--bit), or pocket it with one by hand.")
+                                           + (request.advice == .dialog ? " Choose a smaller Bit, or pocket it with one by hand."
+                                                 : " Choose a smaller bit (--bit), or pocket it with one by hand."))
                     continue
                 }
                 made.append(CAMOperation(name: "Pocket \(s.name.replacingOccurrences(of: model.name + " ", with: ""))",
@@ -669,7 +679,9 @@ public extension Project {
                 case .skip:
                     let bits = ([request.tool] + (request.drillTool.map { [$0] } ?? [])).map { "T\($0.number) \(len($0.diameter))" }
                     result.warnings.append("Not drilled: \(count == 1 ? "1 hole" : "\(count) holes") \(label.replacingOccurrences(of: "holes ", with: "")):"
-                                           + " no bit fits a \(len(cutD)) hole (\(bits.joined(separator: ", "))). Add a smaller bit (--drill-bit).")
+                                           + " no bit fits a \(len(cutD)) hole (\(bits.joined(separator: ", "))). "
+                                           + (request.advice == .dialog ? "Choose a smaller Drill, adding one to the tool library if there's none."
+                                                                        : "Add a smaller bit (--drill-bit)."))
                 }
             default: break
             }
@@ -701,6 +713,10 @@ public struct DepthPutBack: Hashable, Sendable {
     public var now: Double
     /// The model changed depth (its derived shapes were renamed for the new depth), rather than the depth being set by hand.
     public var modelMoved: Bool = false
+    /// With `modelMoved`, `was` was set by hand rather than where the model had it: the shape's old name doesn't carry it.
+    public var handSet: Bool = false
+    /// It drills holes, so it's the holes' bottom that moved, not a floor.
+    public var holes: Bool = false
 
     /// The followsModel toolpaths whose depth differs between `old` and `new` (the same project, refreshed).
     static func changes(from old: Project, to new: Project) -> [DepthPutBack] {
@@ -714,8 +730,14 @@ public struct DepthPutBack: Hashable, Sendable {
         return new.operations.compactMap { op in
             guard op.followsModel, let now = depth(op), let before = old.operations.first(where: { $0.id == op.id }),
                   let was = depth(before), abs(was - now) > 1e-6 else { return nil }
-            let moved = op.shapeIDs.contains { id in old.shape(id: id).map { $0.name != new.shape(id: id)?.name } ?? false }
-            return DepthPutBack(name: op.name, was: was, now: now, modelMoved: moved)
+            let renamed = op.shapeIDs.compactMap { id in old.shape(id: id).flatMap { $0.name != new.shape(id: id)?.name ? $0.name : nil } }
+            // The old name says the depth the model had then ("… floor 0.5512 in down", "… holes Ø… × 0.5512 in"): a
+            // depth it doesn't carry was set by hand.
+            let u = old.displayUnits, then = "\(u.format(was)) \(u.symbol)"
+            let handSet = !renamed.isEmpty && !renamed.contains { $0.hasSuffix(" \(then) down") || $0.hasSuffix("× \(then)") }
+            var isDrill = false
+            if case .drill = op.kind { isDrill = true }
+            return DepthPutBack(name: op.name, was: was, now: now, modelMoved: !renamed.isEmpty, handSet: handSet, holes: isDrill)
         }
     }
 }

@@ -41,7 +41,8 @@ struct FromModelSheet: View {
         self.height = height
         self.onCreate = onCreate
         self.onTrueSize = onTrueSize
-        let r = request ?? Self.defaults(tools: tools)
+        var r = request ?? Self.defaults(tools: tools)
+        r.advice = .dialog
         _request = State(initialValue: r)
         _slicesText = State(initialValue: r.sliceDepths.map { project.displayUnits.format($0) }.joined(separator: ", "))
         _preview = State(initialValue: preview)
@@ -59,7 +60,9 @@ struct FromModelSheet: View {
     static func defaults(tools: [Tool]) -> DeriveRequest {
         let mills = tools.filter { $0.shape == .flatEndMill }
         let bit = mills.first { abs($0.diameter - 0.25.inch) < 0.01 } ?? mills.first ?? ToolLibrary.starter.tool(number: 1)!
-        return DeriveRequest(outline: true, floors: true, holes: true, tool: bit, drillTool: tools.first { $0.shape == .drill })
+        var r = DeriveRequest(outline: true, floors: true, holes: true, tool: bit, drillTool: tools.first { $0.shape == .drill })
+        r.advice = .dialog
+        return r
     }
 
     private var units: LengthUnit { project.displayUnits }
@@ -135,7 +138,7 @@ struct FromModelSheet: View {
 
     /// The model's size as placed against its true size and the material, with Place at True Size when they differ.
     @ViewBuilder private var size: some View {
-        if let shape, let notes = ModelFeatures.sizeNotes(shape, stock: project.stock, units: units) {
+        if let shape, let notes = ModelFeatures.sizeNotes(shape, stock: project.stock, units: units, advice: .dialog) {
             Section("Size") {
                 Text(notes.info).font(.callout).fixedSize(horizontal: false, vertical: true)
                 ForEach(notes.warnings, id: \.self) { w in
