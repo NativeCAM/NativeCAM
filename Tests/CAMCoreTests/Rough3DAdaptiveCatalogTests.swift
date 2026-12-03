@@ -227,15 +227,16 @@ struct Rough3DAdaptiveCatalogTests {
                        units: .mm)
     }
 
-    /// The layers the bit fits nowhere in are skipped without a word, as offset roughing skips them: the toolpath clears
-    /// the levels above and stops at the same depth offset roughing does.
+    /// The layers the bit fits nowhere in are skipped, as offset roughing skips them: the toolpath clears the levels
+    /// above and stops at the same depth offset roughing does. It says so, naming the trench (#365: no layer is dropped
+    /// without a warning; this used to be skipped without a word).
     @Test func aLayerTheBitFitsNowhereInIsSkipped() throws {
         let p = try Self.edgeCase("layer-too-narrow-for-the-bit", make: Self.trenched)
         let job = CAMEngine.generate(p)
         #expect(!job.hasErrors, "\(job.issues.map(\.message))")
         let tp = try #require(job.toolpaths.first)
         #expect(!tp.isEmpty)
-        #expect(tp.warnings.isEmpty, "\(tp.warnings)")
+        #expect(tp.warnings.count == 1 && tp.warnings[0].contains("doesn't fit at every layer: 1 spot isn't roughed"), "\(tp.warnings)")
         var offset = p
         offset.operations[0].kind = .rough3D(Rough3DParams(allowance: 0.5))
         let o = try #require(CAMEngine.generate(offset).toolpaths.first)

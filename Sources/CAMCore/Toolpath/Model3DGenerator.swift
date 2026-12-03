@@ -227,6 +227,13 @@ enum Model3DGenerator {
         var clipped = Set<String>()
         var notes: [String] = []
         let layers = roughLayers(s, target: target, deepest: deepest, params: params, tool: tool)
+        // No layer is left unroughed anywhere without saying so (#365): the pocket engine drops a region the bit doesn't
+        // fit, and adaptive clearing a layer it fits nowhere.
+        let tops = materialTops(target, grid: g, context: context)
+        let spots = droppedSpots(layers, setup: s, target: target, tool: tool, arcTolerance: context.arcTolerance) { layer in
+            tops.map { alreadyCleared(mask: layer.mask, tops: $0, level: layer.level, grid: g, arcTolerance: context.arcTolerance) } ?? []
+        }
+        if let w = droppedWarning(spots, tool: tool, context: context) { warnings.append(w) }
         if clearing == .adaptive {
             var narrow: [Double]? = []
             for a in adaptiveSchedule(layers, setup: s, target: target, params: params, tool: tool, context: context) {

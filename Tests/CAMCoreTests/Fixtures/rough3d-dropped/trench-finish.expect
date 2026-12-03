@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The 1/4" end mill skips the 6 mm trench; the 1/8" ball finish then takes it in one pass (#365).
+warning: Rough the trench: '1/4" Upcut End Mill' doesn't fit at every layer
+warning: Finish the trench: This finish cuts up to

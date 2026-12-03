@@ -182,6 +182,9 @@ public enum RotaryIndex {
             }
         }
 
+        // Cuts from two faces that meet inside the blank (#360).
+        issues += breakthroughIssues(project, toolpaths: toolpaths)
+
         return issues + closingNotes(machine, manual: manual)
     }
 
