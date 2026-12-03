@@ -154,10 +154,17 @@ struct OperationInspector: View {
         case let .drill(p):
             let set: (DrillParams) -> Void = { op.kind = .drill($0) }
             Section("Drilling") {
+                if p.followsModel == true {
+                    // Holes made from a 3D model (#180): their depth is the model's, set from it.
+                    Toggle("Follows the 3D model's depth", isOn: Binding(get: { p.followsModel == true },
+                                                                         set: { var q = p; q.followsModel = $0 ? true : nil; set(q) }))
+                        .help("The hole depth is the holes' own, worked out from the model each time; turn this off to set another depth")
+                }
                 MaterialDepthRows(title: "Hole depth",
                                   value: Binding(get: { MaterialDepthValue(depth: p.depth, fromBottom: p.fromBottom) },
                                                  set: { var q = p; q.depth = max(0.01, $0.depth); q.fromBottom = $0.fromBottom; set(q) }),
                                   stock: project.stock, units: units)
+                    .disabled(p.followsModel == true)
                 Picker("Method", selection: Binding(get: { p.method }, set: { m in
                     var q = p
                     q.helix = m == .plunge ? nil : (p.helix ?? HelixBore())
@@ -1500,10 +1507,17 @@ struct DepthSection: View {
         let step = defaultPassDepth ?? tool.cutting.stepdown
         Section("Depth") {
             LengthField(title: "Start depth", mm: $depth.startDepth, units: units, minimum: 0)
+            if depth.followsModel == true {
+                // A pocket of a floor made from a 3D model (#180): its depth is the floor's, set from the model.
+                Toggle("Follows the 3D model's depth", isOn: Binding(get: { depth.followsModel == true },
+                                                                     set: { depth.followsModel = $0 ? true : nil }))
+                    .help("The cut depth is the floor's, worked out from the model each time; turn this off to set another depth")
+            }
             MaterialDepthRows(title: "Cut depth",
                               value: Binding(get: { MaterialDepthValue(depth: depth.cutDepth, fromBottom: depth.fromBottom) },
                                              set: { var d = depth; d.cutDepth = max(0.01, $0.depth); d.fromBottom = $0.fromBottom; depth = d }),
                               stock: stock, units: units)
+                .disabled(depth.followsModel == true)
             LengthField(title: "Pass depth", mm: Binding(get: { depth.passDepth ?? step }, set: { depth.passDepth = max(0.05, $0) }),
                         units: units, help: passHelp ?? "Defaults to the tool's stepdown")
             let passes = depth.passLevels(toolStepdown: step, firstPassMinimum: tool.firstPassMinimum).count

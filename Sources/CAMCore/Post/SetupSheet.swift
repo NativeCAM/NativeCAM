@@ -497,9 +497,20 @@ public enum SetupSheet {
             guard let (shape, model) = made.first, let f = shape.derived, job.toolpaths.contains(where: { $0.sourceOperationID == op.id }) else { continue }
             let check = DerivedModelCheck.coverage(op) == .edge ? "Not checked against the model: it shapes the part's edge."
                 : "Checked against the model for gouges."
+            // A cut round the outside leaves the part bigger than the model; a pocket, a hole or an inside cut leaves the
+            // recess smaller than the model's.
+            let size: String
+            switch op.kind {
+            case let .profile(p) where p.side == .outside:
+                size = "so a part cut round it comes out up to \(fine(f.clearance + allowance)) over-size"
+            case .profile, .pocket, .drill:
+                size = "so what it cuts comes out up to \(fine(f.clearance + allowance)) under-size, smaller than the model's"
+            default:
+                size = "keeping up to \(fine(f.clearance + allowance)) of material the model doesn't have"
+            }
+            let depth = op.followsModel ? " Its depth follows the model's." : ""
             derived.append("<li>\(esc(op.name)): follows the 3D model “\(esc(model.name))”; its vectors are worked out from the model each"
-                + " time, and the cut keeps \(fine(f.clearance)) clear of it, so a part cut round it comes out up to"
-                + " \(fine(f.clearance + allowance)) over-size. \(check)</li>\n")
+                + " time, and the cut keeps \(fine(f.clearance)) clear of it, \(size).\(depth) \(check)</li>\n")
         }
         if !derived.isEmpty { h += "<h2>Made from a 3D model</h2>\n<ul>\n" + derived.joined() + "</ul>\n" }
 

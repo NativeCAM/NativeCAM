@@ -9,5 +9,5 @@ Not written: a slice 1.0000 in down is outside “test-block”, which runs from
 exit 1
 $ nativecam-cli from-model <out>/block.nativecam --section -o <out>/x.nativecam
 --section draws the cross-section at each slice: pass --slices too.
-usage: nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline] [--slices d1,d2,…] [--section] [--clearance x] [--bit n] [--vectors-only]
+usage: nativecam-cli from-model <project.nativecam> (-o out.nativecam | --in-place) [--model name] [--outline] [--slices d1,d2,…] [--section] [--floors] [--holes] [--hole-size inscribed|vertex] [--clearance x] [--bit n] [--drill-bit n] [--vectors-only]
 exit 1

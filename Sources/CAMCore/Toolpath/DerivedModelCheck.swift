@@ -81,9 +81,14 @@ enum DerivedModelCheck {
             errors.append("“\(s.name)” was made from a 3D model that's no longer in the job (or no longer flat), so it's empty."
                           + " Make it again with \(remake), or choose other vectors.")
         }
+        for s in project.vanishedDerived(for: op) {
+            let model = project.sourceModel(of: s)?.name ?? "the model"
+            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Make it again with \(remake).")
+        }
         guard !models.isEmpty else { return (errors, [], []) }
         let u = project.displayUnits
-        func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
+        // Enough digits that a depth just past the tolerance doesn't read as the tolerance itself.
+        func len(_ mm: Double) -> String { "\(u.format(mm, decimals: u == .inch ? 5 : 3)) \(u.symbol)" }
         let name = models.map { "“\($0.name)”" }.joined(separator: ", ")
         switch wrapped ? .refused : coverage(op) {
         case .refused:
@@ -107,19 +112,36 @@ enum DerivedModelCheck {
             let model = models.first { $0.name == bad.model } ?? models[0]
             let into = penetration(at: bad.point, tool: tp.tool, model: model, grow: between(tp.tool))
             errors.append("Cuts up to about \(len(into)) into the 3D model “\(bad.model)” its vectors were made from, \(at(bad)): a gouge (more"
-                          + " than the \(len(errorAt)) allowed). " + advice(op))
+                          + " than the \(len(errorAt)) allowed). "
+                          + advice(op, onFloorsOrHoles: project.shapes(for: op).contains { $0.derived?.feature.isFloorOrHoles == true },
+                                   vertexHoles: project.shapes(for: op).contains { if case .holes(_, _, _, .vertex) = $0.derived?.feature { true } else { false } }))
             return (errors, [], [])
         }
         if warnAt < errorAt, let near = worst(tp, models: models, margin: warnAt), near.depth > 0 {
-            return (errors, ["Cuts up to \(len(errorAt)) into the 3D model “\(near.model)” its vectors were made from, \(at(near)):"
-                             + " more than the \(len(warnAt)) the check allows without saying so."], [])
+            let model = models.first { $0.name == near.model } ?? models[0]
+            let into = penetration(at: near.point, tool: tp.tool, model: model, grow: between(tp.tool))
+            return (errors, ["Cuts up to about \(len(into)) into the 3D model “\(near.model)” its vectors were made from, \(at(near)),"
+                             + " counting the \(len(between(tp.tool))) a move can stray between the check's samples: within the"
+                             + " \(len(errorAt)) allowed, but past the \(len(warnAt)) it allows without saying so."], [])
         }
         return (errors, [], [])
     }
 
     /// What to do about a gouge by `op`, for its kind.
-    static func advice(_ op: CAMOperation) -> String {
-        switch op.kind {
+    static func advice(_ op: CAMOperation, onFloorsOrHoles: Bool = false, vertexHoles: Bool = false) -> String {
+        if vertexHoles, case .drill = op.kind {
+            return "The holes are at the vertex size, round the facets' corners: make them again at the inscribed size"
+                + " (\(remake) --hole-size inscribed)."
+        }
+        if onFloorsOrHoles, case .pocket = op.kind {
+            return "Keep its depth following the model's floor and its allowance at 0 or more, and make the vectors again with \(remake)"
+                + " rather than editing them."
+        }
+        if onFloorsOrHoles, case .drill = op.kind {
+            return "Keep the holes' depth following the model and the bit no larger than the holes as cut, and make the vectors again"
+                + " with \(remake) rather than editing them."
+        }
+        return switch op.kind {
         case .rough3D, .finish3D:
             "Keep its allowance at 0 or more: the model's own surface is as deep as it may go."
         case .profile:
