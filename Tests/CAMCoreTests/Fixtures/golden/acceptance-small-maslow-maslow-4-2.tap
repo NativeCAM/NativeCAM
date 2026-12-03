@@ -1,7 +1,7 @@
 (NativeCAM acceptance test)
 (Post: FluidNC via Easel - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, router)
+(Machine: Maslow CNC Maslow 4, router)
 (File 2 of 3: one file per tool)
 (Material: Scrap for testing X300.000 Y200.000 Z19.000 mm)
 (Z zero: Material top  XY zero: Lower left)

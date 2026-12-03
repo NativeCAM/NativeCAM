@@ -14,7 +14,7 @@
 (NativeCAM chip-load ladder)
 (Post: FluidNC via Easel - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, router)
+(Machine: Maslow CNC Maslow 4, router)
 (Tool changes: M0 pause, change the bit, re-zero Z, resume)
 (Material: Scrap hardwood X135.000 Y125.000 Z18.000 mm)
 (Z zero: Material top  XY zero: Lower left)

@@ -14,7 +14,7 @@
 (NativeCAM chip-load ladder)
 (Post: grblHAL via gSender - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, router)
+(Machine: Sienci Labs LongMill MK2 30x30, router)
 (Tool changes: M6)
 (Material: Scrap hardwood X155.000 Y125.000 Z18.000 mm)
 (Z zero: Material top  XY zero: Lower left)

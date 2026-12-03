@@ -1,6 +1,5 @@
 # Invariant sweep (#303): what Carbide 3D Shapeoko 5 Pro 4×4 trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# "the Custom work area": #319.
 demo: demo-sign | warning: Cut out sign: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-sign | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (9 more lines like this.)
 demo: demo-sign | warning: Pocket plaque: Feed 220.0000 in/min exceeds the machine's configured maximum.
@@ -11,7 +10,7 @@ demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the mach
 demo: demo-nesting | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (58 more lines like this.)
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Carbide 3D Shapeoko 5 Pro 4×4 work area.
 demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut out parts: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (110 more lines like this.)
