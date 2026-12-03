@@ -184,6 +184,8 @@ extension DebugSnapshot {
         let derivedIDs = Set(after.shapes.filter { $0.derived != nil }.map(\.id))
         let held = dragged.translate(derivedIDs, by: Vec2(5, 5))
         check("a derived shape isn't moved by a drag or nudge", dragged == after && held.count == derivedIDs.count)
+        check("a refused drag says why: \(Project.heldMessage(held, moved: false) ?? "nothing")",
+              Project.heldMessage(held, moved: false)?.hasSuffix("move the model instead.") == true)
         if let d = after.shapes.first(where: { $0.derived != nil }) {
             check("a copy of a derived shape is plain vectors", d.asCopy.derived == nil && d.asCopy.polylines() == d.polylines())
         }

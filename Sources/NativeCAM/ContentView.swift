@@ -56,6 +56,17 @@ struct ContentView: View {
                         EmptyCanvasHint(project: $document.project, workspace: workspace, importAction: importVectors)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    if let notice = workspace.canvasNotice {
+                        Text(notice)
+                            .font(.callout)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .allowsHitTesting(false)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
                     if isDropTargeted {
                         DropTargetOverlay()
                     }

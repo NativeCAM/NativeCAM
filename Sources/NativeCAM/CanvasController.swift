@@ -258,7 +258,9 @@ final class CanvasController: ViewportInteractionDelegate {
         var proj = p
         // Shapes derived from a 3D model stay with it (#364): moving the model moves them.
         let held = proj.translate(ids, by: d)
-        if held.count == ids.count {
+        let moved = held.count < ids.count
+        if let message = Project.heldMessage(held, moved: moved) { workspace.showCanvasNotice(message) }
+        if !moved {
             NSSound.beep()
             workspace.rebuildVectorLines(p) // the drag preview goes back
             return

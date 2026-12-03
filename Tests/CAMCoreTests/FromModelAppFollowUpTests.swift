@@ -217,6 +217,12 @@ import Testing
         #expect(q.shapes.filter { derived.contains($0.id) } == p.shapes.filter { derived.contains($0.id) })
         #expect(q.shape(id: plain)?.position == Vec2(5, 0))
         #expect(q.refreshingDerived() == q)
+        // The canvas says why they stayed put, not just a beep.
+        #expect(Project.heldMessage(held, moved: true)?.hasSuffix("stayed put: move the model instead.") == true)
+        var r = p
+        let alone = r.translate([derived.first!], by: Vec2(5, 0))
+        #expect(Project.heldMessage(alone, moved: false) == "“\(alone[0].name)” is derived from the model: move the model instead.")
+        #expect(Project.heldMessage([], moved: true) == nil)
     }
 
     /// A copy of a derived shape is plain vectors of its loops as they stand, with no link to the model: a later change

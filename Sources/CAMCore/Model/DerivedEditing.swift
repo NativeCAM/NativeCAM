@@ -57,6 +57,16 @@ public extension Project {
         }
         return held
     }
+
+    /// What the canvas says when a drag or nudge leaves derived shapes where they were (#364): nil when none were held.
+    /// `moved` is whether anything else in the selection moved.
+    static func heldMessage(_ held: [DesignShape], moved: Bool) -> String? {
+        guard !held.isEmpty else { return nil }
+        let what = held.count == 1 ? "“\(held[0].name)” is derived" : "\(held.count) shapes are derived"
+        return moved
+            ? "\(what) from the model and stayed put: move the model instead."
+            : "\(what) from the model: move the model instead."
+    }
 }
 
 public extension DesignShape {
