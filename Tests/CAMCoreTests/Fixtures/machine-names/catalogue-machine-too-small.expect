@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# #319: the work-area error names the catalogue machine.
+error: Drill mounting holes: Toolpath is larger than the Carbide 3D Shapeoko 4 Standard work area.
+error: Cut out sign: Toolpath is larger than the Carbide 3D Shapeoko 4 Standard work area.
+warning: G-code: Line 14: Whether M6 stops for the tool change
+error: G-code: The program moves 23.1250 in in X

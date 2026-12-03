@@ -453,7 +453,7 @@ public enum CAMEngine {
             let op = holding.anchoring(given)
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
             if shapes.isEmpty && op.kind.needsShapes {
-                issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage ?? "No shapes selected.", operation: op.name))
+                issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage(project.displayUnits) ?? "No shapes selected.", operation: op.name))
                 return nil
             }
             // Rounding and 3D rotary finishing work all the way round the blank, wrapped round it at the sheet's radius,
@@ -1301,7 +1301,7 @@ public enum CAMEngine {
         let hi = stock.toWork(Vec3(ext.max.x, ext.max.y, ext.max.z))
         let travel = RotaryFrame(stock: stock, machine: machine).blankTravel(machine.travel)
         if checkTravel, hi.x - lo.x > travel.x || (!wrapped && hi.y - lo.y > travel.y) {
-            issues.append(JobIssue(.error, "Toolpath is larger than the \(machine.displayName) work area.", operation: tp.name))
+            issues.append(JobIssue(.error, "Toolpath is larger than \(machine.workAreaName).", operation: tp.name))
         }
         if let blank = stock.rotary {
             // Safe Z above the spoilboard: the axis height, the blank's radius and the clearance.

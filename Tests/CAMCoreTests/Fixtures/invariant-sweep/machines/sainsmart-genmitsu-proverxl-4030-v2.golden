@@ -1,6 +1,5 @@
 # Invariant sweep (#303): what SainSmart Genmitsu PROVerXL 4030 V2 trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# "the Custom work area": #319.
 demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
 demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
 demo: demo-sign | error: G-code: The program moves 13.2500 in in Y, retracts and park included, 1.4390 in more than the machine's 11.8110 in of Y travel.

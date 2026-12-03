@@ -193,14 +193,20 @@ public struct SizeFilter: Hashable, Codable, Sendable {
     }
 
     /// "circles 7.5–8.5 mm across", "at least 30 mm wide, up to 120 mm tall", in the units the rule reads best in
-    /// (`labelUnits`): a rule made in mm keeps its mm on an inch design.
-    public func label(_ units: LengthUnit) -> String {
-        let u = labelUnits(units)
+    /// (`labelUnits`): a rule made in mm keeps its mm on an inch design. With `bothUnits`, for messages, a rule shown in
+    /// other units than the design's gives the design's too: "circles 7.5–8.5 mm (0.295–0.335 in) across" (#309).
+    public func label(_ units: LengthUnit, bothUnits: Bool = false) -> String {
         var parts: [String] = []
-        if let d = diameter, !d.isOpen { parts.append("circles \(d.label(u)) across") }
-        if let w = width, !w.isOpen { parts.append("\(w.label(u)) wide") }
-        if let h = height, !h.isOpen { parts.append("\(h.label(u)) tall") }
+        if let d = diameter, !d.isOpen { parts.append("circles \(rangeLabel(d, units, bothUnits: bothUnits)) across") }
+        if let w = width, !w.isOpen { parts.append("\(rangeLabel(w, units, bothUnits: bothUnits)) wide") }
+        if let h = height, !h.isOpen { parts.append("\(rangeLabel(h, units, bothUnits: bothUnits)) tall") }
         return parts.isEmpty ? "any size" : parts.joined(separator: ", ")
+    }
+
+    /// One range in the rule's units (`labelUnits`), and with `bothUnits` the design's after it in brackets when they differ.
+    func rangeLabel(_ range: SizeRange, _ units: LengthUnit, bothUnits: Bool) -> String {
+        let u = labelUnits(units)
+        return bothUnits && u != units ? "\(range.label(u)) (\(range.label(units)))" : range.label(u)
     }
 
     /// The units to show the rule in: the design's when every length in it is a round number in them, else the other
@@ -270,7 +276,7 @@ public enum VectorSelection: Hashable, Sendable {
 
     public var label: String { label(.mm) }
 
-    public func label(_ units: LengthUnit) -> String {
+    public func label(_ units: LengthUnit, bothUnits: Bool = false) -> String {
         let base: String
         switch self {
         case let .layers(names, _): base = (names.count == 1 ? "Layer " : "Layers ") + Self.quoted(names)
@@ -279,20 +285,22 @@ public enum VectorSelection: Hashable, Sendable {
         }
         guard let size else { return base }
         if case .kind(.circles, _) = self, size.measuresDiameter, size.width == nil, size.height == nil, let d = size.diameter {
-            return "Circles \(d.label(size.labelUnits(units))) across"
+            return "Circles \(size.rangeLabel(d, units, bothUnits: bothUnits)) across"
         }
-        return "\(base) (\(size.label(units)))"
+        return "\(base) (\(size.label(units, bothUnits: bothUnits)))"
     }
 
-    /// The warning Checks shows for a toolpath that found no shapes.
-    public var emptyMessage: String {
+    /// The warning Checks shows for a toolpath that found no shapes, with any size in the rule's own units and, where
+    /// they differ, the design's `units` too (#309).
+    public func emptyMessage(_ units: LengthUnit) -> String {
         let fix = "then choose Toolpaths ▸ Recalculate All, or select vectors and click Use Selected Shapes."
-        let sized = size.map { " (\($0.label(.mm)))" } ?? ""
+        let sized = size.map { " (\($0.label(units, bothUnits: true)))" } ?? ""
         switch self {
         case let .layers(names, _):
             return "No vectors on \(names.count == 1 ? "layer" : "layers") \(Self.quoted(names))\(sized). Put vectors on it, \(fix)"
         case let .kind(filter, _):
-            let what = size == nil || label(.mm).hasPrefix("Circles ") == false ? "\(filter.noun)\(sized)" : label(.mm).lowercased()
+            let circles = label(units, bothUnits: true)
+            let what = size == nil || !circles.hasPrefix("Circles ") ? "\(filter.noun)\(sized)" : circles.prefix(1).lowercased() + circles.dropFirst()
             return "The design has no \(what). Add some, \(fix)"
         case .selection:
             return "No shapes selected."
@@ -629,7 +637,7 @@ extension ToolpathTemplate {
             machineLibraryID = project.machine.libraryID
         }
 
-        static func machineName(_ m: MachineProfile) -> String { "\(m.model.shortName) (\(m.controllerLabel))" }
+        static func machineName(_ m: MachineProfile) -> String { "\(m.shortName) (\(m.controllerLabel))" }
 
         /// One setting applying it would change.
         public struct Change: Hashable, Sendable {

@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# #309: the rule's mm, then the project's inches.
+warning: Drill 8 mm: The design has no circles 7.5–8.5 mm (0.295–0.335 in) across.

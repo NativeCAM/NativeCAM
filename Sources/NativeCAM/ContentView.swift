@@ -158,7 +158,7 @@ struct ContentView: View {
 
     private var subtitle: String {
         let m = project.machine
-        return (workspace.sideTitle(project).map { $0 + " · " } ?? "") + "\(m.model.shortName) · \(project.displayUnits.format(project.stock.thickness, decimals: 3)) \(project.displayUnits.symbol) \(project.stock.materialName)"
+        return (workspace.sideTitle(project).map { $0 + " · " } ?? "") + "\(m.shortName) · \(project.displayUnits.format(project.stock.thickness, decimals: 3)) \(project.displayUnits.symbol) \(project.stock.materialName)"
     }
 
     /// Customizable (right-click the toolbar ▸ Customize Toolbar…), like other document apps.
