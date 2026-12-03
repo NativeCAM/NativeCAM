@@ -377,8 +377,9 @@ On a rotary job (#250), `--deviation` compares the simulation round the blank, l
 - **Rounding:** its diameter, over the stretch its cutter's centre covers.
 - **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
 - **Wrapped 2.5D toolpaths** (flutes, profiles, pockets wrapped round the blank) alongside them: the cells they cut by design aren't compared yet, and are counted (`excludedCut` in the JSON), so a flute never reads as a gouge into the turned surface.
+- **Indexed faces** alongside them: their cuts aren't compared, and the report says how many indexed-face toolpaths went unchecked (`indexedToolpaths` in the JSON).
 
-The slope correction is radial: the difference times how square the surface is to the ray. Spots give X along the blank, as the G-code gives it, and the angle: `at X 4.9900 in A60.0°`. The JSON adds `a` (degrees) to each spot, and `hidden`, `nearEnds` and `jaws` counts. The PNG is the unrolled blank.
+The slope correction is radial: the difference times how square the surface is to the ray. Spots give X along the blank, as the G-code gives it, and the angle: `at X 4.9900 in A60.0°`. The JSON adds `a` (degrees) to each spot, and `hidden`, `nearEnds` and `jaws` counts (and `indexedToolpaths` when there are any). The PNG is the unrolled blank.
 
 What it can't tell you:
 - **The A axis.** It compares NativeCAM's own A convention, so it doesn't check that A turns the way your machine does, or that **Reversed** is set right. Jog A positive before a wrapped job, as always.

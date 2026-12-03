@@ -42,6 +42,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     public var hidden: Int?
     public var nearEnds: Int?
     public var jaws: Int?
+    /// On a rotary job, indexed-face toolpaths whose cuts weren't compared (they're on the faces' own grids); nil
+    /// (left out) when there are none or on a flat job.
+    public var indexedToolpaths: Int?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
     public var bands: [Int]
     public var gougeClusters: Int
@@ -67,6 +70,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         hidden = radial?.hidden
         nearEnds = radial?.nearEnds
         jaws = radial?.jaws
+        indexedToolpaths = radial.flatMap { $0.indexed > 0 ? $0.indexed : nil }
         switch (target.hasModel, target.against) {
         case (false, _) where radial != nil: against = "rounding"
         case (false, _): against = "2.5D design"
@@ -151,6 +155,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             if nearEnds > 0 { skipped.append("\(nearEnds) where a 3D toolpath's cutter reaches past its model's ends") }
             if hidden > 0 { skipped.append("\(hidden) on rays the model doesn't close round (the axis isn't inside it there)") }
             if !skipped.isEmpty { out.append("  Not compared: " + skipped.joined(separator: "; ")) }
+            if let n = indexedToolpaths {
+                out.append("  Not compared: what \(n) indexed-face toolpath\(n == 1 ? "" : "s") cut (the map compares the cuts made round the blank, not the faces yet)")
+            }
             out.append("  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A "
                 + "convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.")
         }

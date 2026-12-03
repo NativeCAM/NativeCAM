@@ -74,6 +74,7 @@ struct RotaryDeviationTests {
     @Test func theTurnedBalusterComparesClean() throws {
         let c = try Self.compare(Self.baluster())
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
+        #expect(c.target.excludedCut == 0)
         #expect(Double(c.summary.within) / Double(c.summary.compared) > 0.9)
         let radial = try #require(c.target.radial)
         #expect(radial.jaws > 0)
@@ -99,6 +100,7 @@ struct RotaryDeviationTests {
     @Test func thePommelAndStubsAreGougesOnly() throws {
         let c = try Self.compare(Self.tableLeg())
         #expect(c.summary.gouges.isEmpty)
+        #expect(c.target.excludedCut == 0)
         let pommel = 1.5.inch + 0.5...4.3.inch - 0.5
         for (i, v) in c.map.values.enumerated() where !v.isNaN {
             let x = c.grid.originX + Double(i % c.grid.columns) * c.grid.cellSize
@@ -111,6 +113,7 @@ struct RotaryDeviationTests {
         let p = try Self.fixture("table-leg-2010") { try Self.copy("turned-profile-measured/table-leg-blank-2010") }
         let c = try Self.compare(p)
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
+        #expect(c.target.excludedCut == 0)
     }
 
     // MARK: Gouges
@@ -174,12 +177,39 @@ struct RotaryDeviationTests {
         #expect(c.report.lines(units: .inch).contains { $0.contains("wrapped 2.5D toolpaths cut by design") })
     }
 
+    /// The baluster with indexed pin holes drilled at 0°, 90°, 180° and 270° too: the turned part is compared as
+    /// before, and the report says the indexed toolpaths' cuts weren't.
+    @Test func indexedToolpathsAlongsideAreSaidToBeUncompared() throws {
+        let p = try Self.copy("deviation/rotary/baluster-pin-holes")
+        let c = try Self.compare(p)
+        let n = try #require(c.report.indexedToolpaths)
+        #expect(n > 0)
+        #expect(c.report.lines(units: .inch).contains { $0.contains("indexed-face toolpath") }, "\(c.report.lines(units: .inch))")
+        #expect(c.summary.gouges.isEmpty)
+        #expect(try Self.compare(Self.baluster()).report.indexedToolpaths == nil)
+    }
+
+    /// A dent between two flutes on the fluted leg is still found: the flutes' mask doesn't swallow the circumference.
+    @Test func aDentBetweenFlutesIsFound() throws {
+        let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
+        // Flutes 1 and 2 are drawn at sheet Y 13.09 and 39.27 mm; between them is 26.18 mm, at the sheet's radius.
+        let blank = try #require(p.stock.rotary)
+        let degrees = (26.18 - p.stock.originPoint.y) / (blank.diameter / 2) * 180 / .pi
+        let clean = try Self.compare(p)
+        let x = 130.0
+        let surface = try #require(clean.grid.column(at: x).map { clean.grid.radii[clean.grid.row(atAngle: degrees * .pi / 180) * clean.grid.columns + $0] })
+        let c = try Self.compare(p) { Self.dent(&$0, x: x, degrees: degrees, to: Double(surface) - 1) }
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .inch))")
+        #expect(abs((g.a ?? 999) - degrees) < 3, "\(g) vs \(degrees)°")
+    }
+
     // MARK: 3D rotary, Rounding and the axis along Y
 
     /// The demo pawn (rounding, then a 3D rotary finish) compares with no gouge.
     @Test func theDemoPawnComparesClean() throws {
         let c = try Self.compare(Self.pawn())
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
+        #expect(c.target.excludedCut == 0)
         #expect(c.report.against == "model")
     }
 
@@ -204,6 +234,7 @@ struct RotaryDeviationTests {
         }
         let c = try Self.compare(p)
         #expect(c.report.against == "rounding")
+        #expect(c.target.excludedCut == 0)
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
         #expect(c.summary.within > 0)
     }

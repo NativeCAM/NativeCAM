@@ -39,6 +39,8 @@ extension DeviationTarget {
         public let nearEnds: Int
         /// Cells inside the chuck's jaws: not compared.
         public let jaws: Int
+        /// Indexed-face toolpaths in the job: their cuts are on the faces' own grids, not compared (yet).
+        public var indexed: Int = 0
 
         /// The angle (degrees, −180…180) of sheet Y `y`.
         public func degrees(atY y: Double) -> Double {
@@ -305,7 +307,8 @@ extension DeviationTarget {
         }
         var t = DeviationTarget(columns: cols, rows: rws, cellSize: grid.cellSize, origin: u.origin, z: z, cosine: cosine, kind: kind,
                                 against: against, excludedCut: excluded, designCells: 0, hasModel: modelOps, tools: tools, slopeFloor: 0)
-        t.radial = Radial(radius: radius, centerY: grid.centerY, xZero: stock.originPoint.x, hidden: hidden, nearEnds: nearEnds, jaws: jaws)
+        t.radial = Radial(radius: radius, centerY: grid.centerY, xZero: stock.originPoint.x, hidden: hidden, nearEnds: nearEnds, jaws: jaws,
+                          indexed: job.toolpaths.filter { $0.wrapDiameter == nil && !$0.isEmpty }.count)
         return t
     }
 }
