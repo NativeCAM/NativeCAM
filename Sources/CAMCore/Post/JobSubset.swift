@@ -155,10 +155,10 @@ public enum JobSubset {
             let list = assumed.map(named).joined(separator: ", ")
             if p.stock.retract == .full {
                 issues.append(GCodeCheck.Issue(.info, "This file assumes these were already cut: \(list). It retracts fully between cuts, "
-                    + "so its links stay above the material if they weren't."))
+                    + "so its links stay above the material if they weren't.", dependsOn: list))
             } else {
                 issues.append(GCodeCheck.Issue(.warning, "This file assumes these were already cut: \(list). Its links stay low over the "
-                    + "material they clear, so cut them first, or export it retracting fully between cuts."))
+                    + "material they clear, so cut them first, or export it retracting fully between cuts.", dependsOn: list))
             }
         }
         for op in included {
@@ -166,7 +166,7 @@ public enum JobSubset {
             for dep in outside {
                 guard let ref = project.operations.first(where: { $0.id == dep }), ref.enabled else { continue }
                 issues.append(GCodeCheck.Issue(.warning, "“\(op.name)” cuts only what “\(ref.name)” left, which isn't in this file. "
-                    + "Cut “\(ref.name)” first, or the smaller bit takes the full cut."))
+                    + "Cut “\(ref.name)” first, or the smaller bit takes the full cut.", dependsOn: "“\(ref.name)”"))
             }
         }
         if !skipped.isEmpty {

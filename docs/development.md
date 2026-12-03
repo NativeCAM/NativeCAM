@@ -78,6 +78,7 @@ Goldens prove a file hasn't changed, not that it's right. The invariant sweep (`
   - each 3D rotary model's X range must lie within the cut.
 
   The tolerance is half the sheet's last digit, plus the file's last decimal, plus 0.05 mm for arcs. A sheet whose wording the check can't read fails, so the check can't go quiet.
+- **Every order dependency on the setup sheet** (`sheet-depends`, the [#374](https://github.com/NativeCAM/NativeCAM/issues/374) class). Each note that says one toolpath relies on another, whatever its severity, must be in the sheet's **Depends on other toolpaths** section, with the toolpath it depends on. That holds for every layout: one side, both sides and nested sheets.
 - **Messages in the project's units.** The job is generated twice: as saved, and again with the display units flipped. A message with a length in the other system fails (`units`). Names the project gives (tools, toolpaths, layers, the material) and quoted text are skipped, and so is a length given in both systems, such as `1.2000 in (30.480 mm)`. The other posts' `GCodeCheck` results aren't held to the sidecar: a rotary job on a Grbl post is meant to fail them.
 
 **Sidecars.** A fixture that is meant to trip warnings or errors, or that a known bug breaks, lists them in a `<fixture>.expect` file next to it. A demo's sidecar is `Fixtures/invariant-sweep/demos/<demo>.expect`. Lines starting with `#` are comments:
