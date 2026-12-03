@@ -827,6 +827,8 @@ extension ToolpathTemplate {
         p.toolpathGroups += toolpathGroups.compactMap { groups[$0.id] }.filter { g in p.operations.contains { $0.groupID == g.id } }
         p.fitDepthsToMaterial()
         p.normalizeGroups()
+        // Never after a cut-out already in the job that frees their part (#345).
+        p.placeBeforeFreeingCuts(added)
         return Application(project: p, addedOperationIDs: added, rows: rows, tools: uses, setupChanges: setupChanges,
                            machineNote: jobSetup?.machineNote(for: project), missingLayers: missing,
                            createdLayers: choice == .create ? missing : [])
