@@ -83,7 +83,9 @@ enum DerivedModelCheck {
         }
         for s in project.vanishedDerived(for: op) {
             let model = project.sourceModel(of: s)?.name ?? "the model"
-            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Make it again with \(remake).")
+            errors.append("“\(s.name)” is no longer in “\(model)” (the model changed), so it's empty. Delete this toolpath, or take"
+                          + " “\(s.name)” out of its vectors: making the shapes again with \(remake) adds what the model has now, but"
+                          + " leaves this one as it is.")
         }
         guard !models.isEmpty else { return (errors, [], []) }
         let u = project.displayUnits
@@ -129,6 +131,16 @@ enum DerivedModelCheck {
 
     /// What to do about a gouge by `op`, for its kind.
     static func advice(_ op: CAMOperation, onFloorsOrHoles: Bool = false, vertexHoles: Bool = false) -> String {
+        // Corner reliefs cut past the corners the vectors keep round to the bit, into the model (#349).
+        let reliefs: Bool = switch op.kind {
+        case let .pocket(p): p.cornerRelief != nil
+        case let .profile(p): p.cornerRelief != nil
+        default: false
+        }
+        if reliefs {
+            return "Turn off its corner reliefs (dogbones and T-bones): they cut past the corners, which the model's vectors keep"
+                + " round to the bit's radius."
+        }
         if vertexHoles, case .drill = op.kind {
             return "The holes are at the vertex size, round the facets' corners: make them again at the inscribed size"
                 + " (\(remake) --hole-size inscribed)."

@@ -101,7 +101,7 @@
         "number" : 7,
         "shankDiameter" : 6.35,
         "shape" : "ballNose",
-        "stickout" : 23.8125,
+        "stickout" : 25.4,
         "tipDiameter" : 0
       }
     }

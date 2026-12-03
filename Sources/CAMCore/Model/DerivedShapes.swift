@@ -363,6 +363,41 @@ public extension Project {
         }
     }
 
+    /// `shapes` (what `op` cuts) with the through holes another toolpath already drills or bores taken out of a model's
+    /// derived outline (#346): a cut-out round the outline would mill each one again, and warn that its loop is too
+    /// short for tabs. Only holes an enabled drill on that model's derived through holes cuts all the way through are
+    /// taken out; a hole listed but not drilled stays, so the cut-out still cuts it.
+    func withoutDrilledHoles(_ shapes: [DesignShape], for op: CAMOperation) -> [DesignShape] {
+        guard case .profile = op.kind, shapes.contains(where: { $0.derived?.feature == .outline }) else { return shapes }
+        // The drilled holes, by model: each hole's centre and the most its outline loop may reach from it.
+        var drilled: [UUID: [(centre: Vec2, reach: Double)]] = [:]
+        for other in operations where other.enabled && other.id != op.id {
+            guard case let .drill(p) = other.kind else { continue }
+            let bottom = p.fromBottom.map { stock.thickness - $0 } ?? p.depth
+            guard bottom >= stock.thickness - 1e-6 else { continue }
+            for h in self.shapes(for: other) {
+                guard let f = h.derived, case let .holes(_, d, true, _) = f.feature, let model = sourceModel(of: h) else { continue }
+                // The loop is the hole as the mesh has it, its facets' corners included: up to a little over its size.
+                let reach = d * model.scale / 2 * 1.1 + 0.1
+                for c in h.polylines() where c.isClosed {
+                    let b = c.bounds
+                    drilled[f.model, default: []].append(((b.min + b.max) * 0.5, reach))
+                }
+            }
+        }
+        guard !drilled.isEmpty else { return shapes }
+        return shapes.map { s in
+            guard let f = s.derived, f.feature == .outline, let holes = drilled[f.model], case let .paths(loops) = s.kind else { return s }
+            let kept = loops.filter { loop in
+                !holes.contains { h in loop.isClosed && loop.contains(h.centre) && loop.points.allSatisfy { $0.distance(to: h.centre) <= h.reach } }
+            }
+            guard kept.count < loops.count else { return s }
+            var t = s
+            t.kind = .paths(kept)
+            return t
+        }
+    }
+
     /// The flat 3D models whose derived shapes `op` cuts, and the derived shapes whose model is missing.
     func derivedSources(for op: CAMOperation) -> (models: [DesignShape], orphans: [DesignShape]) {
         var models: [DesignShape] = [], orphans: [DesignShape] = []
@@ -605,7 +640,7 @@ public extension Project {
             }
             if found.nearlyFlat.count > 0 {
                 result.warnings.append("\(found.nearlyFlat.count) nearly flat face\(found.nearlyFlat.count == 1 ? " isn't" : "s aren't")"
-                                       + " a floor (tilted under \(u.format(found.settings.flatAngle, decimals: 1))°): left standing.")
+                                       + " a floor (tilted under \(String(format: "%g", found.settings.flatAngle))°): left standing.")
             }
         }
 
