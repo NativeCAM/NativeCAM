@@ -338,7 +338,7 @@ Wrote job - side B of 2.png (side B, in its own frame)
 
 - **The 2.5D design**, wherever no 3D toolpath reaches, for gouges only. A profile's part (inside an outside profile) and a band beside a pocket, a hole or a groove (the bit's diameter, at least 2 mm) must stay at the top. Nothing may go deeper than the cut depth in a profile's kerf, an "On" cut's groove, a pocket or a drilled hole. A V-carve (an inlay pocket or plug too) and a prism are followed down their slopes: the depth at each cell is worked out from its distance to the drawn outline and the V-bit's angle (a V-carve's walls rise from the flat depth to the outline; a prism rises from its depth at the outline to its ridge, its inside corners valleys along their bisectors), never from the toolpath, so nothing may go below that, and a band 2 mm wide beside them must stay at the top. A chamfer and an edge profile are their bit swept along the line the design puts its axis on (a V-bit's tip `width` out from a top-edge chamfer's vector, a form bit's pilot on the edge), the highest material left at each distance being where the bit is narrower than that distance, so any profile is followed, an ogee's included; a sharp-cornered V-bit chamfer's faces are mitred at its corners, as a prism's. A profile whose bit is wider above its tip than the offset it rides at (a form bit, riding the line with its pilot) is its bit swept along the tool centre's path the same way, its tip at the cut depth, judged on the part's side; a negative allowance is measured from none, so it still shows. An edge profile judges only the part, not the waste its passes' leads and the cut-out cross. A flute (ball, bull nose, V or tapered ball) is its bit swept along the vector with the tip at the ramped depth, found exactly on each straight piece; one that follows a 3D model measures its depth from the drop-cutter's surface, and its groove replaces the model's target under it (so it isn't a gouge in the relief), or, where nothing else is compared (a model no 3D toolpath cuts), is a 2.5D target of its own. Where toolpaths overlap, the deepest cut wins. Not judged: flutes cut with a flat end mill, form or dovetail bit, half a cell each side of every vertical designed wall (a posted file's arcs can put a wall a hair from the drawn line), a dogbone's or T-bone's corner, and a prism's or sharp chamfer's corner too sharp to mitre (under about 11°). On a V-bit's slope the tolerance's floor grows by 0.01 mm over the tangent of its half angle, and with a form bit by 0.01 mm: what a hair's horizontal difference reads as. A chamfer's, edge profile's or flute's bit is allowed 0.02 mm more reach than designed (the outline's flattening and the arc fitting), since where a profile meets the surface steeply a thousandth of a millimetre sideways reads as a tenth straight down.
 
-Off the model, cells a 2.5D toolpath of the project cuts by design (the cut-out's kerf, a pocket beside the relief) aren't compared against the model. A job with no 3D model is compared with its 2.5D design alone, and the summary says `Deviation vs 2.5D design (gouges only)`. Rotary jobs, jobs nested onto several sheets and jobs with nothing to judge (no 3D model and no 2.5D toolpath it can judge: rounding, mouldings, or flutes cut with a flat end mill) can't be compared yet. Any deviation flag on one of them exits 1 with `nothing to compare: …`, so a script never takes silence for a pass. A G-code file needs `--project` to supply the model.
+Off the model, cells a 2.5D toolpath of the project cuts by design (the cut-out's kerf, a pocket beside the relief) aren't compared against the model. A job with no 3D model is compared with its 2.5D design alone, and the summary says `Deviation vs 2.5D design (gouges only)`. Rotary jobs are covered under [On a rotary blank](#on-a-rotary-blank). Jobs nested onto several sheets and jobs with nothing to judge (no 3D model and no 2.5D toolpath it can judge: rounding, mouldings, or flutes cut with a flat end mill) can't be compared yet. Any deviation flag on one of them exits 1 with `nothing to compare: …`, so a script never takes silence for a pass. A G-code file needs `--project` to supply the model.
 
 ```text
 $ nativecam-cli sim relief.nativecam --deviation --fail-on-gouge
@@ -367,6 +367,31 @@ How to read it:
 - **Without any deviation flag,** `sim` prints exactly what it always has.
 
 `--deviation-report` writes the same as JSON (`against`: `model`, `model + allowance`, either with ` and 2.5D design`, or `2.5D design`; `design`, the cells judged against the 2.5D design, left out when there are none; `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
+
+#### On a rotary blank
+
+On a rotary job (#250), `--deviation` compares the simulation round the blank, laid flat as its unrolled sheet: X along the blank, and A round it with A0 in the middle. Each cell is compared by its distance from the axis:
+
+- **3D rotary roughing and finishing:** the model's outside along the ray from the axis, plus the allowance with `--against allowance`. A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
+- **Turned Profile:** the drawn profile itself, not the slightly larger surface the cutter follows. Spans drawn on the blank's surface are gouges only, against the blank as entered, so a square pommel never reads as left.
+- **Rounding:** its diameter, over the stretch its cutter's centre covers.
+- **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
+- **Wrapped 2.5D toolpaths** (flutes, profiles, pockets wrapped round the blank) alongside them: the cells they cut by design aren't compared yet, and are counted (`excludedCut` in the JSON), so a flute never reads as a gouge into the turned surface.
+
+The slope correction is radial: the difference times how square the surface is to the ray. Spots give X along the blank, as the G-code gives it, and the angle: `at X 4.9900 in A60.0°`. The JSON adds `a` (degrees) to each spot, and `hidden`, `nearEnds` and `jaws` counts. The PNG is the unrolled blank.
+
+What it can't tell you:
+- **The A axis.** It compares NativeCAM's own A convention, so it doesn't check that A turns the way your machine does, or that **Reversed** is set right. Jog A positive before a wrapped job, as always.
+- **Not yet compared:** indexed faces, what wrapped 2.5D toolpaths cut, and a posted rotary file (`sim file.tap --project`): `sim` doesn't simulate a read-back file round the blank yet (#342), so it's refused with exit 1.
+
+```text
+$ nativecam-cli sim baluster.nativecam --deviation
+Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; …)
+  Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
+  Gouge: none beyond tolerance
+  Not compared: 101346 in the chuck's jaws
+  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: …
+```
 
 The deviation map only reads the toolpaths. It never changes G-code, and `post` doesn't run it.
 

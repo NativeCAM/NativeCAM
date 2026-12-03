@@ -907,6 +907,9 @@ case "sim":
         // --project supplies the stock the file is cut from and, for the deviation map, the model it's compared with.
         let given = option("--project", in: args).map(loadProject)
         if compare && given == nil { fail("The deviation map of a G-code file needs --project <project.nativecam>: it supplies the model and the stock") }
+        if compare, given?.stock.rotary != nil {
+            fail("The deviation map of a rotary G-code file isn't available yet: sim doesn't simulate a read-back file round the blank (#342). Compare the project itself")
+        }
         project = given ?? Project()
         // Files from older CAM programs aren't always UTF-8; Latin-1 reads any bytes.
         guard let text = (try? String(contentsOfFile: path, encoding: .utf8))
@@ -987,7 +990,7 @@ case "sim":
     }
     if compare {
         simDeviation(project: project, job: job ?? CAMEngine.generate(project), grid: grid, toolpaths: toolpaths,
-                     lines: sourceLines, args: args)
+                     lines: sourceLines, args: args, radial: session.radialGrid)
     }
 
 case "nest":
@@ -1550,21 +1553,34 @@ func simTwoSided(project: Project, flip: FlipSetup, sides: [SideJob], holderIssu
     }
 }
 
-func simDeviation(project: Project, job: JobResult, grid: HeightGrid, toolpaths: [Toolpath], lines: [[Int]]?, args: [String]) {
+/// On a rotary job (#250) `radial` is the simulation round the blank: it's compared laid flat as its unrolled sheet.
+func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, toolpaths: [Toolpath], lines: [[Int]]?, args: [String],
+                  radial: RadialGrid? = nil) {
     let u = project.displayUnits
     let against: DeviationTarget.Against
     switch option("--against", in: args) ?? "model" {
     case "model": against = .model
     case "allowance":
         guard let a = DeviationTarget.roughingAllowance(project) else {
-            fail("--against allowance: the job has no 3D roughing toolpath, so there's no roughing allowance to add")
+            fail("--against allowance: the job has no 3D roughing toolpath (or Turned Profile roughing), so there's no roughing allowance to add")
         }
         against = .allowance(a)
     case let other: fail("--against takes model or allowance, not \(other)")
     }
     let target: DeviationTarget
-    do { target = try DeviationTarget.build(project: project, job: job, grid: grid, against: against) } catch {
-        fail("Deviation: \(error)")
+    let grid: HeightGrid
+    if project.stock.rotary != nil {
+        if let why = DeviationTarget.refusal(for: project) { fail("Deviation: \(why)") }
+        guard let radial else { fail("Deviation: nothing to compare: nothing was simulated round the blank") }
+        grid = radial.unrolled
+        do { target = try DeviationTarget.buildRotary(project: project, job: job, grid: radial, against: against) } catch {
+            fail("Deviation: \(error)")
+        }
+    } else {
+        grid = flatGrid
+        do { target = try DeviationTarget.build(project: project, job: job, grid: grid, against: against) } catch {
+            fail("Deviation: \(error)")
+        }
     }
     let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: grid.cellSize)
     var tolerance = max(DeviationMap.defaultTolerance(u), floor)
@@ -1581,9 +1597,12 @@ func simDeviation(project: Project, job: JobResult, grid: HeightGrid, toolpaths:
     let report = DeviationReport(map: map, target: target, toleranceFloor: floor, toolpaths: toolpaths, lines: lines)
     report.lines(units: u).forEach { print($0) }
     if let png = option("--deviation-png", in: args) {
-        let legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
+        var legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
                       String(format: "%.2f mm cells: gouges narrower than about %@ %@ may not show", grid.cellSize,
                              u.format(2 * grid.cellSize), u.symbol)]
+        if target.radial != nil {
+            legend.append("The blank unrolled: X along it, A round it (A0 in the middle). A's direction and Reversed aren't checked.")
+        }
         do {
             try DeviationImage.writePNG(grid: grid, map: map, units: u, legend: legend, to: URL(fileURLWithPath: png))
             print("Wrote \(png)")

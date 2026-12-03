@@ -104,7 +104,7 @@ extension SimulationBar {
     /// Compare (#172): colour the stock by how far it is from the model, with a badge for the finished job's gouges
     /// that opens its summary.
     @ViewBuilder var compare: some View {
-        let refusal = DeviationTarget.refusal(for: project)
+        let refusal = DeviationTarget.appRefusal(for: project)
         Toggle(isOn: Binding(get: { workspace.showDeviation }, set: { workspace.setDeviation($0, project: project) })) {
             Label("Compare", systemImage: "square.3.layers.3d.down.right")
         }

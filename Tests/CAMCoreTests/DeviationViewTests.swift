@@ -16,9 +16,12 @@ struct DeviationViewTests {
         var off = try DeviationTests.relief()
         for k in off.operations.indices { off.operations[k].enabled = false }
         #expect(DeviationTarget.refusal(for: off) == .nothing)
-        // The saved rotary project from the catalog agrees with what `build` refuses.
+        // A saved 3D rotary finish is compared (#250, from the command line: the app's Compare still refuses rotary,
+        // in `DeviationTarget.appRefusal`); a job of indexed faces alone isn't yet.
         let saved = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-finish-v7.nativecam")))
-        #expect(DeviationTarget.refusal(for: saved) == .rotary)
+        #expect(DeviationTarget.refusal(for: saved) == nil)
+        let indexed = try Project.decode(Data(contentsOf: GoldenPostTests.fixtures.appendingPathComponent("projects/rotary-by-hand-v4.nativecam")))
+        #expect(DeviationTarget.refusal(for: indexed) == .rotary)
     }
 
     /// The shader's formula on the packed target, cell by cell, against `DeviationMap`: model and surround cells, with
