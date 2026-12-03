@@ -16,11 +16,67 @@ public enum DeviationImage {
     static let legendHeight = 64
 
     public static func cgImage(grid: HeightGrid, map: DeviationMap, units: LengthUnit, legend: [String]) -> CGImage? {
-        let w = max(grid.columns, 480), mapW = grid.columns, h = grid.rows
+        cgImage(strips: [(nil, grid, map)], units: units, legend: legend)
+    }
+
+    /// Height of the band over each labelled strip, pixels.
+    static let stripLabelHeight = 16
+
+    /// Several grids' maps stacked, top to bottom, one strip each (#250: round the blank, then each indexed face), each
+    /// under its label, with one legend strip underneath for them all. Each strip is drawn a pixel per cell of its own
+    /// grid, so strips with different cell sizes are at different scales; their labels say which they are. A strip
+    /// with no label gets no band (a job on one grid looks as it always has).
+    public static func cgImage(strips: [(label: String?, grid: HeightGrid, map: DeviationMap)], units: LengthUnit,
+                               legend: [String]) -> CGImage? {
+        guard let first = strips.first else { return nil }
+        let w = max(strips.map(\.grid.columns).max() ?? 0, 480)
+        let heights = strips.map { $0.grid.rows + ($0.label == nil ? 0 : stripLabelHeight) }
+        let mapsHeight = heights.reduce(0, +)
         // Two legend lines fit the strip; each line past them (a rotary job's, #250) makes it taller, so none is lost.
         let extra = max(0, legend.count - 2) * 11
-        let total = h + legendHeight + extra
+        let total = mapsHeight + legendHeight + extra
         var pixels = [UInt8](repeating: 255, count: w * total * 4)
+        var top = 0
+        for (k, strip) in strips.enumerated() {
+            paint(&pixels, width: w, top: top + (strip.label == nil ? 0 : stripLabelHeight), grid: strip.grid, map: strip.map)
+            top += heights[k]
+        }
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: &pixels, width: w, height: total, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // The legend strip (CoreGraphics' origin is bottom-left, so the strip is at y 0…legendHeight).
+        let t = first.map.tolerance
+        let edges = [-4 * t, -2 * t, -t, t, 2 * t, 4 * t].map { units.format($0, decimals: units == .inch ? 3 : 2) }
+        let labels = ["< \(edges[0])", "< \(edges[1])", "< \(edges[2])", "±\(units.format(t, decimals: units == .inch ? 3 : 2))",
+                      "> \(edges[3])", "> \(edges[4])", "> \(edges[5])"]
+        let swatch = Double(w - 16) / 7
+        let font = CTFontCreateWithName("Helvetica" as CFString, 11, nil)
+        func text(_ s: String, x: Double, y: Double) {
+            let attributes: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font,
+                                                             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.1, alpha: 1)]
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attributes))
+            ctx.textPosition = CGPoint(x: x, y: y)
+            CTLineDraw(line, ctx)
+        }
+        for (k, c) in colors.enumerated() {
+            let x = 8 + Double(k) * swatch
+            ctx.setFillColor(CGColor(red: c.r / 255, green: c.g / 255, blue: c.b / 255, alpha: 1))
+            ctx.fill(CGRect(x: x, y: 40 + Double(extra), width: swatch - 4, height: 14))
+            text(labels[k], x: x, y: 27 + Double(extra))
+        }
+        for (k, s) in legend.enumerated() { text(s, x: 8, y: 14 + Double(extra) - Double(k) * 11) }
+        // Each strip's label, in the band over it.
+        top = 0
+        for (k, strip) in strips.enumerated() {
+            if let label = strip.label { text(label, x: 8, y: Double(total - top - stripLabelHeight + 4)) }
+            top += heights[k]
+        }
+        return ctx.makeImage()
+    }
+
+    /// Draws `grid`'s map into `pixels` (`width` wide, top row first) with its top row at pixel row `top`.
+    static func paint(_ pixels: inout [UInt8], width w: Int, top: Int, grid: HeightGrid, map: DeviationMap) {
+        let mapW = grid.columns, h = grid.rows
         let floor = grid.floorZ
         let light = (x: -0.4, y: 0.5, z: 0.77)
         let cs = Float(grid.cellSize)
@@ -28,7 +84,7 @@ public enum DeviationImage {
             for c in 0..<mapW {
                 let i = grid.index(c, r)
                 let z = grid.heights[i]
-                let o = ((h - 1 - r) * w + c) * 4
+                let o = ((top + h - 1 - r) * w + c) * 4
                 let zl = grid.heights[grid.index(max(0, c - 1), r)], zr = grid.heights[grid.index(min(mapW - 1, c + 1), r)]
                 let zd = grid.heights[grid.index(c, max(0, r - 1))], zu = grid.heights[grid.index(c, min(h - 1, r + 1))]
                 var nx = Double((zl - zr) / (2 * cs)), ny = Double((zd - zu) / (2 * cs)), nz = 1.0
@@ -53,35 +109,16 @@ public enum DeviationImage {
                 pixels[o + 3] = 255
             }
         }
-        let space = CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(data: &pixels, width: w, height: total, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        // The legend strip (CoreGraphics' origin is bottom-left, so the strip is at y 0…legendHeight).
-        let t = map.tolerance
-        let edges = [-4 * t, -2 * t, -t, t, 2 * t, 4 * t].map { units.format($0, decimals: units == .inch ? 3 : 2) }
-        let labels = ["< \(edges[0])", "< \(edges[1])", "< \(edges[2])", "±\(units.format(t, decimals: units == .inch ? 3 : 2))",
-                      "> \(edges[3])", "> \(edges[4])", "> \(edges[5])"]
-        let swatch = Double(w - 16) / 7
-        let font = CTFontCreateWithName("Helvetica" as CFString, 11, nil)
-        func text(_ s: String, x: Double, y: Double) {
-            let attributes: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font,
-                                                             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.1, alpha: 1)]
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attributes))
-            ctx.textPosition = CGPoint(x: x, y: y)
-            CTLineDraw(line, ctx)
-        }
-        for (k, c) in colors.enumerated() {
-            let x = 8 + Double(k) * swatch
-            ctx.setFillColor(CGColor(red: c.r / 255, green: c.g / 255, blue: c.b / 255, alpha: 1))
-            ctx.fill(CGRect(x: x, y: 40 + Double(extra), width: swatch - 4, height: 14))
-            text(labels[k], x: x, y: 27 + Double(extra))
-        }
-        for (k, s) in legend.enumerated() { text(s, x: 8, y: 14 + Double(extra) - Double(k) * 11) }
-        return ctx.makeImage()
     }
 
     public static func writePNG(grid: HeightGrid, map: DeviationMap, units: LengthUnit, legend: [String], to url: URL) throws {
-        guard let image = cgImage(grid: grid, map: map, units: units, legend: legend),
+        try writePNG(strips: [(nil, grid, map)], units: units, legend: legend, to: url)
+    }
+
+    /// `cgImage(strips:…)` as a PNG.
+    public static func writePNG(strips: [(label: String?, grid: HeightGrid, map: DeviationMap)], units: LengthUnit, legend: [String],
+                                to url: URL) throws {
+        guard let image = cgImage(strips: strips, units: units, legend: legend),
               let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw CocoaError(.fileWriteUnknown)
         }
