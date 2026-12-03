@@ -49,11 +49,25 @@ enum Rotary3DGenerator {
         var lead: [Point]?
     }
 
+    /// The warning for a negative allowance on a rotary toolpath, which is taken as 0 (#350): `what` cuts on its
+    /// surface and never inside it (`inside`), so the value can't be honoured. nil when the allowance isn't negative
+    /// (to the job unit's places: a value that shows as 0 isn't worth a warning).
+    static func negativeAllowanceWarning(_ allowance: Double, label: String = "The allowance", what: String, inside: String,
+                                         length: (Double) -> String) -> String? {
+        guard allowance < 0, length(allowance).hasPrefix("-") else { return nil }
+        return "\(label) is \(length(allowance)), inside \(inside): \(what) never cuts inside \(inside), so it's taken "
+            + "as 0 and leaves nothing on the surface. Set it to 0, or to a positive amount to leave material."
+    }
+
     /// Largest number of points a toolpath is dropped at before the spacing is widened.
     static let maxPoints = 12_000_000
 
-    static func generate(op: CAMOperation, params p: RotaryFinishParams, shapes: [DesignShape], context ctx: GenerationContext) -> Toolpath {
+    static func generate(op: CAMOperation, params given: RotaryFinishParams, shapes: [DesignShape], context ctx: GenerationContext) -> Toolpath {
         let stock = ctx.stock, tool = op.tool
+        // A negative allowance would cut inside the model, which a rotary finish never does (#350): taken as 0, said.
+        var p = given
+        let negative = negativeAllowanceWarning(p.allowance, what: "3D rotary finishing", inside: "the model", length: ctx.length)
+        p.allowance = max(0, p.allowance)
         let clearance = max(stock.clearanceHeight, stock.plungeHeight)
         var tp = Toolpath(id: op.id, name: op.name, tool: tool, spindleRPM: tool.cutting.spindleRPM,
                           start: Vec3(0, stock.originPoint.y, clearance), motions: [])
@@ -77,7 +91,7 @@ enum Rotary3DGenerator {
             tp.warnings = ["The model has no triangles to finish."]
             return tp
         }
-        var warnings: [String] = []
+        var warnings: [String] = negative.map { [$0] } ?? []
         switch tool.shape {
         case .ballNose, .bullNose: break
         case .flatEndMill, .surfacing:

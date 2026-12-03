@@ -64,7 +64,7 @@ demo: demo-nesting-sheets | warning: Cut out parts: Spindle speed 13000 RPM is o
 demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Feed 50.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (1.5748 in).
 demo: demo-nesting-sheets | warning: Drill shelf-pin holes: Spindle speed 13000 RPM is outside the spindle's 6000–10000 RPM range.
-demo: demo-nesting-sheets | warning: G-code: Feed F1270.0 is above the machine's maximum of 39.3701 in/min. (221 more lines like this.)
+demo: demo-nesting-sheets | warning: G-code: Feed F1270.0 is above the machine's maximum of 39.3701 in/min. (205 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
 demo: demo-pawn | error: G-code: The program spans 1.1000 in in Z; with 1.5000 in of tool sticking out that's 1.0252 in more than the machine's 1.5748 in of Z travel.

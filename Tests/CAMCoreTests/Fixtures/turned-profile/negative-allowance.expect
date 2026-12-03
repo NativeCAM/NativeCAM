@@ -1,0 +1,10 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Baluster – roughing: Chip load
+warning: Baluster – roughing: Chip load comes down to
+warning: Baluster – roughing: The rotary axis turns at most
+warning: Baluster: Chip load
+warning: Baluster: Chip load comes down to
+warning: Baluster: The rotary axis turns at most
+warning: Baluster – roughing: The roughing allowance is
+warning: Baluster: The finish allowance is
+warning: Baluster – roughing: The allowance (0.0000 in) is less than the ridges
