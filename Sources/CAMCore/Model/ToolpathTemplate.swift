@@ -206,7 +206,11 @@ public struct SizeFilter: Hashable, Codable, Sendable {
     /// One range in the rule's units (`labelUnits`), and with `bothUnits` the design's after it in brackets when they differ.
     func rangeLabel(_ range: SizeRange, _ units: LengthUnit, bothUnits: Bool) -> String {
         let u = labelUnits(units)
-        return bothUnits && u != units ? "\(range.label(u)) (\(range.label(units)))" : range.label(u)
+        guard bothUnits, u != units else { return range.label(u) }
+        // The bracket gives just the lengths: "at least 250 mm (9.843 in)".
+        var other = range.label(units)
+        for word in ["at least ", "up to "] where other.hasPrefix(word) { other.removeFirst(word.count) }
+        return "\(range.label(u)) (\(other))"
     }
 
     /// The units to show the rule in: the design's when every length in it is a round number in them, else the other
