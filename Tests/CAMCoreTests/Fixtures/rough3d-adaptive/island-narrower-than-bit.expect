@@ -1,2 +1,0 @@
-# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-broken: gouge #316 adaptive roughing comes 0.1 mm inside its allowance at the pin's corner

@@ -190,6 +190,9 @@ struct Rough3DAdaptiveCatalogTests {
         let tp = try #require(job.toolpaths.first)
         #expect(!tp.isEmpty)
         #expect(Rough3DAdaptiveTests.clearance(tp, project: p) >= 0.5 - 0.03)
+        // Measured square to the pin's steep sides, as the sweep's gouge check does: straight down, a bit a hair into
+        // the allowance at a wall looks clear (#316 came 0.1 mm into it at the pin's corner, and the line above passed).
+        #expect(Self.intoSurface(tp, project: p, allowance: 0.5) <= InvariantSweep.gougeTolerance)
         let grid = Fixture.simulate(job.toolpaths, stock: p.stock, cell: 0.25)
         let pin = Vec2(40, 30)
         var standing = 0, ring = 0, ringCut = 0
@@ -293,5 +296,52 @@ struct Rough3DAdaptiveCatalogTests {
         var offset = p
         offset.operations[0].kind = .rough3D(Rough3DParams(allowance: 0.5))
         #expect(!CAMEngine.generate(offset).issues.contains { $0.message.hasPrefix(refusal) })
+    }
+    // MARK: The allowance round a narrow island (#316)
+
+    /// How far `tp`'s bit goes into the model grown by `allowance` (the drop-cutter surface for its bit), square to it
+    /// as the sweep measures a gouge (`InvariantSweep.gougeDepth`), mm; 0 when it never does.
+    static func intoSurface(_ tp: Toolpath, project: Project, allowance: Double) -> Double {
+        let models = project.shapes.filter { $0.modelSpec != nil }
+        guard let cutter = TriangleDropCutter(tool: tp.tool, allowance: allowance, triangles: Model3DGenerator.triangles(of: models)) else {
+            return 0
+        }
+        var samples: [Vec3] = []
+        tp.forEachMotion { s, m in
+            guard m.kind != .rapid, m.kind != .dwell else { return }
+            samples.append(contentsOf: [s] + m.samples(from: s, maxStep: 0.02))
+        }
+        var deepest = 0.0
+        var hint: Int32 = -1
+        for q in samples {
+            let z = cutter.z(at: q.xy, hint: &hint)
+            guard z.isFinite, z > q.z else { continue }
+            deepest = max(deepest, InvariantSweep.gougeDepth(q, vertical: z - q.z) { p in
+                var h: Int32 = -1
+                return cutter.z(at: p, hint: &h)
+            })
+        }
+        return deepest
+    }
+
+    /// The same pin roughed with offset and raster clearing: the targets all three clearings share used to carry the
+    /// allowance only upward, so each came 0.1 mm into it at the pin's corner. Each now keeps all of it.
+    @Test(arguments: ["pin-offset", "pin-raster"])
+    func everyClearingKeepsTheAllowanceRoundThePin(_ name: String) throws {
+        let p = try InvariantSweep.project("rough3d-allowance/\(name).nativecam")
+        let job = CAMEngine.generate(p)
+        #expect(!job.hasErrors, "\(job.issues.map(\.message))")
+        let tp = try #require(job.toolpaths.first)
+        #expect(!tp.isEmpty)
+        #expect(Self.intoSurface(tp, project: p, allowance: 0.5) <= InvariantSweep.gougeTolerance)
+    }
+
+    /// The control: with no allowance the targets are the model's heights, as before, so the G-code is unchanged (its
+    /// golden was written before #316's fix), and the bit stays off the model.
+    @Test func withNoAllowanceTheRoughIsUnchanged() throws {
+        let p = try InvariantSweep.project("rough3d-allowance/pin-no-allowance.nativecam")
+        try Self.checkGolden(p, "rough3d-pin-no-allowance")
+        let tp = try #require(CAMEngine.generate(p).toolpaths.first)
+        #expect(Self.intoSurface(tp, project: p, allowance: 0) <= InvariantSweep.gougeTolerance)
     }
 }
