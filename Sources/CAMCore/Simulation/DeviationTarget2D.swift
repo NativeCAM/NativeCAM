@@ -763,10 +763,20 @@ extension DeviationTarget {
                 d.keep += outside(area, keepWidth(tool))
                 if p.cornerRelief != nil { d.unknown += corners(area, radius: 1.5 * tool.diameter) }
             case let .drill(p):
-                for (c, r) in DrillGenerator.cutHoles(shapes, params: p, tool: tool, tolerance: flatten) {
-                    let hole = ProtectedRegions.circle(c, radius: r, tolerance: arc).oriented(counterClockwise: true)
-                    d.cuts.append(([hole], p.depth))
-                    d.keep += outside([hole], keepWidth(tool))
+                // The design is the hole as drawn, never the bit (#381): a bit wider than the hole cuts into the kept
+                // material round it, a gouge. A hole the method leaves smaller than drawn (a smaller bit plunged) is
+                // designed as far as it cuts, sitting high, and the ring past it isn't judged. A hole with no drawn size
+                // (a point) has no design: not compared.
+                for h in ProtectedRegions.drawnHoles(shapes, tolerance: flatten) {
+                    guard let drawn = h.diameter, drawn > 1e-6 else {
+                        d.unknown.append(ProtectedRegions.circle(h.center, radius: tool.radius + keepWidth(tool), tolerance: arc))
+                        continue
+                    }
+                    let bored = p.helix != nil && drawn > tool.diameter * HelixBore.plungeRatio
+                    let cut = min(drawn / 2, bored ? drawn / 2 : tool.radius)
+                    d.cuts.append(([ProtectedRegions.circle(h.center, radius: cut, tolerance: arc).oriented(counterClockwise: true)], p.depth))
+                    d.keep += outside([ProtectedRegions.circle(h.center, radius: drawn / 2, tolerance: arc).oriented(counterClockwise: true)],
+                                      keepWidth(tool))
                 }
             case let .vcarve(p):
                 var carved = area

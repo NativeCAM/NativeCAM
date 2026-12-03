@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The pin holes are drawn narrower than the bit, so they come out larger than drawn (#381).
+warning: Pin holes @ 0°: The bit is wider than the drawn hole
+warning: Pin holes @ 90°: The bit is wider than the drawn hole
+warning: Pin holes @ 180°: The bit is wider than the drawn hole
+warning: Pin holes @ 270°: The bit is wider than the drawn hole

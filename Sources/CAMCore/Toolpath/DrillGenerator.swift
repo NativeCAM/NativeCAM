@@ -12,6 +12,7 @@ enum DrillGenerator {
                 warnings.append("\(shape.name): hole is larger than the tool; choose Drill ▸ Method ▸ Helical bore, or use a pocket or inside profile, to size it.")
             }
         }
+        warnings += widerBit(holes(shapes, tolerance: context.flattenTolerance), tool: tool, units: context.units)
         let points = holeCentres(shapes, tolerance: context.flattenTolerance)
         let depth = max(0, params.depth)
         var b = ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)
@@ -75,14 +76,15 @@ enum DrillGenerator {
         var warnings: [String] = []
         if depth <= 0 { warnings.append("Drill depth must be greater than zero.") }
         let holes = Self.holes(shapes, tolerance: context.flattenTolerance)
+        warnings += widerBit(holes, tool: tool, units: u)
         let ordered = TourOptimizer.order(count: holes.count, from: context.stock.homePosition.xy,
                                           start: { holes[$0].center }, end: { holes[$0].center }).map { holes[$0] }
         var notes: [String] = []
-        var plunged: [String] = [], smaller: [String] = [], wide: [String] = []
+        var plunged: [String] = [], wide: [String] = []
         var bores: [BoredHole] = []
         for hole in ordered where depth > 0 {
             guard let d = hole.diameter, d > tool.diameter * HelixBore.plungeRatio else {
-                if let d = hole.diameter, d < tool.diameter - 1e-3 { smaller.append(hole.name) } else { plunged.append(hole.name) }
+                if !(hole.diameter.map { $0 < tool.diameter - widerTolerance } ?? false) { plunged.append(hole.name) }
                 plunge(&b, at: hole.center, depth: depth, params: params, tool: tool)
                 bores.append(BoredHole(center: hole.center, diameter: hole.diameter, bored: false, reach: 0))
                 continue
@@ -98,9 +100,6 @@ enum DrillGenerator {
         if !plunged.isEmpty {
             notes.append("\(list(plunged)): no more than 1.05 × the bit (\(fmt(tool.diameter))) across, so plunged at the bit's size.")
         }
-        if !smaller.isEmpty {
-            notes.append("\(list(smaller)): smaller than the bit (\(fmt(tool.diameter))), so plunged at the bit's size, larger than drawn.")
-        }
         if !wide.isEmpty {
             notes.append("\(list(wide)): more than 8 × the bit across; a pocket would clear it faster than rings of helixes.")
         }
@@ -114,6 +113,31 @@ enum DrillGenerator {
         tp.bores = bores
         tp.notes = notes.isEmpty ? nil : notes
         return tp
+    }
+
+    /// How much narrower than the bit a drawn hole may be before it's reported as cut larger than drawn, mm: a hair
+    /// over a round loop's flattening, so a hole drawn at the bit's own size doesn't warn.
+    static let widerTolerance = 0.025
+
+    /// A warning for the holes drawn narrower than the bit (#381): plunged, each comes out the bit's size, cutting
+    /// past the drawn hole into the part round it. One line for each drawn size.
+    static func widerBit(_ holes: [Hole], tool: Tool, units u: LengthUnit) -> [String] {
+        func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
+        var sizes: [(diameter: Double, names: [String])] = []
+        for h in holes {
+            guard let d = h.diameter, d > 1e-6, d < tool.diameter - widerTolerance else { continue }
+            if let k = sizes.firstIndex(where: { abs($0.diameter - d) < 1e-3 }) {
+                if !sizes[k].names.contains(h.name) { sizes[k].names.append(h.name) }
+            } else {
+                sizes.append((d, [h.name]))
+            }
+        }
+        return sizes.map { s in
+            let names = s.names.count == 1 ? s.names[0] : s.names.dropLast().joined(separator: ", ") + " and " + s.names.last!
+            return "The bit is wider than the drawn hole: \(names) (Ø\(fmt(s.diameter))) come\(s.names.count == 1 ? "s" : "") out at the bit's "
+                + "Ø\(fmt(tool.diameter)), cutting into the part round \(s.names.count == 1 ? "it" : "them"). Choose a bit no wider than the hole, "
+                + "or draw the hole at the bit's size."
+        }
     }
 
     /// One hole a Drill toolpath cuts: its centre, and its drawn diameter when it's round.
