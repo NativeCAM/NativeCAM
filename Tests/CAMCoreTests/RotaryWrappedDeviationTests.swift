@@ -379,7 +379,7 @@ struct RotaryWrappedDeviationTests {
                                            top: real.top + 1, centreY: real.centreY)
         let floor = try #require(DeviationTarget.wrappedModelFloor(modelID, project: p))
         let line = try #require(p.shapes(for: op).filter { $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: 0.01) }.first)
-        func deepest(_ pieces: [FluteSweep.Piece]) -> Double { pieces.map { max($0.za, $0.zb) }.max() ?? 0 }
+        func deepest(_ pieces: [DeviationTarget.FluteSweep.Piece]) -> Double { pieces.map { max($0.za, $0.zb) }.max() ?? 0 }
         let right = DeviationTarget.fluteOnModelPieces(line, params: params, surface: real, floor: floor)
         let held = DeviationTarget.fluteOnModelPieces(line, params: params, surface: low, floor: floor)
         let followed = DeviationTarget.fluteOnModelPieces(line, params: params, surface: low)
