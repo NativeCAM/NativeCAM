@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Pocket: The rotary axis turns at most
+warning: Panel: The rotary axis turns at most
+warning: Pocket: A wrapped design is true to size only at the wrap diameter
+warning: Panel: A wrapped design is true to size only at the wrap diameter
