@@ -182,7 +182,7 @@ struct RotaryFaceDeviationTests {
         #expect(DeviationTarget.refusal(for: p) == .rotary)
         let report = DeviationReport(sections: try Self.compare(Self.squareBar()).sections, uncomparedFaces: [270], faces3D: [270],
                                      uncomparedFaceToolpaths: 2)
-        #expect(report.lines(units: .mm).contains { $0.contains("a 3D toolpath on a face isn't compared yet: 270°") })
+        #expect(report.lines(units: .mm).contains { $0.contains("a 3D toolpath on a face isn't compared yet, nor anything else on that face: 270°") })
     }
 
     /// The operations a face is compared with are the ones whose toolpaths the job put on that face, as the simulation

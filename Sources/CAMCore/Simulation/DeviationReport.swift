@@ -189,7 +189,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             let threeD = faces3D ?? []
             var why: [String] = []
             if !threeD.isEmpty {
-                why.append("a 3D toolpath on a face isn't compared yet: " + threeD.map(RotaryIndex.label).joined(separator: ", "))
+                why.append("a 3D toolpath on a face isn't compared yet, nor anything else on that face: " + threeD.map(RotaryIndex.label).joined(separator: ", "))
             }
             if threeD.count < faces.count { why.append("nothing cut on the others is a design the map judges") }
             out.append("Not compared: what \(n) indexed-face toolpath\(n == 1 ? "" : "s") cut on the face\(faces.count == 1 ? "" : "s") at "
