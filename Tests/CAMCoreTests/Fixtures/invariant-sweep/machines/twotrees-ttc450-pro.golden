@@ -1,8 +1,7 @@
 # Invariant sweep (#303): what TwoTrees TTC450 Pro trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-# "the Custom work area": #319.
-demo: demo-sign | error: Cut out sign: Toolpath is larger than the Custom work area.
-demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the Custom work area.
+demo: demo-sign | error: Cut out sign: Toolpath is larger than the TwoTrees TTC450 Pro work area.
+demo: demo-sign | error: Drill mounting holes: Toolpath is larger than the TwoTrees TTC450 Pro work area.
 demo: demo-sign | error: G-code: The program moves 23.1250 in in X, retracts and park included, 5.0148 in more than the machine's 18.1102 in of X travel.
 demo: demo-sign | error: G-code: The program spans 1.7700 in in Z; with 1.5000 in of tool sticking out that's 0.1204 in more than the machine's 3.1496 in of Z travel.
 demo: demo-sign | warning: Cut out sign: Feed 220.0000 in/min exceeds the machine's configured maximum.
@@ -18,7 +17,7 @@ demo: demo-relief | warning: G-code: Feed F1016.0 is above the machine's maximum
 demo: demo-relief | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (11 more lines like this.)
 demo: demo-relief | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (21 more lines like this.)
 demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the TwoTrees TTC450 Pro work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 27.2648 in more than the machine's 18.1102 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 29.2648 in more than the machine's 18.1102 in of X travel.
 demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.2454 in more than the machine's 3.1496 in of Z travel.
@@ -29,7 +28,7 @@ demo: demo-nesting | warning: Cut out parts: Material + clearance + tool stickou
 demo: demo-nesting | warning: Drill shelf-pin holes: Feed 50.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).
 demo: demo-nesting | warning: G-code: Feed F1270.0 is above the machine's maximum of 31.4961 in/min. (117 more lines like this.)
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the TwoTrees TTC450 Pro work area.
 demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.2454 in more than the machine's 3.1496 in of Z travel.
 demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (3.1496 in).

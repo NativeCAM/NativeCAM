@@ -1,7 +1,7 @@
 (NativeCAM acceptance test)
 (Post: LinuxCNC - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, spindle)
+(Machine: Tormach xsTECH, spindle)
 (Tool changes: M6)
 (Material: Scrap for testing X7.0866 Y4.7244 Z0.7480 in)
 (Z zero: Material top  XY zero: Lower left)

@@ -12,7 +12,7 @@
 (NativeCAM chip-load ladder)
 (Post: LinuxCNC - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, spindle)
+(Machine: Tormach xsTECH, spindle)
 (Tool changes: M6)
 (Material: Scrap hardwood X5.8750 Y5.0000 Z0.7500 in)
 (Z zero: Material top  XY zero: Lower left)

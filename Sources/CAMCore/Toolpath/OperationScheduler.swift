@@ -49,50 +49,13 @@ public enum OperationScheduler {
         let ops = project.operations
         let enabled = ops.indices.filter { ops[$0].enabled }
         let m = enabled.count
-        let thickness = project.stock.thickness
         // Per-shape boxes grown by the tool radius (the area the operation can touch), on the shape's sheet: boxes on
         // different sheets of a nested job never meet.
-        func areas(_ op: CAMOperation, grow: Double) -> [Area] {
-            project.shapes(for: op).compactMap { shape in
-                let b = shape.bounds
-                return b.isEmpty ? nil : Area(sheet: project.sheetIndex(of: shape), rect: b.insetBy(-grow))
-            }
-        }
-        let boxes: [[Area]] = enabled.map { areas(ops[$0], grow: ops[$0].tool.radius) }
-        // The part an operation works on, for whether a cut-out frees it: its area, but a chamfer, flute or prism
-        // shapes the part drawn, however wide its V-bit (a chamfer on a part's outline comes before its cut-out).
-        let parts: [[Area]] = enabled.indices.map { k in
-            let op = ops[enabled[k]]
-            return op.kind.followsVectors ? areas(op, grow: 0) : boxes[k]
-        }
-        // On rotary stock a profile to the full thickness only reaches the axis, and the blank stays in the chuck.
-        let flat = project.stock.rotary == nil
-        // Anything that reaches the material's bottom frees what it cuts round: a profile, a pocket's islands, and a 3D
-        // toolpath cutting round its model down to its base there. A 3D toolpath a tabbed cut-out holds stops above the
-        // tabs (`PartHold`), so it frees nothing; one that can't be held is an error in the checks, and is kept after
-        // what it would free here too.
-        func cutsThrough(_ op: CAMOperation) -> Bool {
-            guard flat else { return false }
-            switch op.kind {
-            case let .profile(p): return p.depth.cutDepth >= thickness - 0.01
-            case let .pocket(p): return p.depth.cutDepth >= thickness - 0.01
-            case .rough3D, .finish3D:
-                guard PartHold.reachesBottom(op, in: project) else { return false }
-                return PartHold.hold(for: op, in: project)?.possible != true
-            default: return false
-            }
-        }
-        /// An edge profile on a part a cut-out leaves on tabs, clear of them: the tabs still hold the part after the
-        /// cut-out, so the edge profile may run on either side of it (the user's order stands).
-        func heldByTabs(_ edge: CAMOperation, _ cutOut: CAMOperation) -> Bool {
-            guard case let .edgeProfile(e) = edge.kind else { return false }
-            return Self.clearsTabs(e.depth(for: edge.tool), of: cutOut, in: project)
-        }
-        func inside(_ inner: [Area], _ outer: [Area]) -> Bool {
-            !inner.isEmpty && inner.allSatisfy { r in
-                outer.contains { $0.sheet == r.sheet && $0.rect.contains(r.rect.min, tolerance: 1e-6) && $0.rect.contains(r.rect.max, tolerance: 1e-6) }
-            }
-        }
+        let boxes: [[Area]] = enabled.map { Self.boxes(ops[$0], in: project) }
+        let parts: [[Area]] = enabled.map { Self.part(ops[$0], in: project) }
+        func cutsThrough(_ op: CAMOperation) -> Bool { Self.cutsThrough(op, in: project) }
+        func heldByTabs(_ edge: CAMOperation, _ cutOut: CAMOperation) -> Bool { Self.heldByTabs(edge, cutOut, in: project) }
+        func inside(_ inner: [Area], _ outer: [Area]) -> Bool { Self.inside(inner, outer) }
         func overlaps(_ a: [Area], _ b: [Area]) -> Bool {
             a.contains { r in b.contains { $0.sheet == r.sheet && $0.rect.intersects(r.rect) } }
         }
@@ -193,6 +156,65 @@ public enum OperationScheduler {
     struct Area {
         var sheet: Int
         var rect: Rect2
+    }
+
+    // MARK: Which cut frees which part
+
+    /// An operation's shapes' boxes, grown by `grow`, on each shape's sheet: boxes on different sheets of a nested job
+    /// never meet.
+    static func areas(_ op: CAMOperation, grow: Double, in project: Project) -> [Area] {
+        project.shapes(for: op).compactMap { shape in
+            let b = shape.bounds
+            return b.isEmpty ? nil : Area(sheet: project.sheetIndex(of: shape), rect: b.insetBy(-grow))
+        }
+    }
+
+    /// The area an operation can touch: its shapes' boxes grown by the tool's radius.
+    static func boxes(_ op: CAMOperation, in project: Project) -> [Area] { areas(op, grow: op.tool.radius, in: project) }
+
+    /// The part an operation works on, for whether a cut-out frees it: its area, but a chamfer, flute or prism shapes the
+    /// part drawn, however wide its V-bit (a chamfer on a part's outline comes before its cut-out).
+    static func part(_ op: CAMOperation, in project: Project) -> [Area] {
+        op.kind.followsVectors ? areas(op, grow: 0, in: project) : boxes(op, in: project)
+    }
+
+    /// Whether `op` reaches the material's bottom, freeing what it cuts round: a profile, a pocket's islands, and a 3D
+    /// toolpath cutting round its model down to its base there. A 3D toolpath a tabbed cut-out holds stops above the
+    /// tabs (`PartHold`), so it frees nothing; one that can't be held is an error in the checks, and is kept after what
+    /// it would free here too. On rotary stock a profile to the full thickness only reaches the axis, and the blank stays
+    /// in the chuck.
+    static func cutsThrough(_ op: CAMOperation, in project: Project) -> Bool {
+        guard project.stock.rotary == nil else { return false }
+        let thickness = project.stock.thickness
+        switch op.kind {
+        case let .profile(p): return p.depth.cutDepth >= thickness - 0.01
+        case let .pocket(p): return p.depth.cutDepth >= thickness - 0.01
+        case .rough3D, .finish3D:
+            guard PartHold.reachesBottom(op, in: project) else { return false }
+            return PartHold.hold(for: op, in: project)?.possible != true
+        default: return false
+        }
+    }
+
+    /// An edge profile on a part a cut-out leaves on tabs, clear of them: the tabs still hold the part after the cut-out,
+    /// so the edge profile may run on either side of it (the user's order stands).
+    static func heldByTabs(_ edge: CAMOperation, _ cutOut: CAMOperation, in project: Project) -> Bool {
+        guard case let .edgeProfile(e) = edge.kind else { return false }
+        return clearsTabs(e.depth(for: edge.tool), of: cutOut, in: project)
+    }
+
+    static func inside(_ inner: [Area], _ outer: [Area]) -> Bool {
+        !inner.isEmpty && inner.allSatisfy { r in
+            outer.contains { $0.sheet == r.sheet && $0.rect.contains(r.rect.min, tolerance: 1e-6) && $0.rect.contains(r.rect.max, tolerance: 1e-6) }
+        }
+    }
+
+    /// Whether `cut` frees the part `op` works on (so `op` has to run before it): `cut` reaches the material's bottom
+    /// round an area holding all of `op`'s part, and doesn't leave it on tabs `op` stays clear of (#345). The rule
+    /// `optimize` keeps.
+    public static func frees(_ cut: CAMOperation, _ op: CAMOperation, in project: Project) -> Bool {
+        cut.id != op.id && cut.enabled && cutsThrough(cut, in: project) && inside(part(op, in: project), boxes(cut, in: project))
+            && !heldByTabs(op, cut, in: project)
     }
 
     /// The tool numbers an operation cuts with: its clearance tool's (if any), its own, then a V-carve's detail V-bit's
@@ -343,7 +365,42 @@ public extension Project {
             return k
         }
         operations.append(op)
-        return operations.count - 1
+        // Never after the cut that frees its part (#345).
+        placeBeforeFreeingCuts([op.id])
+        return operations.firstIndex { $0.id == op.id } ?? operations.count - 1
+    }
+
+    /// Moves each of `ids`, toolpaths just added, to just before the earliest other toolpath that frees its part
+    /// (`OperationScheduler.frees`), so nothing NativeCAM adds runs after the cut-out that frees its part (#345). A group
+    /// whose members are all new moves whole; a freeing toolpath in a group the added one isn't in is passed before its
+    /// group's first member, so no group is split. Toolpaths nothing frees, and the order among the new ones, stay.
+    mutating func placeBeforeFreeingCuts(_ ids: [UUID]) {
+        let new = Set(ids)
+        var placed = Set<UUID>()
+        for id in ids where !placed.contains(id) {
+            guard let op = operations.first(where: { $0.id == id }) else { continue }
+            // The unit that moves: the toolpath, or its whole group when every member is new.
+            var unit = [id]
+            if let g = op.groupID {
+                let members = operations.filter { $0.groupID == g }.map(\.id)
+                if members.allSatisfy(new.contains) { unit = members }
+            }
+            placed.formUnion(unit)
+            guard let first = operations.firstIndex(where: { unit.contains($0.id) }) else { continue }
+            let unitOps = operations.filter { unit.contains($0.id) }
+            guard let f = operations.indices.first(where: { i in
+                i < first && !new.contains(operations[i].id) && unitOps.contains { OperationScheduler.frees(operations[i], $0, in: self) }
+            }) else { continue }
+            var at = f
+            if let g = operations[f].groupID, !unitOps.contains(where: { $0.groupID == g }) {
+                at = operations.firstIndex { $0.groupID == g } ?? f
+            }
+            var ops = operations
+            ops.removeAll { unit.contains($0.id) }
+            ops.insert(contentsOf: unitOps, at: at)
+            operations = ops
+        }
+        normalizeGroups()
     }
 
     /// Puts the operations in the given order (ids not listed keep their relative order at the end).
