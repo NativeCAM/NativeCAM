@@ -60,7 +60,7 @@ The demo files show binary rounding (`19.049999999999997` for 0.75 in). That's n
 
 ## Format versions
 
-`Project.currentFormatVersion` (37 on `main`) is the newest format this build reads. Reading a file:
+`Project.currentFormatVersion` (38 on `main`) is the newest format this build reads. Reading a file:
 
 - a `formatVersion` above it is refused: `This project was saved by a newer version of NativeCAM (format 99).`
 - a `formatVersion` at or below it is read. **The number isn't otherwise used on reading.** A file marked `1` that holds an adaptive pocket loads and posts like one marked `13`.
@@ -106,6 +106,7 @@ What raises it, from the code:
 | 35 | A V-carve's `detailTool` |
 | 36 | A `turning` toolpath (Turned Profile) |
 | 37 | A shape `derived` from a 3D model (`nativecam-cli from-model`, below) |
+| 38 | A derived `floor` or `holes`, or a depth that `followsModel` |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -230,7 +231,7 @@ Reading an STL with your own code is fine for a test. For the human's real files
 
 ### Shapes derived from a model
 
-`nativecam-cli from-model` (#180) adds shapes that follow a flat 3D model: its outline, and slices at depths below the material top. Each is an ordinary `paths` shape with a `derived` key naming the model and the feature:
+`nativecam-cli from-model` (#180) adds shapes that follow a flat 3D model: its outline, slices at depths below the material top, its flat floors and its round holes. Each is an ordinary `paths` shape with a `derived` key naming the model and the feature:
 
 ```json
 {"name": "Block slice 0.2500 in down", "layer": "From model · Slice 0.2500 in",
@@ -238,9 +239,10 @@ Reading an STL with your own code is fine for a test. For the human's real files
  "derived": {"model": "…the model shape's id…", "feature": {"slice": {"height": 12.7}}, "clearance": 0.01}}
 ```
 
-- `feature` is `{"outline": {}}`, `{"slice": {"height": h}}` or `{"section": {"height": h}}`. `h` is mm above the model's lowest point in its own unscaled frame, not a depth below the material top, so the slice moves with the model when its depth or `topOffset` changes.
+- `feature` is `{"outline": {}}`, `{"slice": {"height": h}}`, `{"section": {"height": h}}`, `{"floor": {"height": h}}` or `{"holes": {"bottom": h, "diameter": d, "through": false, "size": "inscribed"}}`. `h` is mm above the model's lowest point in its own unscaled frame, not a depth below the material top, so the feature moves with the model when its depth or `topOffset` changes. A `floor` is the area a pocket may clear down to that floor (less its round blind holes); a `holes` feature is a circle at each round hole of that size (`d`, mm in the model's frame before its scale; `size` `inscribed` or `vertex`) ending at that floor, or through, cut at the size less the clearance.
+- **`followsModel`** (`true`, on a pocket's `depth` or a drill's params): the depth is set from the toolpath's derived floor or blind holes whenever they're worked out again, the shallowest if there are several, and saved refreshed. A depth set by hand is put back, and `post` says so (`[info] Its depth follows the 3D model's, so it was put back …`); the app shows a **Follows the 3D model's depth** switch in place of the depth while it's on. Toolpaths `from-model` named for a floor or holes (`Pocket floor …`, `Drill holes …`, `Bore holes …`) take the shape's new name when the model changes depth.
 - `clearance` (mm) is how far a toolpath on the shape keeps from the model. The loops are the model's shadow grown by it plus what a toolpath may stray toward them on the machine (its arc tolerance, and the arc-fitting tolerance when the post writes arcs), so the cut as posted keeps the clearance. A `section` (the true cross-section, for reference) isn't grown.
-- **The loops are worked out again from the model** whenever the project is read, saved or generated, so the `paths` in the file are only a copy. Don't edit them; edit the model, or run `from-model` again. A derived shape whose model is gone is empty, and its toolpaths are refused.
+- **The loops are worked out again from the model** whenever the project is read, saved or generated, so the `paths` in the file are only a copy. Don't edit them; edit the model, or run `from-model` again. A derived shape whose model is gone, or whose floor or holes the model no longer has, is empty, and its toolpaths are refused.
 - Toolpaths on derived shapes are checked against the model: every flat kind except chamfers and edge profiles (which shape the part's edge), with 3D roughing and finishing allowed their surface tolerance; rotary kinds, and form or dovetail bits, are refused on them. One that cuts more than 0.01 mm into the model is an error, and `post` refuses it. See [the command line](cli.md#from-model) for the table.
 - A derived shape's `position`, `rotation` and `scale` are always zero, zero and one: one moved in the file is put back when the file is read, and `post` says so.
 
