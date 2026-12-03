@@ -145,6 +145,11 @@ public enum TurningGenerator {
             var roughOp = op
             roughOp.tool = rough.tool
             var p = rough.params
+            // A negative allowance is taken as 0 here, with the turning's own warning, not 3D rotary roughing's (#350).
+            let negative = Rotary3DGenerator.negativeAllowanceWarning(p.allowance, label: "The roughing allowance",
+                                                                      what: "a Turned Profile", inside: "the drawn profile",
+                                                                      length: ctx.length)
+            p.allowance = max(0, p.allowance)
             let r = rough.tool.radius
             p.startX = max(s.profile.minX, s.envelope.lowerBound + r)
             p.endX = min(s.profile.maxX, s.envelope.upperBound - r)
@@ -161,7 +166,7 @@ public enum TurningGenerator {
             // Its operation's toolpath (#311): exporting part of the job, nesting, the checks and the app find it by this.
             tp.operationID = op.id
             tp.name = "\(op.name) – roughing"
-            tp.warnings = ownWarnings(tp.warnings, surface: s.shape)
+            tp.warnings = (negative.map { [$0] } ?? []) + ownWarnings(tp.warnings, surface: s.shape)
             if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }
             out.append(tp)
             if let grid = result.left {
@@ -178,6 +183,12 @@ public enum TurningGenerator {
                 + "\(op.tool.shape.label.lowercased()).", context: ctx)
         }
         var finish = params.finish
+        // A negative allowance would finish inside the drawing, which a turning never does: the exact guard below would
+        // lift it back onto the drawing anyway. Taken as 0 here, and said (#350).
+        let negative = Rotary3DGenerator.negativeAllowanceWarning(finish.allowance, label: "The finish allowance",
+                                                                  what: "a Turned Profile", inside: "the drawn profile",
+                                                                  length: ctx.length)
+        finish.allowance = max(0, finish.allowance)
         let r = op.tool.radius
         finish.startX = max(s.profile.minX, s.envelope.lowerBound + r)
         finish.endX = min(s.profile.maxX, s.envelope.upperBound - r)
@@ -188,7 +199,7 @@ public enum TurningGenerator {
         if let blank = ctx.stock.rotary {
             tp = guardMoves(tp, profile: s.profile, sheetRadius: blank.topRadius, ball: op.tool.shape == .ballNose)
         }
-        tp.warnings = s.warnings + ownWarnings(tp.warnings, surface: s.shape)
+        tp.warnings = s.warnings + (negative.map { [$0] } ?? []) + ownWarnings(tp.warnings, surface: s.shape)
         tp.notes = (tp.notes ?? []) + s.notes
         if let e = envelopeError(tp, envelope: s.envelope, units: ctx.units, along: ctx.stock.workAlong) { tp.errors = (tp.errors ?? []) + [e] }
         out.append(tp)
