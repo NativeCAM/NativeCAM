@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The starter 1/4" end mill at its library feed is below the MDF chart's chip load; kept so the golden matches the CLI default.
+warning: Chip load

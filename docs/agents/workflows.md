@@ -516,6 +516,25 @@ The human asks for a spoilboard surfacing program. It's a standalone file, not a
 3. Read every line. `Not written: …` (exit 1) is a refusal: change the settings (a shallower pass, a smaller area, `--clamp-overshoot` if they accept a bit that doesn't clear the ends) or tell the human why. Never get around one with a different bit's made-up dimensions.
 4. Hand over the program and its air cut (`surface (air cut).tap`, beside it) with the header's instructions: Z zero on the top of the spoilboard with the touch plate on the board, XY zero at the area's front-left corner, every clamp off and every screw head at least 1/8 in below the cut, the air cut first. **The human runs it.** Say that it hasn't been run on a real machine yet.
 
+## A mechanical part from a 3D model
+
+A part drawn in CAD (an apron with mortises, a cabinet side with dados and shelf-pin holes) cut with ordinary 2.5D toolpaths that follow its model (#180). Command line only for now.
+
+```bash
+$CLI new "$W/part.nativecam"
+$CLI import "$W/part.nativecam" cabinet-side.3mf --true-size -o "$W/part-model.nativecam"
+$CLI from-model "$W/part-model.nativecam" --bit 2 -o "$W/part-cam.nativecam"   # outline, floors, holes
+$CLI post "$W/part-cam.nativecam" -o "$W/part.tap" --sheet "$W/part.html"
+echo "exit $?"
+```
+
+- **Import at true size** (`--true-size`), never fitted to the material: a fitted model changes every dimension. Read the size line `from-model` prints: as placed against true size and the material's thickness.
+- **Pick the bits:** `--bit` cuts the outline, pockets the floors and bores holes at least 1.05 × its size; `--drill-bit` plunges holes it fits within 5% under. A hole no bit fits is listed (`Not drilled: …`), not cut: add a bit, or tell the human.
+- **Holes are cut at the inscribed size** of their facets, less the 0.01 mm clearance, so they come out up to that much small on a faceted export. `--hole-size vertex` cuts the CAD size, but the gouge check refuses it wherever the facets stand out more than 0.01 mm.
+- **Floors** are pocketed to their highest point; a floor that isn't quite flat is reported with what's left standing. Inside corners keep the bit's radius.
+
+**Check:** `post` exits 0, with no `into the 3D model` errors; read every `[warning]` from `from-model` (holes not drilled, floors too narrow for the bit, faces down or nearly flat) and from `post`; `sim --deviation` shows no gouges. Hand over the depths and hole sizes from the setup sheet: nothing made this way has been cut on a real machine yet.
+
 ## Two-sided jobs
 
 The human wants work on both faces of a board: shelf-pin holes on one face and a hinge cup on the other, a recess behind a sign. One project holds both sides; `post` writes a file per side and one setup sheet (see [Project format](project-format.md#two-sides-flip) and [Command line](cli.md#flip)).
