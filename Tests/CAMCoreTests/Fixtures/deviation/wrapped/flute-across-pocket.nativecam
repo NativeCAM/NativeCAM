@@ -1,0 +1,197 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 8,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "EA36E112-85BE-41F6-BE37-22CD02E0A2A3",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 4,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket",
+      "shapeIDs" : [
+        "33283834-565E-4C99-8ADC-3131779AE563"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "81610ECB-852F-4BDE-97AB-1502C07833E0",
+      "kind" : {
+        "fluting" : {
+          "_0" : {
+            "depth" : 6,
+            "ramp" : "none",
+            "rampLength" : 25.4,
+            "rampShape" : "linear",
+            "startDepth" : 0
+          }
+        }
+      },
+      "name" : "Flute across",
+      "shapeIDs" : [
+        "A2B6A8DF-57BB-43E9-9E3D-98B4597863CB"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 15000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 19.049999999999997,
+        "id" : "4E415449-5645-4341-4D00-000000000007",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Ball Nose",
+        "notes" : "",
+        "number" : 7,
+        "shankDiameter" : 6.35,
+        "shape" : "ballNose",
+        "stickout" : 31.749999999999996,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "33283834-565E-4C99-8ADC-3131779AE563",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 20,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pocket",
+      "position" : {
+        "x" : 80,
+        "y" : 78.54
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "A2B6A8DF-57BB-43E9-9E3D-98B4597863CB",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : 80,
+                  "y" : 60
+                },
+                {
+                  "x" : 80,
+                  "y" : 100
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Across",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 157.07963267948966,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 50,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 25,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

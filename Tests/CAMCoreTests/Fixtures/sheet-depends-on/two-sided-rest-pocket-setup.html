@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Two sides with a rest pocket on side B setup sheet</title>
+<style>
+body { font: 13px/1.4 -apple-system, "Helvetica Neue", sans-serif; color: #111; background: #fff; margin: 24px; }
+h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 15px; margin: 22px 0 6px; }
+.sub { color: #555; margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+th { font-weight: 600; background: #f4f4f4; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 0; } dt { color: #555; } dd { margin: 0; }
+.change td { background: #fff7e0; } tr.tilerow td { background: #e8f1ff; } .error { color: #b00020; } .warning { color: #8a5a00; }
+section.tile { break-before: page; margin-top: 28px; border-top: 2px solid #ccc; padding-top: 6px; }
+svg.preview { width: 100%; max-height: 520px; border: 1px solid #ddd; background: #fafafa; margin-top: 10px; }
+@media print { body { margin: 0; } h2 { break-after: avoid; } tr { break-inside: avoid; } section.tile { border-top: none; margin-top: 0; } }
+</style></head><body>
+<h1>Two sides with a rest pocket on side B</h1>
+<div class="sub">Setup sheet · 2027-01-15 08:00 · Job.tap</div>
+
+<h2>Job</h2>
+<dl>
+<dt>Machine</dt><dd>PRO6060 (5 × 5 ft), Avid Mach4, VFD spindle, Manual (M6)</dd>
+<dt>Material</dt><dd>Baltic birch plywood: 24.000 in × 12.000 in × 0.750 in, cut on two sides: side A, then the board turned over top to bottom, about X and side B. A page for each follows.</dd>
+<dt>XY zero</dt><dd>Lower left of the material, the same for both sides: don't re-zero X or Y for side B</dd>
+<dt>Z zero, side A</dt><dd>Material top</dd>
+<dt>Z zero, side B</dt><dd>Top of side B, the face that was on the spoilboard: re-zero Z with the touch plate on the new top at side B's first tool change</dd>
+<dt>Safe Z</dt><dd>0.500 in above the material</dd>
+<dt>G-code units</dt><dd>Inches (G20)</dd>
+<dt>Run time</dt><dd>About 7:01, both sides</dd>
+</dl>
+<h2>Turning the board over</h2>
+<svg class="preview" viewBox="-73.2 -73.2 755.9 451.1" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="609.6" height="304.8" fill="#f3e6cf" stroke="#555" stroke-width="2.0"/>
+<line x1="-36.6" y1="152.4" x2="646.2" y2="152.4" stroke="#0057b8" stroke-width="2.0" stroke-dasharray="12.2 8.1"/>
+<defs><marker id="turn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0057b8"/></marker></defs>
+<path d="M 634.0 45.7 Q 670.6 152.4 634.0 259.1" fill="none" stroke="#0057b8" stroke-width="3.0" marker-end="url(#turn)"/>
+<circle cx="25.4" cy="279.4" r="6.1" fill="#222"/>
+<text x="37.6" y="267.2" font-size="20.3">1</text>
+<circle cx="25.4" cy="25.4" r="6.1" fill="#222"/>
+<text x="37.6" y="13.2" font-size="20.3">2</text>
+<circle cx="568.3" cy="25.4" r="6.1" fill="#222"/>
+<text x="580.5" y="13.2" font-size="20.3">3</text>
+<circle cx="568.3" cy="279.4" r="6.1" fill="#222"/>
+<text x="580.5" y="267.2" font-size="20.3">4</text>
+<text x="152.4" y="76.2" font-size="33.9" text-anchor="middle" dominant-baseline="central" fill="#555">Side A up</text>
+</svg>
+<p>Turn the board over top to bottom, about X: about the dashed line, as the arrow shows. Side B is then up, and the board lies on its own footprint.</p>
+<h2>Dowels</h2>
+<p>4 holes of 0.250 in, bored first on side A through the board and 0.250 in into the spoilboard. Fit 0.250 in dowels through the board into the spoilboard for side B. A board turned the wrong way won't go onto them: if they don't seat, stop.</p>
+<table><tr><th>#</th><th>Where</th></tr>
+<tr><td>1</td><td>X 1.000, Y 1.000 in</td></tr>
+<tr><td>2</td><td>X 1.000, Y 11.000 in</td></tr>
+<tr><td>3</td><td>X 22.375, Y 11.000 in</td></tr>
+<tr><td>4</td><td>X 22.375, Y 1.000 in</td></tr>
+</table>
+<p>The spoilboard holes stay after the job: keep clear of them, or use them again, in later jobs.</p>
+<h2>Sides</h2>
+<table><tr><th>Side</th><th>File</th><th class="num">Time</th></tr>
+<tr><td>A (top)</td><td>Job - side A of 2.tap</td><td class="num">2:29</td></tr>
+<tr><td>B (turned over)</td><td>Job - side B of 2.tap</td><td class="num">4:32</td></tr>
+</table>
+<h2>At the machine</h2>
+<ol>
+<li>Clamp the board, with the clamps in the waste.</li>
+<li>Zero X, Y and Z as usual and run side A. It bores the 4 registration holes first.</li>
+<li>When side A ends, unclamp and blow the chips out of the holes.</li>
+<li>Load side B. It stops with the spindle off and shows the turn-over message.</li>
+<li>Turn the board over top to bottom, about X, the side A face down. Fit dowels through the board into the spoilboard. If they don't seat, the board is the wrong way round: stop.</li>
+<li>Clamp the board again. Don't touch X or Y. Resume.</li>
+<li>The tool change asks for Z: re-zero Z with the touch plate on the new top.</li>
+<li>Side B runs. Pull the dowels afterwards.</li>
+</ol>
+<h2>Tools</h2>
+<table><tr><th>#</th><th>Tool</th><th>Type</th><th class="num">Diameter</th><th class="num">Cutting length</th><th class="num">Stick-out</th><th class="num">Min stick-out</th><th>Holder</th></tr>
+<tr><td>1</td><td>T1 1/4&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.250 in</td><td class="num">1.000 in</td><td class="num">1.500 in</td><td class="num">1.000 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>2</td><td>T6 90° V-Bit 1/2&quot;</td><td>V-Bit 90°</td><td class="num">0.500 in</td><td class="num">0.250 in</td><td class="num">0.750 in</td><td class="num">0.250 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>3</td><td>T2 1/8&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.125 in</td><td class="num">0.500 in</td><td class="num">1.000 in</td><td class="num">0.500 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+</table>
+<p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
+<p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Depends on other toolpaths</h2>
+<p>These toolpaths rely on others: run every toolpath named here, in the job's order.</p>
+<ul class="depends">
+<li class="info">Rest 1/8&quot;: Side B: Cuts only what “Pocket 1/4&quot;” left, so “Pocket 1/4&quot;” has to run first. <b>Depends on Pocket 1/4&quot;</b>.</li>
+</ul>
+<section class="tile">
+<h1>Two sides with a rest pocket on side B - side A of 2</h1>
+<div class="sub">Setup sheet · 2027-01-15 08:00 · Job - side A of 2.tap</div>
+
+<h2>Job</h2>
+<dl>
+<dt>Machine</dt><dd>PRO6060 (5 × 5 ft), Avid Mach4, VFD spindle, Manual (M6)</dd>
+<dt>Material</dt><dd>Baltic birch plywood: 24.000 in × 12.000 in × 0.750 in</dd>
+<dt>XY zero</dt><dd>Lower left of the material</dd>
+<dt>Z zero</dt><dd>Material top</dd>
+<dt>Safe Z</dt><dd>0.500 in above the material</dd>
+<dt>G-code units</dt><dd>Inches (G20)</dd>
+<dt>Run time</dt><dd>About 2:29</dd>
+<dt>Cutting extents</dt><dd>X 1.000 in to 22.375 in, Y 1.000 in to 11.000 in, Z -1.000 in to 0.100 in (work coordinates)</dd>
+</dl>
+<h2>Tools</h2>
+<table><tr><th>#</th><th>Tool</th><th>Type</th><th class="num">Diameter</th><th class="num">Cutting length</th><th class="num">Stick-out</th><th class="num">Min stick-out</th><th>Holder</th></tr>
+<tr><td>1</td><td>T1 1/4&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.250 in</td><td class="num">1.000 in</td><td class="num">1.500 in</td><td class="num">1.000 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>2</td><td>T6 90° V-Bit 1/2&quot;</td><td>V-Bit 90°</td><td class="num">0.500 in</td><td class="num">0.250 in</td><td class="num">0.750 in</td><td class="num">0.250 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+</table>
+<p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
+<p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Run order</h2>
+<table><tr><th>#</th><th>Toolpath</th><th>Tool</th><th class="num">RPM</th><th class="num">Feed</th><th class="num">Depth</th><th class="num">Time</th></tr>
+<tr class="change"><td></td><td colspan="6">Load T1 1/4&quot; Upcut End Mill and zero Z (material top) before starting.</td></tr>
+<tr><td>1</td><td>Registration holes</td><td>T1</td><td class="num">13000</td><td class="num">50 in/min</td><td class="num">1.000 in</td><td class="num">0:26</td></tr>
+<tr><td>2</td><td>Shelf pins</td><td>T1</td><td class="num">13000</td><td class="num">50 in/min</td><td class="num">0.375 in</td><td class="num">0:15</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T6 90° V-Bit 1/2&quot; and re-zero Z with the touch plate, then press Cycle Start.</td></tr>
+<tr><td>3</td><td>Chamfer top edge</td><td>T6</td><td class="num">18000</td><td class="num">80 in/min</td><td class="num">0.125 in</td><td class="num">0:44</td></tr>
+</table>
+<h2>Chamfers, flutes and prisms</h2>
+<ul>
+<li><b>Chamfer top edge</b>: a bevel 0.125 in wide and 0.125 in deep outside the shapes, its top edge on the vector, with the 90° T6; sharp corners.</li>
+</ul>
+<svg class="preview" xmlns="http://www.w3.org/2000/svg" viewBox="-18.29 -18.29 646.18 341.38">
+<rect x="0" y="0.00" width="609.60" height="304.80" fill="#f1ebdd" stroke="#8a7f6a" stroke-width="1.29"/>
+<path d="M79.37 203.20L78.63 201.16L76.75 200.07L74.61 200.45L73.22 202.11L73.22 204.29L74.61 205.95L76.75 206.33L78.63 205.24ZM79.37 152.40L78.63 150.36L76.75 149.27L74.61 149.65L73.22 151.31L73.22 153.49L74.61 155.15L76.75 155.53L78.63 154.44ZM79.37 101.60L78.63 99.56L76.75 98.47L74.61 98.85L73.22 100.51L73.22 102.69L74.61 104.35L76.75 104.73L78.63 103.64ZM536.57 203.20L535.83 201.16L533.95 200.07L531.81 200.45L530.42 202.11L530.42 204.29L531.81 205.95L533.95 206.33L535.83 205.24ZM536.57 152.40L535.83 150.36L533.95 149.27L531.81 149.65L530.42 151.31L530.42 153.49L531.81 155.15L533.95 155.53L535.83 154.44ZM536.57 101.60L535.83 99.56L533.95 98.47L531.81 98.85L530.42 100.51L530.42 102.69L531.81 104.35L533.95 104.73L535.83 103.64ZM50.80 254.00L558.80 254.00L558.80 50.80L50.80 50.80Z" fill="none" stroke="#8a7f6a" stroke-width="1.29"/>
+<path d="M25.40 279.40M25.40 279.40M25.40 279.40M25.40 279.40M25.40 279.40M25.40 279.40M25.40 25.40M25.40 25.40M25.40 25.40M25.40 25.40M25.40 25.40M25.40 25.40M568.33 25.40M568.33 25.40M568.33 25.40M568.33 25.40M568.33 25.40M568.33 25.40M568.33 279.40M568.33 279.40M568.33 279.40M568.33 279.40M568.33 279.40M568.33 279.40M76.20 203.20M76.20 203.20M76.20 203.20M76.20 152.40M76.20 152.40M76.20 152.40M76.20 101.60M76.20 101.60M76.20 101.60M533.40 101.60M533.40 101.60M533.40 101.60M533.40 152.40M533.40 152.40M533.40 152.40M533.40 203.20M533.40 203.20M533.40 203.20M47.62 257.17L47.62 47.62L561.98 47.62L561.98 257.17L47.62 257.17" fill="none" stroke="#0b4fb3" stroke-width="1.94"/>
+<circle cx="25.40" cy="279.40" r="3.88" fill="#0b4fb3"/>
+<circle cx="25.40" cy="25.40" r="3.88" fill="#0b4fb3"/>
+<circle cx="568.33" cy="25.40" r="3.88" fill="#0b4fb3"/>
+<circle cx="568.33" cy="279.40" r="3.88" fill="#0b4fb3"/>
+<path d="M-10.77 304.80L10.77 304.80M0.00 315.57L0.00 294.03" stroke="#000" stroke-width="2.58"/>
+</svg>
+</section>
+<section class="tile">
+<h2>Before side B: turn the board over</h2>
+<ol>
+<li>When side A ends, unclamp and blow the chips out of the holes.</li>
+<li>Load side B. It stops with the spindle off and shows the turn-over message.</li>
+<li>Turn the board over top to bottom, about X, the side A face down. Fit dowels through the board into the spoilboard. If they don't seat, the board is the wrong way round: stop.</li>
+<li>Clamp the board again. Don't touch X or Y. Resume.</li>
+<li>The tool change asks for Z: re-zero Z with the touch plate on the new top.</li>
+</ol>
+<h1>Two sides with a rest pocket on side B - side B of 2</h1>
+<div class="sub">Setup sheet · 2027-01-15 08:00 · Job - side B of 2.tap</div>
+
+<h2>Job</h2>
+<dl>
+<dt>Machine</dt><dd>PRO6060 (5 × 5 ft), Avid Mach4, VFD spindle, Manual (M6)</dd>
+<dt>Material</dt><dd>Baltic birch plywood: 24.000 in × 12.000 in × 0.750 in</dd>
+<dt>XY zero</dt><dd>Lower left of the material</dd>
+<dt>Z zero</dt><dd>Material top</dd>
+<dt>Safe Z</dt><dd>0.500 in above the material</dd>
+<dt>G-code units</dt><dd>Inches (G20)</dd>
+<dt>Run time</dt><dd>About 4:32</dd>
+<dt>Cutting extents</dt><dd>X 1.875 in to 22.125 in, Y 1.875 in to 10.125 in, Z -0.770 in to 0.100 in (work coordinates)</dd>
+</dl>
+<h2>Tools</h2>
+<table><tr><th>#</th><th>Tool</th><th>Type</th><th class="num">Diameter</th><th class="num">Cutting length</th><th class="num">Stick-out</th><th class="num">Min stick-out</th><th>Holder</th></tr>
+<tr><td>1</td><td>T1 1/4&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.250 in</td><td class="num">1.000 in</td><td class="num">1.500 in</td><td class="num">1.000 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>2</td><td>T2 1/8&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.125 in</td><td class="num">0.500 in</td><td class="num">1.000 in</td><td class="num">0.500 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>3</td><td>T1 1/4&quot; Upcut End Mill</td><td>End Mill</td><td class="num">0.250 in</td><td class="num">1.000 in</td><td class="num">1.500 in</td><td class="num">1.000 in</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+</table>
+<p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
+<p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Run order</h2>
+<table><tr><th>#</th><th>Toolpath</th><th>Tool</th><th class="num">RPM</th><th class="num">Feed</th><th class="num">Depth</th><th class="num">Time</th></tr>
+<tr class="change"><td></td><td colspan="6">Load T1 1/4&quot; Upcut End Mill and zero Z (material top) before starting.</td></tr>
+<tr><td>1</td><td>Pocket 1/4&quot;</td><td>T1</td><td class="num">13000</td><td class="num">220 in/min</td><td class="num">0.236 in</td><td class="num">0:24</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T2 1/8&quot; Upcut End Mill and re-zero Z with the touch plate, then press Cycle Start.</td></tr>
+<tr><td>2</td><td>Rest 1/8&quot;</td><td>T2</td><td class="num">18000</td><td class="num">120 in/min</td><td class="num">0.236 in</td><td class="num">0:23</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T1 1/4&quot; Upcut End Mill and re-zero Z with the touch plate, then press Cycle Start.</td></tr>
+<tr><td>3</td><td>Hinge cup</td><td>T1</td><td class="num">13000</td><td class="num">220 in/min</td><td class="num">0.512 in</td><td class="num">0:32</td></tr>
+<tr><td>4</td><td>Cut out side</td><td>T1</td><td class="num">13000</td><td class="num">220 in/min</td><td class="num">0.770 in</td><td class="num">1:08</td></tr>
+</table>
+<h2>Holes</h2>
+<ul>
+<li>Hinge cup: 1 × Ø1.378 in helical bore in 4 rings at 0.1237 in per turn, climb (G3).</li>
+</ul>
+<h2>Tabs</h2>
+<ul>
+<li><b>Cut out side</b>: 4 tabs, 0.375 × 0.250 in, evenly spaced</li>
+</ul>
+<h2>Clamps and keep-out areas</h2>
+<ul>
+<li>Dowel 1: a dowel standing in a registration hole, near X 1.000 in, Y 1.000 in. Its height isn't known, so links cross it at safe Z.</li>
+<li>Dowel 2: a dowel standing in a registration hole, near X 1.000 in, Y 11.000 in. Its height isn't known, so links cross it at safe Z.</li>
+<li>Dowel 3: a dowel standing in a registration hole, near X 22.375 in, Y 11.000 in. Its height isn't known, so links cross it at safe Z.</li>
+<li>Dowel 4: a dowel standing in a registration hole, near X 22.375 in, Y 1.000 in. Its height isn't known, so links cross it at safe Z.</li>
+</ul>
+<svg class="preview" xmlns="http://www.w3.org/2000/svg" viewBox="-18.29 -18.29 646.18 341.38">
+<rect x="0" y="0.00" width="609.60" height="304.80" fill="#f1ebdd" stroke="#8a7f6a" stroke-width="1.29"/>
+<path d="M50.80 254.00L558.80 254.00L558.80 50.80L50.80 50.80ZM119.10 228.60L118.32 223.44L116.06 218.74L112.51 214.92L107.99 212.31L102.91 211.15L97.71 211.54L92.85 213.44L88.77 216.70L85.83 221.01L84.30 225.99L84.30 231.21L85.83 236.19L88.77 240.50L92.85 243.76L97.71 245.66L102.91 246.05L107.99 244.89L112.51 242.28L116.06 238.46L118.32 233.76ZM370.00 174.80L430.00 174.80L430.00 134.80L370.00 134.80ZM29.07 279.40L28.37 277.24L26.54 275.90L24.26 275.90L22.43 277.24L21.72 279.40L22.43 281.56L24.26 282.90L26.54 282.90L28.37 281.56ZM29.07 25.40L28.37 23.24L26.54 21.90L24.26 21.90L22.43 23.24L21.72 25.40L22.43 27.56L24.26 28.90L26.54 28.90L28.37 27.56ZM572.00 25.40L571.30 23.24L569.46 21.90L567.19 21.90L565.35 23.24L564.65 25.40L565.35 27.56L567.19 28.90L569.46 28.90L571.30 27.56ZM572.00 279.40L571.30 277.24L569.46 275.90L567.19 275.90L565.35 277.24L564.65 279.40L565.35 281.56L567.19 282.90L569.46 282.90L571.30 281.56Z" fill="none" stroke="#8a7f6a" stroke-width="1.29"/>
+<path d="M388.47 156.04L410.98 156.38L411.58 153.82L389.02 153.21L388.42 155.78L385.88 156.04L385.88 158.32L413.52 158.92L414.12 151.28L386.48 150.67L385.88 156.04L383.33 156.04L383.33 160.86L416.06 161.46L416.67 148.74L383.94 148.13L383.33 156.04L380.80 156.04L380.80 163.40L418.60 164.00L419.20 146.20L381.40 145.59L380.80 156.04L378.25 156.04L378.25 165.94L421.14 166.54L421.75 143.66L378.86 143.05L378.25 156.04L375.71 156.04L375.71 168.48L423.68 169.08L424.29 141.12L376.32 140.51L375.71 156.04L373.18 156.04L373.18 171.62L426.82 171.62L426.82 137.97L373.18 137.97L373.18 156.04M388.42 155.78L410.98 156.38L411.58 153.82L389.02 153.21L388.42 155.78L385.88 155.78L385.88 158.32L413.52 158.92L414.12 151.28L386.48 150.67L385.88 155.78L383.33 155.78L383.33 160.86L416.06 161.46L416.67 148.74L383.94 148.13L383.33 155.78L380.80 155.78L380.80 163.40L418.60 164.00L419.20 146.20L381.40 145.59L380.80 155.78L378.25 155.78L378.25 165.94L421.14 166.54L421.75 143.66L378.86 143.05L378.25 155.78L375.71 155.78L375.71 168.48L423.68 169.08L424.29 141.12L376.32 140.51L375.71 155.78L373.18 155.78L373.18 171.62L426.82 171.62L426.82 137.97L373.18 137.97L373.18 155.78M373.96 136.39L371.59 136.39L371.59 138.74M371.59 170.86L371.59 173.21L373.96 173.21M426.04 173.21L428.41 173.21L428.41 170.86M428.41 138.74L428.41 136.39L426.04 136.39M373.96 136.39L371.59 136.39L371.59 138.74M371.59 170.86L371.59 173.21L373.96 173.21M426.04 173.21L428.41 173.21L428.41 170.86M428.41 138.74L428.41 136.39L426.04 136.39M373.96 136.39L371.59 136.39L371.59 138.74M371.59 170.86L371.59 173.21L373.96 173.21M426.04 173.21L428.41 173.21L428.41 170.86M428.41 138.74L428.41 136.39L426.04 136.39M373.96 136.39L371.59 136.39L371.59 138.74M371.59 170.86L371.59 173.21L373.96 173.21M426.04 173.21L428.41 173.21L428.41 170.86M428.41 138.74L428.41 136.39L426.04 136.39M104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.29 230.28L100.72 231.32L102.48 231.32L103.91 230.28L104.46 228.60L103.91 226.92L102.48 225.88L100.72 225.88L99.29 226.92L98.74 228.60L99.22 230.19L100.51 231.24L102.21 231.39L103.74 230.50L104.44 228.88L104.06 227.15L102.74 225.98L100.99 225.81L99.46 226.70L98.76 228.32L99.14 230.05L100.46 231.22L101.60 228.60M108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.55 235.21L104.37 234.68L105.97 233.65L107.22 232.21L108.01 230.48L108.28 228.60L108.01 226.72L107.22 224.99L105.97 223.55L104.37 222.52L102.55 221.99L100.65 221.99L98.83 222.52L97.23 223.55L95.98 224.99L95.19 226.72L94.92 228.60L95.19 230.48L95.98 232.21L97.23 233.65L98.83 234.68L100.65 235.21L102.43 235.23L104.05 234.81L105.51 234.01L106.81 232.78L107.78 231.15L108.24 229.30L108.17 227.40L107.57 225.60L106.48 224.04L105.00 222.85L103.24 222.12L101.35 221.92L99.48 222.27L97.78 223.12L96.39 224.42L95.42 226.05L94.96 227.90L95.03 229.80L95.63 231.60L96.72 233.16L98.20 234.35L99.96 235.08L101.85 235.28L103.72 234.93L105.42 234.08L101.60 228.60M112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.28 230.53L91.81 232.39L92.67 234.13L93.84 235.68L95.27 236.98L96.92 238.00L98.73 238.70L100.63 239.06L102.57 239.06L104.47 238.70L106.28 238.00L107.93 236.98L109.36 235.68L110.53 234.13L111.39 232.39L111.92 230.53L112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.28 230.53L91.81 232.39L92.67 234.13L93.84 235.68L95.27 236.98L96.92 238.00L98.73 238.70L100.63 239.06L102.57 239.06L104.47 238.70L106.28 238.00L107.93 236.98L109.36 235.68L110.53 234.13L111.39 232.39L111.92 230.53L112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.28 230.53L91.81 232.39L92.67 234.13L93.84 235.68L95.27 236.98L96.92 238.00L98.73 238.70L100.63 239.06L102.57 239.06L104.47 238.70L106.28 238.00L107.93 236.98L109.36 235.68L110.53 234.13L111.39 232.39L111.92 230.53L112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.28 230.53L91.81 232.39L92.67 234.13L93.84 235.68L95.27 236.98L96.92 238.00L98.73 238.70L100.63 239.06L102.57 239.06L104.47 238.70L106.28 238.00L107.93 236.98L109.36 235.68L110.53 234.13L111.39 232.39L111.92 230.53L112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.28 230.53L91.81 232.39L92.67 234.13L93.84 235.68L95.27 236.98L96.92 238.00L98.73 238.70L100.63 239.06L102.57 239.06L104.47 238.70L106.28 238.00L107.93 236.98L109.36 235.68L110.53 234.13L111.39 232.39L111.92 230.53L112.10 228.60L111.92 226.67L111.39 224.81L110.53 223.07L109.36 221.52L107.93 220.22L106.28 219.20L104.47 218.50L102.57 218.14L100.63 218.14L98.73 218.50L96.92 219.20L95.27 220.22L93.84 221.52L92.67 223.07L91.81 224.81L91.28 226.67L91.10 228.60L91.26 230.46L91.75 232.25L92.55 233.94L93.64 235.45L94.98 236.75L96.59 237.83L98.37 238.59L100.26 239.02L102.20 239.09L104.11 238.80L105.94 238.16L107.63 237.20L109.11 235.95L110.33 234.44L111.25 232.74L111.85 230.90L112.10 228.97L111.99 227.04L111.52 225.16L110.72 223.39L109.61 221.80L108.22 220.45L106.61 219.37L104.83 218.61L102.94 218.18L101.00 218.11L99.09 218.40L97.26 219.04L95.57 220.00L94.09 221.25L92.87 222.76L91.95 224.46L91.35 226.30L91.10 228.23L91.21 230.16L91.68 232.04L92.48 233.81L93.59 235.40L94.98 236.75L101.60 228.60M115.92 228.60L115.79 226.65L115.39 224.74L114.74 222.89L113.84 221.16L112.71 219.56L111.38 218.13L109.86 216.90L108.19 215.88L106.40 215.10L104.51 214.57L102.58 214.31L100.62 214.31L98.69 214.57L96.80 215.10L95.01 215.88L93.34 216.90L91.82 218.13L90.49 219.56L89.36 221.16L88.46 222.89L87.81 224.74L87.41 226.65L87.27 228.60L87.41 230.55L87.81 232.46L88.46 234.31L89.36 236.04L90.49 237.64L91.82 239.07L93.34 240.30L95.01 241.32L96.80 242.10L98.69 242.63L100.62 242.89L102.58 242.89L104.51 242.63L106.40 242.10L108.19 241.32L109.86 240.30L111.38 239.07L112.71 237.64L113.84 236.04L114.74 234.31L115.39 232.46L115.79 230.55L115.92 228.60L115.79 226.65L115.39 224.74L114.74 222.89L113.84 221.16L112.71 219.56L111.38 218.13L109.86 216.90L108.19 215.88L106.40 215.10L104.51 214.57L102.58 214.31L100.62 214.31L98.69 214.57L96.80 215.10L95.01 215.88L93.34 216.90L91.82 218.13L90.49 219.56L89.36 221.16L88.46 222.89L87.81 224.74L87.41 226.65L87.27 228.60L87.41 230.55L87.81 232.46L88.46 234.31L89.36 236.04L90.49 237.64L91.82 239.07L93.34 240.30L95.01 241.32L96.80 242.10L98.69 242.63L100.62 242.89L102.58 242.89L104.51 242.63L106.40 242.10L108.19 241.32L109.86 240.30L111.38 239.07L112.71 237.64L113.84 236.04L114.74 234.31L115.39 232.46L115.79 230.55L115.92 228.60L115.79 226.65L115.39 224.74L114.74 222.89L113.84 221.16L112.71 219.56L111.38 218.13L109.86 216.90L108.19 215.88L106.40 215.10L104.51 214.57L102.58 214.31L100.62 214.31L98.69 214.57L96.80 215.10L95.01 215.88L93.34 216.90L91.82 218.13L90.49 219.56L89.36 221.16L88.46 222.89L87.81 224.74L87.41 226.65L87.27 228.60L87.41 230.55L87.81 232.46L88.46 234.31L89.36 236.04L90.49 237.64L91.82 239.07L93.34 240.30L95.01 241.32L96.80 242.10L98.69 242.63L100.62 242.89L102.58 242.89L104.51 242.63L106.40 242.10L108.19 241.32L109.86 240.30L111.38 239.07L112.71 237.64L113.84 236.04L114.74 234.31L115.39 232.46L115.79 230.55L115.92 228.60L115.79 226.65L115.39 224.74L114.74 222.89L113.84 221.16L112.71 219.56L111.38 218.13L109.86 216.90L108.19 215.88L106.40 215.10L104.51 214.57L102.58 214.31L100.62 214.31L98.69 214.57L96.80 215.10L95.01 215.88L93.34 216.90L91.82 218.13L90.49 219.56L89.36 221.16L88.46 222.89L87.81 224.74L87.41 226.65L87.27 228.60L87.41 230.55L87.81 232.46L88.46 234.31L89.36 236.04L90.49 237.64L91.82 239.07L93.34 240.30L95.01 241.32L96.80 242.10L98.69 242.63L100.62 242.89L102.58 242.89L104.51 242.63L106.40 242.10L108.19 241.32L109.86 240.30L111.38 239.07L112.71 237.64L113.84 236.04L114.74 234.31L115.39 232.46L115.79 230.55L115.92 228.60L115.80 226.72L115.43 224.88L114.82 223.09L113.99 221.41L112.94 219.85L111.69 218.43L110.24 217.18L108.61 216.11L106.84 215.27L104.98 214.68L103.05 214.35L101.10 214.28L99.15 214.49L97.25 214.95L95.43 215.67L93.73 216.63L92.17 217.81L90.79 219.20L89.61 220.76L88.66 222.46L87.94 224.28L87.48 226.18L87.28 228.13L87.35 230.08L87.69 232.01L88.28 233.87L89.12 235.63L90.20 237.27L91.48 238.74L92.96 240.02L94.59 241.09L96.36 241.93L98.22 242.52L100.15 242.85L102.10 242.92L104.05 242.71L105.95 242.25L107.77 241.53L109.47 240.57L111.03 239.39L112.41 238.00L113.59 236.44L114.54 234.74L115.26 232.92L115.72 231.02L115.92 229.07L115.85 227.12L115.51 225.19L114.92 223.33L114.08 221.57L113.00 219.93L111.72 218.46L101.60 228.60M558.80 257.17L50.80 257.17L48.93 256.57L47.78 254.98L47.62 50.80L48.23 48.93L49.82 47.78L558.80 47.62L560.67 48.23L561.82 49.82L561.98 254.00L561.37 255.87L559.78 257.02L50.80 257.17L48.93 256.57L47.78 254.98L47.62 50.80L48.23 48.93L49.82 47.78L558.80 47.62L560.67 48.23L561.82 49.82L561.98 254.00L561.37 255.87L559.78 257.02L386.45 257.17L370.57 257.17L50.80 257.17L48.93 256.57L47.78 254.98L47.62 234.05L47.62 218.17L47.63 50.80L48.23 48.93L49.82 47.78L223.15 47.62L239.03 47.62L558.80 47.62L560.67 48.23L561.82 49.82L561.98 70.75L561.98 86.63L561.98 254.00L561.37 255.87L559.78 257.02L386.45 257.17L370.57 257.17L50.80 257.17L48.93 256.57L47.78 254.98L47.62 234.05L47.62 218.17L47.62 50.80L48.23 48.93L49.82 47.78L223.15 47.62L239.03 47.62L558.80 47.62L560.67 48.23L561.82 49.82L561.98 70.75L561.98 86.63L561.98 254.00L561.37 255.87L559.78 257.02" fill="none" stroke="#0b4fb3" stroke-width="1.94"/>
+<path d="M-10.77 304.80L10.77 304.80M0.00 315.57L0.00 294.03" stroke="#000" stroke-width="2.58"/>
+</svg>
+</section>
+</body></html>

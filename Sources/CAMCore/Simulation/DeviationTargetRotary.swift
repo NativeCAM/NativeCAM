@@ -6,8 +6,7 @@ import simd
 /// do on a flat job. A cell's target Z is the target's distance from the axis less the sheet's radius, so the value is
 /// the radial difference: + material left, − a gouge.
 ///
-/// What's compared (indexed faces are compared on their own grids, `DeviationTargetFaces.swift`; wrapped 2.5D
-/// toolpaths come next):
+/// What's compared (indexed faces are compared on their own grids, `DeviationTargetFaces.swift`):
 /// - **3D rotary roughing and finishing:** the model's outside along the ray from the axis (`RotaryDropCutter`'s
 ///   farthest crossing, as the preview shows it), grown by the roughing allowance all round when comparing against it
 ///   (`GrownRotaryModel`, as rotary roughing grows its bit). A ray that
@@ -15,6 +14,9 @@ import simd
 /// - **Turned Profile:** the drawn profile itself (`TurnedProfile.radius(at:)`), not the surface the cutter follows,
 ///   which is built a little outside it. Its spans drawn on the blank's surface are gouges only.
 /// - **Rounding:** the diameter it turns the blank down to, over the stretch its cutter's centre covers.
+/// - **Wrapped profiles, pockets, drilled holes and flutes:** each bit's own envelope round the axis, stamped from the
+///   drawing (`DeviationTargetWrapped.swift`); gouges only, but a flute over a model or a turned profile stays two-sided.
+///   Wrapped V-carves, prisms, chamfers and edge profiles aren't judged: the cells their cutter reaches are counted.
 /// - **Stubs and the rest of the blank:** gouges only, against the blank as entered (a square bar keeps its square) or
 ///   the rounding's diameter where a rounding covers it. Inside the chuck's jaws nothing is compared.
 ///
@@ -44,6 +46,13 @@ extension DeviationTarget {
         /// Indexed-face toolpaths whose cuts aren't compared: on faces with nothing the map judges (`DeviationJob`
         /// counts them; `buildRotary` alone counts every indexed toolpath).
         public var indexed: Int = 0
+        /// Whether a Rounding is among the designs (the target's name when no model or Turned Profile is).
+        public var rounding = false
+        /// Wrapped 2.5D operations whose cuts aren't judged round the blank (`stampWrapped` doesn't design them): their
+        /// names, in the job's order.
+        public var notJudged: [String] = []
+        /// Cells past a profile's toolpath on the waste side, where its leads may go: not compared.
+        public var leads = 0
 
         /// The angle (degrees, −180…180) of sheet Y `y`.
         public func degrees(atY y: Double) -> Double {
@@ -71,7 +80,7 @@ extension DeviationTarget {
             switch op.kind {
             case .rotaryFinish, .rotaryRough: return project.shapes(for: op).contains { !$0.isKeepOut && $0.modelSpec?.rotary != nil }
             case .turning, .rounding: return true
-            default: return false
+            default: return project.stock.rotary?.isWrapped == true && wrappedDesignable(op)
             }
         }
     }
@@ -241,12 +250,39 @@ extension DeviationTarget {
             }
         }
 
-        // Cells a wrapped 2.5D toolpath (a flute, a profile, a pocket wrapped round the blank) cuts by design: not
-        // compared yet (PR 2 judges them against their design), rather than read as gouges into the turned surface.
+        // Wrapped profiles, pockets, drilled holes and flutes: their bit's own envelope round the axis, stamped from the
+        // drawing onto what the designs above keep (`stampWrapped`).
+        var wallEdge = [Bool](repeating: false, count: n)
+        var stamped = [Bool](repeating: false, count: n)
+        var leadBand = [Bool](repeating: false, count: n)
+        var handled = Set<UUID>()
+        if blank.isWrapped {
+            let start = (0..<n).map { kind[$0] == .none || !r[$0].isFinite ? base[$0] : min(r[$0], base[$0]) }
+            let s = stampWrapped(project: project, ops: ops, grid: grid, start: start)
+            handled = s.handled
+            tools += s.tools
+            for i in 0..<n where !skipped[i] && !isHidden[i] {
+                if s.edge[i] { wallEdge[i] = true; continue }
+                if s.leads[i] { leadBand[i] = true; continue }
+                guard s.lowered[i] else { continue }
+                r[i] = s.radius[i]
+                stamped[i] = true
+                // A flute over a model or a turned profile is an exact sweep: the cell stays two-sided.
+                if s.cut[i] || kind[i] != .model { kind[i] = .part }
+            }
+            let keeps = ops.contains {
+                switch $0.kind { case .rotaryFinish, .rotaryRough, .turning, .rounding: true; default: false }
+            }
+            // Only wrapped 2.5D toolpaths, and none of them designed: nothing judges what they cut.
+            guard keeps || !handled.isEmpty else { throw Refusal.rotary }
+        }
+
+        // Cells any other wrapped 2.5D toolpath (a V-carve, a prism, a chamfer, an edge profile, or one whose design
+        // can't be built from its drawing) cuts: not compared, rather than read as gouges into the turned surface.
         var cutBy2D = [Bool](repeating: false, count: n)
         let comparableIDs = Set(ops.filter {
             switch $0.kind { case .rotaryFinish, .rotaryRough, .turning, .rounding: true; default: false }
-        }.map(\.id))
+        }.map(\.id)).union(handled)
         for tp in job.toolpaths where tp.wrapDiameter != nil && !comparableIDs.contains(tp.sourceOperationID) {
             let tr = tp.tool.radius
             let tool = tp.tool
@@ -304,7 +340,7 @@ extension DeviationTarget {
         // Everything else on the blank: gouges only against what it should keep. Inside the jaws: nothing.
         let grip = blank.chuckGrip ?? 0
         var jaws = 0
-        var excluded = 0
+        var excluded = 0, leads = 0
         for c in 0..<cols {
             let xc = x(c)
             for j in 0..<rws {
@@ -313,8 +349,11 @@ extension DeviationTarget {
                     jaws += 1
                     kind[i] = .none
                     r[i] = .infinity
-                } else if cutBy2D[i] {
-                    excluded += 1
+                } else if wallEdge[i] {
+                    kind[i] = .none
+                    r[i] = .infinity
+                } else if cutBy2D[i] || leadBand[i] {
+                    if cutBy2D[i] { excluded += 1 } else { leads += 1 }
                     kind[i] = .none
                     r[i] = .infinity
                 } else if isHidden[i] {
@@ -359,10 +398,17 @@ extension DeviationTarget {
         let modelOps = ops.contains {
             switch $0.kind { case .rotaryFinish, .rotaryRough, .turning: true; default: false }
         }
+        let designCells = (0..<n).filter { stamped[$0] && kind[$0] != .none }.count
         var t = DeviationTarget(columns: cols, rows: rws, cellSize: grid.cellSize, origin: u.origin, z: z, cosine: cosine, kind: kind,
-                                against: against, excludedCut: excluded, designCells: 0, hasModel: modelOps, tools: tools, slopeFloor: 0)
-        t.radial = Radial(radius: radius, centerY: grid.centerY, xZero: stock.originPoint.x, hidden: hidden, nearEnds: nearEnds, jaws: jaws,
-                          indexed: job.toolpaths.filter { $0.wrapDiameter == nil && !$0.isEmpty }.count)
+                                against: against, excludedCut: excluded, designCells: designCells, hasModel: modelOps, tools: tools,
+                                slopeFloor: 0)
+        var radial = Radial(radius: radius, centerY: grid.centerY, xZero: stock.originPoint.x, hidden: hidden, nearEnds: nearEnds,
+                            jaws: jaws, indexed: job.toolpaths.filter { $0.wrapDiameter == nil && !$0.isEmpty }.count)
+        radial.rounding = ops.contains { if case .rounding = $0.kind { true } else { false } }
+        let cutting = Set(job.toolpaths.filter { $0.wrapDiameter != nil && !$0.isEmpty }.map(\.sourceOperationID))
+        radial.notJudged = ops.filter { cutting.contains($0.id) && !comparableIDs.contains($0.id) }.map(\.name)
+        radial.leads = leads
+        t.radial = radial
         return t
     }
 }

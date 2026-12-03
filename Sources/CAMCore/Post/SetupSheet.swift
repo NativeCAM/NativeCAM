@@ -25,6 +25,26 @@ public enum SetupSheet {
         return head(project.name) + body + "</body></html>\n"
     }
 
+    /// The notes and checks that say one toolpath relies on another being cut too (`JobIssue.dependsOn`), whatever their
+    /// severity (#374): the operator works from the sheet, so it says what not to skip or reorder. Empty when there are
+    /// none.
+    static func runOrder(_ issues: [JobIssue], checks: [GCodeCheck.Issue] = []) -> String {
+        var seen = Set<String>()
+        let deps = issues.filter { $0.dependsOn != nil && seen.insert($0.id).inserted }
+        let fileDeps = checks.filter { $0.dependsOn != nil }
+        guard !deps.isEmpty || !fileDeps.isEmpty else { return "" }
+        var h = "<h2>Depends on other toolpaths</h2>\n<p>These toolpaths rely on others: run every toolpath named here, in the job's order.</p>\n"
+            + "<ul class=\"depends\">\n"
+        for i in deps {
+            h += "<li class=\"\(i.severity.rawValue)\">\(i.operation.map { esc($0) + ": " } ?? "")\(esc(i.message)) "
+                + "<b>Depends on \(esc(i.dependsOn ?? ""))</b>.</li>\n"
+        }
+        for i in fileDeps {
+            h += "<li class=\"\(i.severity.rawValue)\">G-code: \(esc(i.text)) <b>Depends on \(esc(i.dependsOn ?? ""))</b>.</li>\n"
+        }
+        return h + "</ul>\n"
+    }
+
     /// The page's head and styles.
     static func head(_ title: String) -> String {
         """
@@ -118,6 +138,7 @@ public enum SetupSheet {
         }
         h += "</table>\n"
         h += unmeasuredNote(project)
+        h += runOrder(job.issues, checks: checks)
         let open = job.issues.filter { $0.severity != .info }
         let fileChecks = checks.filter { $0.severity != .info }
         if !open.isEmpty || !fileChecks.isEmpty {
@@ -262,6 +283,7 @@ public enum SetupSheet {
         }
         h += "</table>\n"
         h += unmeasuredNote(project)
+        h += runOrder(job.issues, checks: checks)
         let open = job.issues.filter { $0.severity != .info }
         let fileChecks = checks.filter { $0.severity != .info }
         if !open.isEmpty || !fileChecks.isEmpty {
@@ -849,6 +871,7 @@ public enum SetupSheet {
             h += "</ul>\n"
         }
 
+        h += runOrder(listChecks ? job.issues : [], checks: checks)
         let open = listChecks ? job.issues.filter { $0.severity != .info } : []
         let fileChecks = checks.filter { $0.severity != .info }
         if !open.isEmpty || !fileChecks.isEmpty {

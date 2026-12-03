@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A smaller rest roughing reaches the trench setup sheet</title>
+<style>
+body { font: 13px/1.4 -apple-system, "Helvetica Neue", sans-serif; color: #111; background: #fff; margin: 24px; }
+h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 15px; margin: 22px 0 6px; }
+.sub { color: #555; margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
+th { font-weight: 600; background: #f4f4f4; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; margin: 0; } dt { color: #555; } dd { margin: 0; }
+.change td { background: #fff7e0; } tr.tilerow td { background: #e8f1ff; } .error { color: #b00020; } .warning { color: #8a5a00; }
+section.tile { break-before: page; margin-top: 28px; border-top: 2px solid #ccc; padding-top: 6px; }
+svg.preview { width: 100%; max-height: 520px; border: 1px solid #ddd; background: #fafafa; margin-top: 10px; }
+@media print { body { margin: 0; } h2 { break-after: avoid; } tr { break-inside: avoid; } section.tile { border-top: none; margin-top: 0; } }
+</style></head><body>
+<h1>A smaller rest roughing reaches the trench</h1>
+<div class="sub">Setup sheet · 2027-01-15 08:00 · Job.tap</div>
+
+<h2>Job</h2>
+<dl>
+<dt>Machine</dt><dd>PRO6060 (5 × 5 ft), Avid Mach4, VFD spindle, Manual (M6)</dd>
+<dt>Material</dt><dd>Maple: 80.0 mm × 60.0 mm × 20.0 mm</dd>
+<dt>XY zero</dt><dd>Lower left of the material</dd>
+<dt>Z zero</dt><dd>Material top</dd>
+<dt>Safe Z</dt><dd>10.0 mm above the material</dd>
+<dt>G-code units</dt><dd>Millimetres (G21)</dd>
+<dt>Run time</dt><dd>About 3:45</dd>
+<dt>Cutting extents</dt><dd>X 20.0 mm to 60.0 mm, Y 15.3 mm to 44.5 mm, Z -12.0 mm to 2.0 mm (work coordinates)</dd>
+</dl>
+<h2>Tools</h2>
+<table><tr><th>#</th><th>Tool</th><th>Type</th><th class="num">Diameter</th><th class="num">Cutting length</th><th class="num">Stick-out</th><th class="num">Min stick-out</th><th>Holder</th></tr>
+<tr><td>1</td><td>T1 1/4&quot; Upcut End Mill</td><td>End Mill</td><td class="num">6.3 mm</td><td class="num">25.4 mm</td><td class="num">38.1 mm</td><td class="num">26.0 mm</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>2</td><td>T2 1/8&quot; Upcut End Mill</td><td>End Mill</td><td class="num">3.2 mm</td><td class="num">12.7 mm</td><td class="num">25.4 mm</td><td class="num">14.0 mm</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+<tr><td>3</td><td>T11 1/8&quot; Ball Nose</td><td>Ball Nose</td><td class="num">3.2 mm</td><td class="num">19.0 mm</td><td class="num">31.7 mm</td><td class="num">20.0 mm</td><td>Avid 3 HP spindle, ER20 nut, default, not measured</td></tr>
+</table>
+<p class="note">Collision checks use NativeCAM's default spindle and collet nut (Avid 3 HP spindle, ER20 nut), not measured ones: measure yours under Machine ▸ Spindle and holder.</p>
+<p class="note">Not measured, so not checked for collisions: the gantry's underside and the nut's height at the top of Z.</p>
+<h2>Run order</h2>
+<table><tr><th>#</th><th>Toolpath</th><th>Tool</th><th class="num">RPM</th><th class="num">Feed</th><th class="num">Depth</th><th class="num">Time</th></tr>
+<tr class="change"><td></td><td colspan="6">Load T1 1/4&quot; Upcut End Mill and zero Z (material top) before starting.</td></tr>
+<tr><td>1</td><td>Rough the trench</td><td>T1</td><td class="num">13000</td><td class="num">5588 mm/min</td><td class="num">3.8 mm</td><td class="num">0:05</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T2 1/8&quot; Upcut End Mill and re-zero Z with the touch plate, then press Cycle Start.</td></tr>
+<tr><td>2</td><td>Rest roughing</td><td>T2</td><td class="num">18000</td><td class="num">3048 mm/min</td><td class="num">11.5 mm</td><td class="num">0:55</td></tr>
+<tr class="change"><td></td><td colspan="6">Change to T11 1/8&quot; Ball Nose and re-zero Z with the touch plate, then press Cycle Start.</td></tr>
+<tr><td>3</td><td>Finish the trench</td><td>T11</td><td class="num">15000</td><td class="num">6350 mm/min</td><td class="num">12.0 mm</td><td class="num">0:44</td></tr>
+</table>
+<h2>Depends on other toolpaths</h2>
+<p>These toolpaths rely on others: run every toolpath named here, in the job's order.</p>
+<ul class="depends">
+<li class="info">Rough the trench: '1/4&quot; Upcut End Mill' doesn't fit at every layer: 1 spot isn't roughed at some layer. The largest is at X 22.540, Y 27.700 mm, where it isn't roughed from 3.833 mm to 11.500 mm deep, leaving 7.667 mm over the target (the model plus the allowance). 'Rest roughing' roughs them after it, before any finish meets them. <b>Depends on Rest roughing</b>.</li>
+</ul>
+</body></html>

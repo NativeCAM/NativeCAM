@@ -105,7 +105,8 @@ extension Model3DGenerator {
         let head = "'\(tool.name)' doesn't fit at every layer: \(count) roughed at some layer"
         return DroppedCheck(
             warning: head + ", so the finish meets more than a layer of stock there. " + largest
-                + " Rough them with a smaller bit in another 3D roughing after this one (a rest roughing), before the finish.",
+                + " Add a 3D roughing with a smaller bit after this one, before the finish, or use a smaller bit for this "
+                + "roughing; a second roughing re-cuts the whole area, so it may take longer.",
             reachedLead: head + ". " + largest,
             samples: spots.map(\.samples))
     }

@@ -1,0 +1,13 @@
+$ nativecam-cli sim deviation/wrapped/wrapped-sign.nativecam --deviation --fail-on-gouge --deviation-report <out>/w.json --deviation-png <out>/w.png
+Simulated 214 steps on a 1500x785 grid (0.20 mm cells) in <time>
+Rotary blank, job time 0:02:29:
+  Wrapped toolpaths: removed 9.5 cm³ all the way round (heights and PNG show the sheet unrolled)
+Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.100 mm; gouges narrower than about 0.400 mm may not show, and show no deeper than they are)
+  Compared 1174391 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+  Gouge: none beyond tolerance
+  Left: none beyond tolerance
+  Steep (over 80°, estimated): 0.2% of compared cells
+  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.
+Wrote <out>/w.png
+Wrote <out>/w.json
+exit 0

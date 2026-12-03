@@ -238,6 +238,8 @@ struct InvariantSweepTests {
         for f in files where gouges {
             violations += InvariantSweep.gouges(f.gcode, toolpaths: f.toolpaths, project: f.project, dialect: dialect)
         }
+        // Every order dependency between toolpaths prints on the setup sheet (#374).
+        violations += InvariantSweep.sheetDepends(SetupSheet.html(project: project, job: job), job: job)
         // A rotary job's setup sheet against its file.
         if project.stock.rotary != nil, !files.isEmpty {
             violations += InvariantSweep.sheetX(SetupSheet.html(project: project, job: job), gcode: files.map(\.gcode),

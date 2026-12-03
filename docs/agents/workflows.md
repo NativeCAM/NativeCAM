@@ -431,7 +431,7 @@ $ echo $?
 
 ## 8. Read the setup sheet and run-time estimate
 
-`post --sheet out.html` writes the printable setup sheet. It holds the machine, material and zero; the tools in loading order; the run order with tool changes and times; each inlay toolpath's side and depths; clamps; and the open checks. It's HTML: read it as text, without the tags and the stylesheet, or render it.
+`post --sheet out.html` writes the printable setup sheet. It holds the machine, material and zero; the tools in loading order; the run order with tool changes and times; each inlay toolpath's side and depths; clamps; the open checks; and, under **Depends on other toolpaths**, every note that says one toolpath relies on another (info notes too), each ending "Depends on <toolpath>". When you hand over files, name those dependencies: a file that leaves one of them out, or runs it in a different order, cuts what the job didn't plan for. It's HTML: read it as text, without the tags and the stylesheet, or render it.
 
 ```bash
 "$CLI" post demo.nativecam -o demo.tap --sheet demo.html

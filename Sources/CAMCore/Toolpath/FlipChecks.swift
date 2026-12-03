@@ -314,7 +314,7 @@ enum FlipChecks {
                         + "board, or make one of them shallower.", operation: g.opB))
                 case .holes:
                     out.append(JobIssue(.info, "Side B: cuts through where \(other) cut through, at \(places(g.spots)), over about "
-                        + "\(total): a hole through the board, cut from both faces.", operation: g.opB))
+                        + "\(total): a hole through the board, cut from both faces.", operation: g.opB, dependsOn: other))
                 }
             }
         }

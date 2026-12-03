@@ -515,7 +515,15 @@ extension DeviationTarget {
     /// reaches it (the edges found by bisection), each such stretch ramped as a flute of its own length, its tip that
     /// depth below where the bit touches the model (`FlutingGenerator.Surface`, the exact drop-cutter). Stations every
     /// 0.05 mm, each piece at its deeper end's depth.
-    static func fluteOnModelPieces(_ line: Polyline, params p: FlutingParams, surface: FlutingGenerator.Surface) -> [FluteSweep.Piece] {
+    ///
+    /// `floor` is the map's own reading of the model's surface straight under (or, wrapped, along the ray through) a point,
+    /// in the surface's Z, from a ray cast of the model's triangles that doesn't go through the generator's drop-cutter
+    /// (#377). The bit's tip rests on the model, so it's never below the surface at its own centre: where the drop-cutter
+    /// reads lower than that, the target is taken from the floor instead, so a drop-cutter that reads too low can't take the
+    /// target down with the toolpath and hide the gouge. A drop-cutter that reads low but still above the surface at the
+    /// bit's centre (missing a rise under the bit's side) isn't caught by it.
+    static func fluteOnModelPieces(_ line: Polyline, params p: FlutingParams, surface: FlutingGenerator.Surface,
+                                   floor: ((Vec2) -> Double)? = nil) -> [FluteSweep.Piece] {
         var pts = line.points
         if line.isClosed { pts.append(pts[0]) }
         var arc = [0.0]
@@ -555,7 +563,11 @@ extension DeviationTarget {
         for (a, b) in stretches where b - a > 1e-6 {
             sorted = stations.filter { $0 > a && $0 < b }.sorted()
             let along = [a] + sorted + [b]
-            let tip = along.map { -surface.z(at: point($0)) + p.depth(at: $0 - a, fluteLength: b - a) }
+            let tip = along.map { s -> Double in
+                let q = point(s)
+                let z = max(surface.z(at: q), floor.map { $0(q) } ?? -.infinity)
+                return -z + p.depth(at: s - a, fluteLength: b - a)
+            }
             for k in 0..<(along.count - 1) where along[k + 1] - along[k] > 1e-9 {
                 let d = max(tip[k], tip[k + 1])
                 out.append(.init(a: point(along[k]), b: point(along[k + 1]), za: d, zb: d))

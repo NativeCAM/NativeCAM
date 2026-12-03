@@ -1,0 +1,8 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The panel is cut at a -0.5 mm allowance on purpose: the deviation map reads it as a gouge (post doesn't warn about an allowance).
+warning: Pocket: The rotary axis turns at most
+warning: Panel: The rotary axis turns at most
+warning: Panel: Chip load comes down to
+warning: Pocket: Cuts
+warning: Panel: Cuts
+warning: Flute: Cuts
