@@ -339,7 +339,10 @@ struct HelicalBoreCatalogTests {
         try Self.checkBores(tp, p, depth: 0.5.inch, helix: Self.climb)
         let notes = job.issues.filter { $0.severity == .info }.map(\.message)
         #expect(notes.contains { $0.contains("Bit-size hole and Just-over hole") && $0.contains("1.05") })
-        #expect(notes.contains { $0.contains("Undersize hole") && $0.contains("smaller than the bit") })
+        // A hole narrower than the bit is a warning, not a note: it comes out larger than drawn (#381).
+        let warnings = job.issues.filter { $0.severity == .warning }.map(\.message)
+        #expect(warnings.contains { $0.contains("The bit is wider than the drawn hole: Undersize hole") })
+        #expect(!notes.contains { $0.contains("Undersize hole") })
     }
 
     @Test func wideHoleNotesAPocketIsFaster() throws {
@@ -426,7 +429,8 @@ struct HelicalBoreCatalogTests {
         if case var .drill(d) = plunged.kind { d.helix = nil; plunged.kind = .drill(d) }
         let old = ProtectedRegions.band(plunged, shapes: p.shapes(for: op), stock: p.stock, flattenTolerance: 0.01, arcTolerance: 0.005)
         let oldInner = old.map { l in l.points.map { $0.distance(to: centre) }.max() ?? 0 }.min() ?? 0
-        #expect(abs(oldInner - Self.quarter.radius) < 0.05)
+        // Plunged, the band is still round the hole as drawn, never the bit (#381).
+        #expect(abs(oldInner - 17.5) < 0.05, "\(oldInner)")
     }
 
     @Test func setupSheetStatesEachHole() throws {

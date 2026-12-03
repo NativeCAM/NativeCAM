@@ -249,10 +249,12 @@ public struct ProtectedRegions: Sendable {
                 regions = closedRegions()
             }
             return outside(regions.flatMap(\.loops))
-        case let .drill(p):
-            // A bored hole's band is round its drawn size (Helical bore), a plunged one's round the bit.
+        case .drill:
+            // The band is round the hole as drawn, whatever the bit (#381): a bit wider than the hole cuts into it, which
+            // the drill's own warning reports. A hole with no drawn size (a point) is held round the bit.
             guard op.tool.radius > 1e-6 else { return [] }
-            return DrillGenerator.cutHoles(shapes, params: p, tool: op.tool, tolerance: flattenTolerance).flatMap { c, r -> [Polyline] in
+            return Self.drawnHoles(shapes, tolerance: flattenTolerance).flatMap { h -> [Polyline] in
+                let c = h.center, r = h.diameter.map { $0 / 2 } ?? op.tool.radius
                 let outer = circle(c, radius: r + w, tolerance: tol), hole = circle(c, radius: r, tolerance: tol)
                 return [outer.oriented(counterClockwise: true), hole.oriented(counterClockwise: false)]
             }
@@ -287,6 +289,26 @@ public struct ProtectedRegions: Sendable {
         case .rough3D, .finish3D, .rounding, .rotaryFinish, .rotaryRough, .moulding, .turning:
             return []
         }
+    }
+
+    /// The holes a Drill toolpath's shapes draw, read from the drawing alone (never from its bit, #381): a circle's centre
+    /// and diameter, each closed loop of imported paths at its centre, with its diameter when it's round, and any other
+    /// shape's placement point, with no size. A hole with no size has no design to judge.
+    static func drawnHoles(_ shapes: [DesignShape], tolerance: Double) -> [(center: Vec2, diameter: Double?)] {
+        var out: [(center: Vec2, diameter: Double?)] = []
+        for shape in shapes {
+            switch shape.kind {
+            case let .circle(radius):
+                out.append((shape.position, 2 * radius * shape.scale))
+            case let .paths(paths) where paths.allSatisfy({ $0.isClosed }):
+                for loop in shape.polylines(tolerance: tolerance) {
+                    out.append((loop.bounds.center, SizeFilter.circleDiameter(loop)))
+                }
+            default:
+                out.append((shape.position, nil))
+            }
+        }
+        return out
     }
 
     static func circle(_ c: Vec2, radius r: Double, tolerance: Double) -> Polyline {
