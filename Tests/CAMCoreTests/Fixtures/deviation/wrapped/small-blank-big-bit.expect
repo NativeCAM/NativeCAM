@@ -2,6 +2,6 @@
 warning: Pocket: The rotary axis turns at most
 warning: Window: The rotary axis turns at most
 warning: Boss: The rotary axis turns at most
-warning: Pocket: A wrapped design is true to size only at the wrap diameter
-warning: Window: A wrapped design is true to size only at the wrap diameter
-warning: Boss: A wrapped design is true to size only at the wrap diameter
+warning: Pocket: Cuts
+warning: Window: Cuts
+warning: Boss: Cuts

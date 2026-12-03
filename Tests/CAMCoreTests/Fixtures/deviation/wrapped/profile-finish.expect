@@ -1,5 +1,5 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
 warning: Boss: The rotary axis turns at most
 warning: Window: The rotary axis turns at most
-warning: Boss: A wrapped design is true to size only at the wrap diameter
-warning: Window: A wrapped design is true to size only at the wrap diameter
+warning: Boss: Cuts
+warning: Window: Cuts
