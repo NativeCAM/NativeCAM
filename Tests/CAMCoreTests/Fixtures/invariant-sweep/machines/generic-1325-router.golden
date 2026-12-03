@@ -1,4 +1,4 @@
 # Invariant sweep (#303): what Generic 1325 router trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Generic 1325 router work area.
 demo: demo-pawn | error: RichAuto DSP has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.

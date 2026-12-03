@@ -1,6 +1,6 @@
 # Invariant sweep (#303): what OpenBuilds LEAD 1010 trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the OpenBuilds LEAD 1010 work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 13.4852 in more than the machine's 31.8898 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 18.6348 in more than the machine's 28.7402 in of X travel.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the OpenBuilds LEAD 1010 work area.

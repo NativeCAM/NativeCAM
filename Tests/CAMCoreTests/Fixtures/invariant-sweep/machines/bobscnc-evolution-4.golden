@@ -9,7 +9,7 @@ demo: demo-relief | warning: G-code: Feed F5588.0 is above the machine's maximum
 demo: demo-relief | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (5 more lines like this.)
 demo: demo-relief | warning: G-code: Feed F6350.0 is above the machine's maximum of 200.0000 in/min. (172 more lines like this.)
 demo: demo-relief | warning: Rough relief: Feed 220.0000 in/min exceeds the machine's configured maximum.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the BobsCNC Evolution 4 work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 21.3750 in more than the machine's 24.0000 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 23.3750 in more than the machine's 24.0000 in of X travel.
 demo: demo-nesting | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.0950 in more than the machine's 3.3000 in of Z travel.
@@ -19,7 +19,7 @@ demo: demo-nesting | warning: Cut out parts: Feed 220.0000 in/min exceeds the ma
 demo: demo-nesting | warning: Cut out parts: Material + clearance + tool stickout may exceed the Z travel (3.3000 in).
 demo: demo-nesting | warning: Drill shelf-pin holes: Material + clearance + tool stickout may exceed the Z travel (3.3000 in).
 demo: demo-nesting | warning: G-code: Feed F5588.0 is above the machine's maximum of 200.0000 in/min. (58 more lines like this.)
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the BobsCNC Evolution 4 work area.
 demo: demo-nesting-sheets | error: G-code: The program spans 1.7700 in in Z; with 1.6250 in of tool sticking out that's 0.0950 in more than the machine's 3.3000 in of Z travel.
 demo: demo-nesting-sheets | warning: Cut hand hold: Feed 220.0000 in/min exceeds the machine's configured maximum.
 demo: demo-nesting-sheets | warning: Cut hand hold: Material + clearance + tool stickout may exceed the Z travel (3.3000 in).

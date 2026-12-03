@@ -3,7 +3,7 @@
 demo: demo-sign | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
 demo: demo-relief | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (2 more lines like this.)
 demo: demo-nesting | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Sienci Labs AltMill 4×8 work area.
 demo: demo-nesting-sheets | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
 demo: demo-pawn | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
 flip/meet-through.nativecam | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.

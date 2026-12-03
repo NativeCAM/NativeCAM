@@ -1,6 +1,6 @@
 # Invariant sweep (#303): what Inventables X-Carve Pro 4×4 trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Inventables X-Carve Pro 4×4 work area.
 demo: demo-pawn | error: G-code: Grbl via Easel has no A axis, so it can't run the rotary moves (A words) in this file. (189 more lines like this.)
 demo: demo-pawn | error: G-code: Grbl via Easel has no A axis, so it can't run the rotary moves (A words) in this file. (6590 more lines like this.)
 demo: demo-pawn | error: Grbl via Easel has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.

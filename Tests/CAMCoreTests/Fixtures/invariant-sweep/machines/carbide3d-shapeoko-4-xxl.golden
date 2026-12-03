@@ -1,8 +1,8 @@
 # Invariant sweep (#303): what Carbide 3D Shapeoko 4 XXL trips in the machine sample beyond each case's sidecar.
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Carbide 3D Shapeoko 4 XXL work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 12.3750 in more than the machine's 33.0000 in of Y travel.
 demo: demo-nesting | error: G-code: The program moves 47.3750 in in X, retracts and park included, 14.3750 in more than the machine's 33.0000 in of X travel.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Carbide 3D Shapeoko 4 XXL work area.
 demo: demo-pawn | error: Carbide Motion has no A axis NativeCAM can write rotary moves for. If you turn the blank by hand or with an indexer, turn on Turn by hand under Rotary Axis.
 demo: demo-pawn | error: G-code: Carbide Motion has no A axis, so it can't run the rotary moves (A words) in this file. (6779 more lines like this.)

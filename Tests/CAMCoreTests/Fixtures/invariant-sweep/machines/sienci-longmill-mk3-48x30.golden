@@ -2,10 +2,10 @@
 # Written by NATIVECAM_UPDATE_GOLDENS=1 scripts/test.sh --filter InvariantSweepTests; these # lines are kept.
 demo: demo-sign | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
 demo: demo-relief | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (2 more lines like this.)
-demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting | error: Cut out parts: Toolpath is larger than the Sienci Labs LongMill MK3 48×30 work area.
 demo: demo-nesting | error: G-code: The program moves 45.3750 in in Y, retracts and park included, 13.3750 in more than the machine's 32.0000 in of Y travel.
 demo: demo-nesting | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
-demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Custom work area.
+demo: demo-nesting-sheets | error: Cut out parts: Toolpath is larger than the Sienci Labs LongMill MK3 48×30 work area.
 demo: demo-nesting-sheets | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.
 demo: demo-pawn | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6. (1 more line like this.)
 flip/meet-through.nativecam | warning: G-code: Whether M6 stops for the tool change depends on the program sending the file. Make sure yours pauses on M6.

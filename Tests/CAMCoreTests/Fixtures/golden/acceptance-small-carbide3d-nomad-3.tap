@@ -1,7 +1,7 @@
 (NativeCAM acceptance test)
 (Post: Carbide Motion - NativeCAM 0.1)
 (Created: 2027-01-15 08:00)
-(Machine: Custom, spindle)
+(Machine: Carbide 3D Nomad 3, spindle)
 (Tool changes: M6)
 (Material: Scrap for testing X180.000 Y120.000 Z19.000 mm)
 (Z zero: Material top  XY zero: Lower left)

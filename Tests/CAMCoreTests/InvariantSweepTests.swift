@@ -69,6 +69,9 @@ struct InvariantSweepTests {
         #expect(InvariantSweep.foreignUnit(in: "Cuts 3 in a row.", units: .mm, names: []) == "3 in")
         #expect(InvariantSweep.foreignUnit(in: "It reaches 1.2000 in (30.480 mm) from the axis.", units: .inch, names: []) == nil)
         #expect(InvariantSweep.foreignUnit(in: "It reaches 30.480 mm (1.2000 in) from the axis.", units: .mm, names: []) == nil)
+        // A range in both systems (#309); a range in the other system alone is still caught.
+        #expect(InvariantSweep.foreignUnit(in: "No circles 7.5–8.5 mm (0.295–0.335 in) across.", units: .inch, names: []) == nil)
+        #expect(InvariantSweep.foreignUnit(in: "No circles 7.5–8.5 mm across.", units: .inch, names: []) == "8.5 mm")
     }
 
     /// Each invariant fires on a file that breaks it, and stays quiet on one that doesn't.
