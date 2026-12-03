@@ -711,12 +711,10 @@ public enum CAMEngine {
                     }
                     issues.append(contentsOf: validate(tp, operation: op, project: project, stockOverModel: stockOverModel))
                     if wrap != nil, radial != nil { tp.forEachMotion { s, m in radial!.apply(m, from: s, tool: tp.tool) } }
-                    // A 3D roughing's dropped spots that a later toolpath clears before any 3D finish meets them (a
-                    // smaller rest roughing, say) are a note naming it, not a warning (#371). A finish meets the rest as
-                    // they are, so they stay warnings; its own stock check still applies.
-                    if case .finish3D = op.kind {
-                        openDropped.removeAll { $0.face == face }
-                    } else {
+                    // A 3D roughing's dropped spots that a later 3D roughing clears before any other 3D toolpath meets
+                    // them (a smaller rest roughing) are a note naming it, not a warning (#371). A finish meets the rest
+                    // as they are, so they stay warnings; its own stock check still applies.
+                    if case .rough3D = op.kind {
                         for k in openDropped.indices.reversed() where openDropped[k].face == face && openDropped[k].check.reached(model.grid) {
                             let o = openDropped.remove(at: k)
                             let name = toolpaths[o.index].name, note = o.check.note(reachedBy: tp.name)
@@ -726,6 +724,9 @@ public enum CAMEngine {
                                 issues[j] = JobIssue(.info, note, operation: name)
                             }
                         }
+                    } else if op.kind.is3D {
+                        // A 3D finish (a moulding's included) meets them as they are.
+                        openDropped.removeAll { $0.face == face }
                     }
                     if let dropped, wrap == nil, stock.rotary == nil { openDropped.append((face, toolpaths.count, dropped)) }
                     toolpaths.append(tp)

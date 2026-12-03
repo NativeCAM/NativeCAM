@@ -48,7 +48,7 @@ struct RoughDroppedLayerTests {
         var ops = [CAMOperation(id: id(3), name: "Rough the trench", kind: .rough3D(Rough3DParams(allowance: 0.5, clearing: clearing)),
                                 shapeIDs: [shape.id], tool: roughTool)]
         if let rest {
-            ops.append(CAMOperation(id: id(5), name: "Rest rough with \(rest.name)", kind: .rough3D(Rough3DParams(allowance: 0.5)),
+            ops.append(CAMOperation(id: id(5), name: "Rest roughing", kind: .rough3D(Rough3DParams(allowance: 0.5)),
                                     shapeIDs: [shape.id], tool: rest))
         }
         if finish {
@@ -126,7 +126,7 @@ struct RoughDroppedLayerTests {
         let first = try #require(job.toolpaths.first)
         #expect(!first.warnings.contains { $0.contains("doesn't fit at every layer") }, "\(first.warnings)")
         let note = try #require(first.notes?.first { $0.contains("doesn't fit at every layer") })
-        #expect(note.contains("'Rest rough with 1/8\" Upcut End Mill' roughs them after it"), "\(note)")
+        #expect(note.contains("'Rest roughing' roughs them after it"), "\(note)")
         #expect(job.issues.contains { $0.severity == .info && $0.message == note && $0.operation == first.name })
         #expect(!job.issues.contains { $0.severity == .warning && ($0.message.contains("doesn't fit at every layer") || $0.message.contains("This finish cuts")) },
                 "\(job.issues.map(\.message))")
