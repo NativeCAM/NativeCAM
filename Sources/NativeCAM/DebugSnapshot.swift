@@ -23,6 +23,9 @@ import simd
 /// outlines, draws the Nest Parts sheet (nest-sheet.png) and the toolpaths from above before and after
 /// (nest-before.png, nest-after.png), then snapshots the project with the parts moved.
 ///
+/// With `-NativeCAMSnapshotFromModel YES` it opens Toolpaths ▸ 2.5D from 3D Model… on the first flat 3D model
+/// (from-model-sheet.png), makes what it makes and checks that nothing cuts into the model, and draws a derived shape's
+/// and the model's inspector (inspector-derived.png, inspector-model.png); see `fromModel`.
 /// With `-NativeCAMSnapshotInlay YES` it makes an inlay pair from every closed vector as Add Toolpath ▸ Inlay… does,
 /// with `-NativeCAMSnapshotInlayBoundary margin|vector|board` and, with `-NativeCAMSnapshotInlayRaster YES`, the V-bit
 /// clearing the flats in raster lines. It draws the dialog for each boundary (inlay-sheet-*.png), logs the pair and its
@@ -94,6 +97,9 @@ enum DebugSnapshot {
         }
         if UserDefaults.standard.bool(forKey: "NativeCAMSnapshotInlay") {
             project = inlay(project, out: out, log: log, spin: spin)
+        }
+        if UserDefaults.standard.bool(forKey: "NativeCAMSnapshotFromModel") {
+            project = fromModel(project, out: out, log: log, spin: spin)
         }
         if UserDefaults.standard.bool(forKey: "NativeCAMSnapshotCalibration") {
             calibration(project, out: out, log: log, spin: spin)

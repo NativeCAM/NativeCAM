@@ -518,7 +518,7 @@ The human asks for a spoilboard surfacing program. It's a standalone file, not a
 
 ## A mechanical part from a 3D model
 
-A part drawn in CAD (an apron with mortises, a cabinet side with dados and shelf-pin holes) cut with ordinary 2.5D toolpaths that follow its model (#180). Command line only for now.
+A part drawn in CAD (an apron with mortises, a cabinet side with dados and shelf-pin holes) cut with ordinary 2.5D toolpaths that follow its model (#180). The app's **Toolpaths ▸ 2.5D from 3D Model…** does the same; headless, use the command line.
 
 ```bash
 $CLI new "$W/part.nativecam"

@@ -16,8 +16,13 @@ struct InspectorView: View {
                 GroupInspector(project: $project, workspace: workspace, group: g)
             } else if workspace.selectedShapeIDs.count == 1, let index = project.shapes.firstIndex(where: { $0.id == workspace.selectedShapeIDs[0] }) {
                 let id = project.shapes[index].id
+                let shape = project.shapes[index]
                 ShapeInspector(shape: $project.shapes[index], units: project.displayUnits, stock: project.stock,
-                               layers: project.layerNames, setLayer: { project.setLayer($0, of: [id]) })
+                               layers: project.layerNames, setLayer: { project.setLayer($0, of: [id]) },
+                               derivedSummary: project.derivedSummary(of: shape),
+                               selectModel: project.sourceModel(of: shape).map { m in { workspace.selection = [.shape(m.id)] } },
+                               fromModel: shape.modelSpec.map { $0.rotary == nil } == true || shape.derived != nil
+                                   ? { workspace.fromModelRequest = FromModelRequest(model: project.sourceModel(of: shape)?.id ?? id) } : nil)
             } else if workspace.selectedShapeIDs.count > 1 {
                 let ids = Set(workspace.selectedShapeIDs)
                 let layers = Set(project.shapes.filter { ids.contains($0.id) }.map(\.layer))
@@ -525,6 +530,12 @@ struct ShapeInspector: View {
     /// vectors by layer follow). Without it, no layer row.
     var layers: [String] = []
     var setLayer: ((String) -> Void)? = nil
+    /// For a shape derived from a 3D model (#180), what it follows; it can't be moved on its own.
+    var derivedSummary: String? = nil
+    /// Selects the model a derived shape follows.
+    var selectModel: (() -> Void)? = nil
+    /// Opens 2.5D from 3D Model… for this flat model (or the one this derived shape follows).
+    var fromModel: (() -> Void)? = nil
 
     /// A model on a rotary blank: it lies along the axis, so only its place along the blank and its size are set here.
     private var onBlank: RotaryStock? {
@@ -538,6 +549,16 @@ struct ShapeInspector: View {
 
     var body: some View {
         Form {
+            if let derivedSummary {
+                Section("Made from a 3D model") {
+                    Text(derivedSummary).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Spacer()
+                        if let selectModel { Button("Select Model") { selectModel() } }
+                        if let fromModel { Button("2.5D from 3D Model…") { fromModel() } }
+                    }
+                }
+            }
             Section(shape.kind.label) {
                 TextField("Name", text: $shape.name)
                 if let setLayer {
@@ -545,20 +566,22 @@ struct ShapeInspector: View {
                 }
                 if onBlank != nil {
                     LengthField(title: "Middle (X)", mm: $shape.position.x, units: units, help: "Where the middle of the model's length is along the blank")
-                } else {
+                } else if shape.derived == nil {
                     LengthField(title: "Center X", mm: $shape.position.x, units: units)
                     LengthField(title: "Center Y", mm: $shape.position.y, units: units)
                     NumberField(title: "Rotation", value: $shape.rotation, suffix: "°", decimals: 2)
                 }
-                NumberField(title: "Scale", value: Binding(get: { shape.scale * 100 }, set: { shape.scale = max(0.001, $0 / 100) }),
-                            suffix: "%", decimals: 2)
+                if shape.derived == nil {
+                    NumberField(title: "Scale", value: Binding(get: { shape.scale * 100 }, set: { shape.scale = max(0.001, $0 / 100) }),
+                                suffix: "%", decimals: 2)
+                }
                 if shape.modelSpec == nil {
                     let b = shape.bounds
                     LabeledContent("Size", value: "\(units.format(b.width)) × \(units.format(b.height)) \(units.symbol)")
                 }
             }
             Section("Geometry") { geometry }
-            if shape.modelSpec == nil {
+            if shape.modelSpec == nil && shape.derived == nil {
                 Section {
                     Toggle("Clamp / keep-out zone", isOn: Binding(get: { shape.isKeepOut }, set: { shape.keepOutHeight = $0 ? 1.inch : nil }))
                     if let h = shape.keepOutHeight {
@@ -620,7 +643,8 @@ struct ShapeInspector: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         case let .paths(paths):
             LabeledContent("Contours", value: "\(paths.count) (\(paths.filter(\.isClosed).count) closed)")
-            Text("Imported vectors can be moved, rotated and scaled.").font(.caption).foregroundStyle(.secondary)
+            Text(shape.derived == nil ? "Imported vectors can be moved, rotated and scaled." : "Worked out from the model each time: they follow it.")
+                .font(.caption).foregroundStyle(.secondary)
         case let .model(spec) where onBlank != nil:
             RotaryModelRows(shape: $shape, spec: spec, blank: onBlank!, units: units)
         case let .model(spec):
@@ -644,8 +668,15 @@ struct ShapeInspector: View {
             }
             LengthField(title: "Top below surface", mm: Binding(get: { spec.topOffset }, set: { var s = spec; s.topOffset = max(0, $0); set(s) }), units: units,
                         help: "0 puts the model's highest point at the top of the material")
-            Text("Machine it with 3D Roughing, then 3D Finishing (Add Toolpath).")
+            Text("Machine it with 3D Roughing, then 3D Finishing (Add Toolpath), or cut a part from it with 2.5D toolpaths.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let fromModel {
+                HStack {
+                    Spacer()
+                    Button("2.5D from 3D Model…") { fromModel() }
+                        .help("Its outline, flat floors, round holes and slices as vectors that follow it, with toolpaths on them")
+                }
+            }
         }
     }
 }

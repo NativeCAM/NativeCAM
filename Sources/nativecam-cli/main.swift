@@ -993,7 +993,8 @@ case "sim":
     }
     if compare {
         simDeviation(project: project, job: job ?? CAMEngine.generate(project), grid: grid, toolpaths: toolpaths,
-                     lines: sourceLines, args: args, radial: session.radialGrid)
+                     lines: sourceLines, args: args, radial: session.radialGrid,
+                     faces: session.faceAngles.indices.map { (session.faceAngles[$0], session.grid(face: $0)) })
     }
 
 case "nest":
@@ -1587,9 +1588,10 @@ func simTwoSided(project: Project, flip: FlipSetup, sides: [SideJob], holderIssu
     }
 }
 
-/// On a rotary job (#250) `radial` is the simulation round the blank: it's compared laid flat as its unrolled sheet.
+/// On a rotary job (#250) `radial` is the simulation round the blank: it's compared laid flat as its unrolled sheet; and
+/// `faces` each indexed face's grid, compared as a flat job is. Each grid is a section of one report.
 func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, toolpaths: [Toolpath], lines: [[Int]]?, args: [String],
-                  radial: RadialGrid? = nil) {
+                  radial: RadialGrid? = nil, faces: [(angle: Double, grid: HeightGrid)] = []) {
     let u = project.displayUnits
     let against: DeviationTarget.Against
     switch option("--against", in: args) ?? "model" {
@@ -1601,44 +1603,49 @@ func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, t
         against = .allowance(a)
     case let other: fail("--against takes model or allowance, not \(other)")
     }
-    let target: DeviationTarget
-    let grid: HeightGrid
     if project.stock.rotary != nil {
         if let why = DeviationTarget.refusal(for: project) { fail("Deviation: \(why)") }
-        guard let radial else { fail("Deviation: nothing to compare: nothing was simulated round the blank") }
-        grid = radial.unrolled
-        do { target = try DeviationTarget.buildRotary(project: project, job: job, grid: radial, against: against) } catch {
+        let rotary: DeviationJob
+        do { rotary = try DeviationJob.rotary(project: project, job: job, radial: radial, faces: faces, against: against) } catch {
             fail("Deviation: \(error)")
         }
-    } else {
-        grid = flatGrid
-        do { target = try DeviationTarget.build(project: project, job: job, grid: grid, against: against) } catch {
-            fail("Deviation: \(error)")
+        if rotary.hasFaces {
+            rotaryDeviation(rotary, units: u, args: args)
+            return
         }
+        let s = rotary.sections[0]
+        compareDeviation(grid: s.grid, target: s.target, toolpaths: s.toolpaths, lines: lines, units: u, args: args)
+        return
     }
-    let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: grid.cellSize)
+    let target: DeviationTarget
+    do { target = try DeviationTarget.build(project: project, job: job, grid: flatGrid, against: against) } catch {
+        fail("Deviation: \(error)")
+    }
+    compareDeviation(grid: flatGrid, target: target, toolpaths: toolpaths, lines: lines, units: u, args: args)
+}
+
+/// The tolerance `--tolerance` asks for, or the default, never finer than `floor` on `cellSize` cells.
+func deviationTolerance(floor: Double, cellSize: Double, units u: LengthUnit, args: [String]) -> Double {
     var tolerance = max(DeviationMap.defaultTolerance(u), floor)
     if let text = option("--tolerance", in: args) {
         guard let v = Double(text), v > 0 else { fail("--tolerance takes a length in \(u.symbol)") }
         let mm = u.toMM(v)
         if mm < floor - 1e-9 {
-            fail("--tolerance \(text) \(u.symbol) is finer than \(String(format: "%.2f", grid.cellSize)) mm cells can show for these bits"
+            fail("--tolerance \(text) \(u.symbol) is finer than \(String(format: "%.2f", cellSize)) mm cells can show for these bits"
                  + " (at least \(u.format(floor)) \(u.symbol)); pass --cell with a finer cell to compare more closely")
         }
         tolerance = mm
     }
-    let map = DeviationMap(grid: grid, target: target, tolerance: tolerance)
-    let report = DeviationReport(map: map, target: target, toleranceFloor: floor, toolpaths: toolpaths, lines: lines)
+    return tolerance
+}
+
+/// Writes the PNG and JSON the deviation flags ask for, and exits 1 on a gouge with `--fail-on-gouge`.
+func finishDeviation(_ report: DeviationReport, strips: [(label: String?, grid: HeightGrid, map: DeviationMap)], legend: [String],
+                     units u: LengthUnit, args: [String]) {
     report.lines(units: u).forEach { print($0) }
     if let png = option("--deviation-png", in: args) {
-        var legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
-                      String(format: "%.2f mm cells: gouges narrower than about %@ %@ may not show", grid.cellSize,
-                             u.format(2 * grid.cellSize), u.symbol)]
-        if target.radial != nil {
-            legend.append("The blank unrolled: X along it, A round it (A0 in the middle). A's direction and Reversed aren't checked.")
-        }
         do {
-            try DeviationImage.writePNG(grid: grid, map: map, units: u, legend: legend, to: URL(fileURLWithPath: png))
+            try DeviationImage.writePNG(strips: strips, units: u, legend: legend, to: URL(fileURLWithPath: png))
             print("Wrote \(png)")
         } catch { fail("Deviation PNG: \(error)") }
     }
@@ -1649,4 +1656,43 @@ func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, t
         print("[error] \(report.gougeClusters) gouge(s) beyond the tolerance (--fail-on-gouge)")
         exit(1)
     }
+}
+
+/// A rotary job with indexed faces (#250): every grid compared at one tolerance, one report with a section per grid,
+/// and one PNG with a strip per grid.
+func rotaryDeviation(_ rotary: DeviationJob, units u: LengthUnit, args: [String]) {
+    let floors = rotary.sections.map { DeviationMap.toleranceFloor(target: $0.target, toolpaths: $0.toolpaths, cellSize: $0.grid.cellSize) }
+    let worst = floors.indices.max { floors[$0] < floors[$1] } ?? 0
+    let tolerance = deviationTolerance(floor: floors[worst], cellSize: rotary.sections[worst].grid.cellSize, units: u, args: args)
+    var reports: [DeviationReport] = []
+    var strips: [(label: String?, grid: HeightGrid, map: DeviationMap)] = []
+    for (k, s) in rotary.sections.enumerated() {
+        let map = DeviationMap(grid: s.grid, target: s.target, tolerance: tolerance)
+        reports.append(DeviationReport(map: map, target: s.target, toleranceFloor: floors[k], toolpaths: s.toolpaths, face: s.face))
+        let label = s.face.map { "Face at \(RotaryIndex.label($0)): its own design XY, \(String(format: "%.2f", s.grid.cellSize)) mm cells" }
+            ?? "Round the blank, unrolled: X along it, A round it (A0 in the middle), \(String(format: "%.2f", s.grid.cellSize)) mm cells"
+        strips.append((label, s.grid, map))
+    }
+    let report = DeviationReport(sections: reports, uncomparedFaces: rotary.uncomparedFaces, faces3D: rotary.faces3D,
+                                 uncomparedFaceToolpaths: rotary.uncomparedFaceToolpaths, uncomparedRoundToolpaths: rotary.uncomparedRoundToolpaths)
+    let legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
+                  "Gouges narrower than about two cells may not show. Each face is compared with its own toolpaths only.",
+                  "A's direction and Reversed aren't checked."]
+    finishDeviation(report, strips: strips, legend: legend, units: u, args: args)
+}
+
+/// One grid compared: a flat job, or a rotary job compared only round the blank.
+func compareDeviation(grid: HeightGrid, target: DeviationTarget, toolpaths: [Toolpath], lines: [[Int]]?, units u: LengthUnit,
+                      args: [String]) {
+    let floor = DeviationMap.toleranceFloor(target: target, toolpaths: toolpaths, cellSize: grid.cellSize)
+    let tolerance = deviationTolerance(floor: floor, cellSize: grid.cellSize, units: u, args: args)
+    let map = DeviationMap(grid: grid, target: target, tolerance: tolerance)
+    let report = DeviationReport(map: map, target: target, toleranceFloor: floor, toolpaths: toolpaths, lines: lines)
+    var legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
+                  String(format: "%.2f mm cells: gouges narrower than about %@ %@ may not show", grid.cellSize,
+                         u.format(2 * grid.cellSize), u.symbol)]
+    if target.radial != nil {
+        legend.append("The blank unrolled: X along it, A round it (A0 in the middle). A's direction and Reversed aren't checked.")
+    }
+    finishDeviation(report, strips: [(nil, grid, map)], legend: legend, units: u, args: args)
 }

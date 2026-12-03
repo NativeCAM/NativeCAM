@@ -141,7 +141,8 @@ struct OperationInspector: View {
                                  left: workspace.job?.toolpaths.last { $0.sourceOperationID == op.id }?.restAreas)
             DepthSection(depth: Binding(get: { p.depth }, set: { var q = p; q.depth = $0; set(q) }), tool: op.tool, stock: project.stock, units: units,
                          defaultPassDepth: p.defaultPassDepth(op.tool),
-                         passHelp: p.strategy == .adaptive ? "Defaults to the tool's flute length: adaptive cuts the full depth of its flutes at once" : nil)
+                         passHelp: p.strategy == .adaptive ? "Defaults to the tool's flute length: adaptive cuts the full depth of its flutes at once" : nil,
+                         canFollowModel: project.cutsDerivedFloorsOrHoles(op))
             if p.strategy == .adaptive {
                 Section("Entry") {
                     Text("Enters each area on a 2° helix, or ramps along it where a helix doesn't fit.")
@@ -154,7 +155,7 @@ struct OperationInspector: View {
         case let .drill(p):
             let set: (DrillParams) -> Void = { op.kind = .drill($0) }
             Section("Drilling") {
-                if p.followsModel == true {
+                if project.cutsDerivedFloorsOrHoles(op) || p.followsModel == true {
                     // Holes made from a 3D model (#180): their depth is the model's, set from it.
                     Toggle("Follows the 3D model's depth", isOn: Binding(get: { p.followsModel == true },
                                                                          set: { var q = p; q.followsModel = $0 ? true : nil; set(q) }))
@@ -1502,12 +1503,14 @@ struct DepthSection: View {
     /// The pass depth when none is set; nil = the tool's stepdown.
     var defaultPassDepth: Double? = nil
     var passHelp: String? = nil
+    /// The toolpath cuts a floor made from a 3D model (#180), so its depth can follow the model's.
+    var canFollowModel = false
 
     var body: some View {
         let step = defaultPassDepth ?? tool.cutting.stepdown
         Section("Depth") {
             LengthField(title: "Start depth", mm: $depth.startDepth, units: units, minimum: 0)
-            if depth.followsModel == true {
+            if canFollowModel || depth.followsModel == true {
                 // A pocket of a floor made from a 3D model (#180): its depth is the floor's, set from the model.
                 Toggle("Follows the 3D model's depth", isOn: Binding(get: { depth.followsModel == true },
                                                                      set: { depth.followsModel = $0 ? true : nil }))

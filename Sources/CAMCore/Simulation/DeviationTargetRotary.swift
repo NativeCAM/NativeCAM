@@ -6,7 +6,8 @@ import simd
 /// do on a flat job. A cell's target Z is the target's distance from the axis less the sheet's radius, so the value is
 /// the radial difference: + material left, − a gouge.
 ///
-/// What's compared (PR 1 of #250; indexed faces and wrapped 2.5D toolpaths come next):
+/// What's compared (indexed faces are compared on their own grids, `DeviationTargetFaces.swift`; wrapped 2.5D
+/// toolpaths come next):
 /// - **3D rotary roughing and finishing:** the model's outside along the ray from the axis (`RotaryDropCutter`'s
 ///   farthest crossing, as the preview shows it), grown by the roughing allowance all round when comparing against it
 ///   (`GrownRotaryModel`, as rotary roughing grows its bit). A ray that
@@ -40,7 +41,8 @@ extension DeviationTarget {
         public let nearEnds: Int
         /// Cells inside the chuck's jaws: not compared.
         public let jaws: Int
-        /// Indexed-face toolpaths in the job: their cuts are on the faces' own grids, not compared (yet).
+        /// Indexed-face toolpaths whose cuts aren't compared: on faces with nothing the map judges (`DeviationJob`
+        /// counts them; `buildRotary` alone counts every indexed toolpath).
         public var indexed: Int = 0
 
         /// The angle (degrees, −180…180) of sheet Y `y`.
@@ -55,9 +57,15 @@ extension DeviationTarget {
         public func along(_ x: Double) -> Double { x - xZero }
     }
 
+    /// Whether a rotary job has anything the deviation map judges: round the blank (`radialComparable`), or on an
+    /// indexed face (`facesComparable`).
+    public static func rotaryComparable(_ project: Project) -> Bool {
+        radialComparable(project) || facesComparable(project)
+    }
+
     /// Whether a rotary job has anything the radial comparison judges: a 3D rotary toolpath on a model, a Turned Profile
     /// or a Rounding.
-    public static func rotaryComparable(_ project: Project) -> Bool {
+    public static func radialComparable(_ project: Project) -> Bool {
         project.operations.contains { op in
             guard op.enabled else { return false }
             switch op.kind {
@@ -73,7 +81,7 @@ extension DeviationTarget {
     /// part.
     public static func buildRotary(project: Project, job: JobResult, grid: RadialGrid, against: Against = .model) throws -> DeviationTarget {
         guard let blank = project.stock.rotary else { throw Refusal.nothing }
-        guard rotaryComparable(project) else { throw Refusal.rotary }
+        guard radialComparable(project) else { throw Refusal.rotary }
         let stock = project.stock
         let cols = grid.columns, rws = grid.rows, n = cols * rws
         let a = against.allowance
