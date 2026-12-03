@@ -160,6 +160,39 @@ import Testing
         p.shapes[i].derived?.feature = .floor(height: 3)
         let job = CAMEngine.generate(p)
         #expect(job.issues.contains { $0.severity == .error && $0.message.contains("is no longer in") }, "\(job.issues.map(\.message))")
+        // What the error says clears it does (#349): making the shapes again doesn't, so it doesn't say to; taking the
+        // vanished floor out of the toolpath does.
+        let vanished = try #require(p.shapes.first { $0.id == p.shapes[i].id })
+        let said = job.issues.first { $0.message.contains("is no longer in") }?.message ?? ""
+        #expect(said.contains("Delete this toolpath, or take “") && !said.contains("Make it again"), "\(said)")
+        var again = p
+        again.deriveFromModel(Self.id(2), DeriveRequest(outline: false, floors: true, tool: Self.endMill))
+        #expect(CAMEngine.generate(again).issues.contains { $0.message.contains("is no longer in") })
+        var taken = p
+        for k in taken.operations.indices { taken.operations[k].shapeIDs.removeAll { $0 == vanished.id } }
+        taken.operations.removeAll { $0.shapeIDs.isEmpty }
+        #expect(!CAMEngine.generate(taken).issues.contains { $0.message.contains("is no longer in") })
+    }
+
+    /// An inch job says the flat angle in degrees, not converted as a length (#349: "tilted under 0.0°").
+    @Test func theFlatAngleIsInDegrees() throws {
+        var p = try Live.job("nearly-flat.stl", units: .inch)
+        let r = p.deriveFromModel(Self.id(2), DeriveRequest(outline: false, floors: true, tool: Self.endMill))
+        let tilted = r.warnings.filter { $0.contains("tilted under") }
+        #expect(tilted.count == 1 && tilted[0].contains("tilted under \(String(format: "%g", FromModelSettings().flatAngle))°"), "\(r.warnings)")
+        #expect(!tilted.contains { $0.contains("0.0°") })
+    }
+
+    /// Corner reliefs on a pocket made from a model's floor cut into the model's corners: refused, and the advice says
+    /// to turn them off (#349).
+    @Test func refusedReliefsSayTurnThemOff() throws {
+        var (p, _) = Self.derived(try Live.job("test-block.stl"))
+        let k = try #require(p.operations.firstIndex { if case .pocket = $0.kind { true } else { false } })
+        guard case var .pocket(pp) = p.operations[k].kind else { return }
+        pp.cornerRelief = CornerReliefSettings()
+        p.operations[k].kind = .pocket(pp)
+        let errors = CAMEngine.generate(p).issues.filter { $0.severity == .error && $0.operation == p.operations[k].name }.map(\.message)
+        #expect(errors.contains { $0.contains("into the 3D model") && $0.contains("Turn off its corner reliefs") }, "\(errors)")
     }
 
     // MARK: Planted gouges
@@ -441,5 +474,47 @@ import Testing
         _ = try ok(["import", "projects/rotary-finish-v7.nativecam", "from-model/test-block.stl", "-o", "<out>/rot.nativecam"])
         let rot = try run(["from-model", "<out>/rot.nativecam", "--model", "test-block", "-o", "<out>/x.nativecam"])
         #expect(rot.status == 1 && rot.text.contains("on the rotary blank"), "\(rot.text)")
+    }
+
+    // MARK: The cut-out and the holes drilled (#346)
+
+    /// The test block's job, made with the 1/4" bit and saved as a fixture: its through hole is bored, so the cut-out
+    /// round the outline leaves it out.
+    static func drilledThrough() -> Project {
+        var (p, _) = derived(try! Live.job("test-block.stl"))
+        p.name = "from-model through hole bored, not cut out again (#346)"
+        return p
+    }
+
+    /// The cut-out leaves out a through hole a drill or bore cuts all the way through, so it isn't milled twice and
+    /// doesn't warn that its loop is too short for tabs. A hole nothing drills through stays in it.
+    @Test func theCutOutLeavesOutTheHolesDrilled() throws {
+        let p = try GoldenPostTests.savedProject("from-model-drilled-holes-346", make: { Self.drilledThrough() })
+        #expect(p == Self.drilledThrough())
+        let cut = try #require(p.operations.first { $0.name.hasPrefix("Cut out") })
+        let outline = try #require(Live.outline(p))
+        func loops(_ q: Project) -> Int { q.withoutDrilledHoles(q.shapes(for: cut), for: cut).reduce(0) { $0 + $1.polylines().count } }
+        let through = p.operations.filter { op in
+            p.shapes(for: op).contains { if case .holes(_, _, true, _) = $0.derived?.feature { true } else { false } }
+        }
+        #expect(!through.isEmpty, "\(p.operations.map(\.name))")
+        #expect(outline.polylines().count > 1 && loops(p) == outline.polylines().count - through.count,
+                "\(outline.polylines().count) loops, \(loops(p)) cut")
+        let job = CAMEngine.generate(p)
+        #expect(!job.hasErrors, "\(job.issues.map(\.message))")
+        #expect(!job.issues.contains { $0.message.contains("too short for") }, "\(job.issues.map(\.message))")
+
+        // The drill turned off, or stopping short of the bottom: the cut-out cuts the hole again.
+        var off = p
+        for i in off.operations.indices where through.contains(where: { $0.id == off.operations[i].id }) { off.operations[i].enabled = false }
+        #expect(loops(off) == outline.polylines().count)
+        var short = p
+        for i in short.operations.indices where through.contains(where: { $0.id == short.operations[i].id }) {
+            guard case var .drill(d) = short.operations[i].kind else { continue }
+            d.fromBottom = nil
+            d.depth = 5
+            short.operations[i].kind = .drill(d)
+        }
+        #expect(loops(short) == outline.polylines().count)
     }
 }
