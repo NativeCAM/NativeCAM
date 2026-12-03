@@ -176,8 +176,15 @@ public enum CAMEngine {
         let u = project.displayUnits
         func len(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
         for d in depthsPutBack {
-            out.append(JobIssue(.info, "Its depth follows the 3D model's, so it was put back from \(len(d.was)) to \(len(d.now)): turn off"
-                                + " following the model to set another depth.", operation: d.name))
+            let what = d.holes ? "The bottom of the 3D model's holes" : "The 3D model's floor"
+            let message = !d.modelMoved
+                ? "Its depth follows the 3D model's, so it was put back from \(len(d.was)) to \(len(d.now)): turn off following the model"
+                    + " to set another depth."
+                : d.handSet
+                ? "\(what) moved to \(len(d.now)), so its depth follows it there, replacing the \(len(d.was)) set by hand: turn off"
+                    + " following the model to set another depth."
+                : "\(what) moved, so its depth follows it from \(len(d.was)) to \(len(d.now))."
+            out.append(JobIssue(.info, message, operation: d.name))
         }
         var seen = Set<UUID>()
         for op in project.operations {

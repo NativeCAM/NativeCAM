@@ -422,7 +422,8 @@ public extension ModelFeatures {
     /// Notes on how a model is placed against its true size and the material (#180): the part's size, and a warning
     /// when it's scaled, carved shallower or deeper than its true height (File ▸ Import fits large models to the material
     /// and caps their depth), or a different thickness from the material's (often the wrong up axis or unit).
-    static func sizeNotes(_ shape: DesignShape, stock: Stock, units u: LengthUnit) -> (info: String, warnings: [String])? {
+    static func sizeNotes(_ shape: DesignShape, stock: Stock, units u: LengthUnit,
+                          advice: FromModelAdvice = .commandLine) -> (info: String, warnings: [String])? {
         guard let spec = shape.modelSpec, spec.rotary == nil else { return nil }
         let natural = spec.naturalSize
         let box = shape.modelBounds ?? shape.bounds
@@ -439,7 +440,8 @@ public extension ModelFeatures {
             if scaled { what.append("scaled \(String(format: "%.4g", shape.scale))") }
             if squashed && scaled { what.append("its depth out of proportion") }
             warnings.append("“\(shape.name)” is \(what.joined(separator: " and ")): every depth and diameter taken from it is"
-                            + " scaled too. Import it with --true-size (Place at true size) for a part's real dimensions.")
+                            + " scaled too. " + (advice == .dialog ? "Press Place at True Size for a part's real dimensions."
+                                                          : "Import it with --true-size (Place at true size) for a part's real dimensions."))
         }
         if abs(spec.depth - stock.thickness) > 1.0 / 16 * LengthUnit.mmPerInch {
             warnings.append("“\(shape.name)” is \(len(spec.depth)) thick but the material is \(len(stock.thickness)):"

@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The face at 270° is fluted with an end mill on purpose: nothing there the deviation map judges.
+warning: Flat flute @ 270°: Fluting is meant for a ball nose

@@ -151,6 +151,9 @@ struct AppCommands: Commands {
             Button("Nest Parts…") { actions?.nestParts() }
                 .disabled(!(actions?.canNest ?? false))
                 .help("Arrange the selected parts (or every part) on the sheet to use as little of it as possible")
+            Button("2.5D from 3D Model…") { actions?.fromModel() }
+                .disabled(!(actions?.canFromModel ?? false))
+                .help("Make vectors that follow the selected flat 3D model (its outline, floors, holes and slices) and toolpaths on them")
             Divider()
             Button("Save Toolpaths as Template…") { actions?.saveTemplate() }
                 .disabled(!(actions?.hasToolpaths ?? false))
@@ -226,6 +229,8 @@ struct WorkspaceActions {
     var optimizeOrder: () -> Void
     var nestParts: () -> Void
     var canNest: Bool
+    var fromModel: () -> Void
+    var canFromModel: Bool
     var saveTemplate: () -> Void
     var applyTemplate: (URL) -> Void
     var chooseTemplate: () -> Void
