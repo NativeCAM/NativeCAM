@@ -272,19 +272,29 @@ public enum HoldingTabs {
 
     /// Evenly spaced tabs on each of a cut-out's drawn outlines, at fixed points: `count` of them centred at
     /// `L·(k+½)/count` from the outline's first point, whatever order the job runs in. nil when tabs that long take up
-    /// most of an outline (as `TabPlan` leaves them off).
+    /// most of an outline (as `TabPlan` leaves them off). On an outside cut, an empty hole's outline gets none: its slug
+    /// is scrap (#307, as the profile's own even tabs). A hole with another of the cut's parts in it keeps them.
     static func evenMarks(_ cutOut: CAMOperation, params p: ProfileParams, in project: Project) -> [ContourMark]? {
         guard p.tabs.count > 0 else { return nil }
         let span = p.tabs.width + cutOut.tool.diameter
-        var marks: [ContourMark] = []
+        var outlines: [(id: UUID, inverse: Transform2D, outline: Polyline)] = []
         for shape in project.shapes(for: cutOut) where !shape.isKeepOut {
             guard let inverse = shape.transform.inverted else { return nil }
             for outline in shape.polylines(tolerance: 0.01) where outline.isClosed && outline.count >= 3 {
-                let L = outline.length
-                guard span * Double(p.tabs.count) < L * 0.8 else { return nil }
-                for k in 0..<p.tabs.count {
-                    marks.append(ContourMark(shapeID: shape.id, point: inverse.apply(outline.point(atDistance: L * (Double(k) + 0.5) / Double(p.tabs.count)))))
-                }
+                outlines.append((shape.id, inverse, outline))
+            }
+        }
+        // An outline inside an odd number of the others is a hole (even-odd, as the profile builds its regions).
+        func inside(_ i: Int, _ j: Int) -> Bool { i != j && outlines[j].outline.contains(outlines[i].outline.points[0]) }
+        func tabbed(_ i: Int) -> Bool {
+            p.side == .inside || outlines.indices.filter { inside(i, $0) }.count % 2 == 0 || outlines.indices.contains { inside($0, i) }
+        }
+        var marks: [ContourMark] = []
+        for (i, o) in outlines.enumerated() where tabbed(i) {
+            let L = o.outline.length
+            guard span * Double(p.tabs.count) < L * 0.8 else { return nil }
+            for k in 0..<p.tabs.count {
+                marks.append(ContourMark(shapeID: o.id, point: o.inverse.apply(o.outline.point(atDistance: L * (Double(k) + 0.5) / Double(p.tabs.count)))))
             }
         }
         return marks
