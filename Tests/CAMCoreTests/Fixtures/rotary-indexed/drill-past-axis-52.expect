@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The 52 mm drill from 0° comes out of the far face and through the 180° pin hole (#360).
+warning: Deep drill 52 mm @ 0°: Cuts
+warning: Deep drill 52 mm @ 0°: Rotary centre height + blank radius + clearance + tool stickout may exceed the Z travel
+warning: Deep drill 52 mm @ 0°: Breaks
