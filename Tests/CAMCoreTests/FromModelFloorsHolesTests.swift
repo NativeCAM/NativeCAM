@@ -403,7 +403,9 @@ import Testing
             p.machine.travel.y = 150
         }
         let tiled = try ok(["post", "<out>/tiled.nativecam", "-o", "<out>/tiled.tap"])
-        #expect(tiled.contains("tile 1 of"), "\(tiled)")
+        // Tiles with nothing to cut get no file, and the others keep their numbers (#335).
+        #expect(tiled.contains("tiled - tile 2 of 5.tap"), "\(tiled)")
+        #expect(tiled.contains("have nothing to cut, so no file"), "\(tiled)")
 
         // Nested: the model moves (here, turns too), and every derived shape follows it.
         _ = try ok(["nest", "<out>/d.nativecam", "-o", "<out>/nest.nativecam"])

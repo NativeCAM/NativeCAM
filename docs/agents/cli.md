@@ -94,7 +94,9 @@ Generates the toolpaths, runs the job's checks, posts the file for the project's
 
 - One per tool when the controller can't stop for a tool change (Grbl without a sender that pauses, RichAuto, ShopBot without a tool changer): `<stem> 1 of 2 - T5.nc`, `<stem> 2 of 2 - T1.nc`
 - One per sheet on a job nested onto several: `<stem> - sheet 1 of 2.tap`
-- One per tile on a tiled job
+- One per tile on a tiled job: `<stem> - tile 1 of 3.tap`
+
+A side, sheet or tile with nothing to cut gets no file, and the others keep their numbers: on a tiled job the info line says so (`Export saves 2 files (tile 3 has nothing to cut, so no file)`), and the setup sheet's page for that tile says `Nothing to cut: no file`.
 - One per side on a two-sided job: `<stem> - side A of 2.tap`, `<stem> - side B of 2.tap` (see [flip](#flip))
 
 **Stdout.** The job's issues, then the export checks' issues, then `Setup sheet -> <path>` when asked, then with `--report` or `--csv` the parts summary and `Nest report -> <path>`, `Parts list -> <path>`, then a summary line and the run-time estimate. The parts summary counts only parts cut free, and names what isn't counted:
@@ -113,7 +115,7 @@ Estimated run time: H:MM:SS (cutting …, rapids …, tool changes/pauses …; d
 
 There's one line per toolpath. On an indexed rotary job, each angle is its own toolpath (`Mortise @ 90°`).
 
-**Exit status.** 0 when the file was written. 1 when the project can't be read, the machine has no post (`NativeCAM can't write G-code for Mach3 yet…`), or the job's checks or the export checks found an **error**. It then writes no G-code and ends with:
+**Exit status.** 0 when the file was written. 1 when the project can't be read, the machine has no post (`NativeCAM can't write G-code for Mach3 yet…`), a job with no errors has nothing to cut anywhere (`Nothing to cut, so there's no G-code to save.`, or `… on either side`, `… on any sheet`, `… in any tile`; no file, not even a header), or the job's checks or the export checks found an **error**. It then writes no G-code and ends with:
 
 ```text
 Not written: the job has 1 error. Fix the errors above, or pass --force to write it anyway.
