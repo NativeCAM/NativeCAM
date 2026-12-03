@@ -1,7 +1,7 @@
 # Deviation map on indexed faces (#250 PR 2a)
 
 Projects for `RotaryFaceDeviationTests`: each indexed face of a rotary job compared on its own grid, as a flat job is.
-Each has an `.expect` sidecar for the invariant sweep.
+A fixture that trips a warning lists it in its `.expect` sidecar for the invariant sweep.
 
 | Fixture | What it is | Covered by |
 |---|---|---|
