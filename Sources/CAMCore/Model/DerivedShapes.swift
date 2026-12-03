@@ -368,9 +368,15 @@ public extension Project {
     /// short for tabs. Only holes an enabled drill on that model's derived through holes cuts all the way through are
     /// taken out; a hole listed but not drilled stays, so the cut-out still cuts it.
     func withoutDrilledHoles(_ shapes: [DesignShape], for op: CAMOperation) -> [DesignShape] {
-        guard case .profile = op.kind, shapes.contains(where: { $0.derived?.feature == .outline }) else { return shapes }
-        // The drilled holes, by model: each hole's centre and the most its outline loop may reach from it.
-        var drilled: [UUID: [(centre: Vec2, reach: Double)]] = [:]
+        drilledHolesLeftOut(shapes, for: op).shapes
+    }
+
+    /// `withoutDrilledHoles`, with how many hole loops it left out and the drill toolpaths that cut them, by name: the
+    /// cut-out relies on them (#374).
+    func drilledHolesLeftOut(_ shapes: [DesignShape], for op: CAMOperation) -> (shapes: [DesignShape], count: Int, drills: [String]) {
+        guard case .profile = op.kind, shapes.contains(where: { $0.derived?.feature == .outline }) else { return (shapes, 0, []) }
+        // The drilled holes, by model: each hole's centre, the most its outline loop may reach from it, and its drill.
+        var drilled: [UUID: [(centre: Vec2, reach: Double, drill: String)]] = [:]
         for other in operations where other.enabled && other.id != op.id {
             guard case let .drill(p) = other.kind else { continue }
             let bottom = p.fromBottom.map { stock.thickness - $0 } ?? p.depth
@@ -381,21 +387,29 @@ public extension Project {
                 let reach = d * model.scale / 2 * 1.1 + 0.1
                 for c in h.polylines() where c.isClosed {
                     let b = c.bounds
-                    drilled[f.model, default: []].append(((b.min + b.max) * 0.5, reach))
+                    drilled[f.model, default: []].append(((b.min + b.max) * 0.5, reach, other.name))
                 }
             }
         }
-        guard !drilled.isEmpty else { return shapes }
-        return shapes.map { s in
+        guard !drilled.isEmpty else { return (shapes, 0, []) }
+        var count = 0
+        var drills: [String] = []
+        let out = shapes.map { s in
             guard let f = s.derived, f.feature == .outline, let holes = drilled[f.model], case let .paths(loops) = s.kind else { return s }
             let kept = loops.filter { loop in
-                !holes.contains { h in loop.isClosed && loop.contains(h.centre) && loop.points.allSatisfy { $0.distance(to: h.centre) <= h.reach } }
+                guard let h = holes.first(where: { h in loop.isClosed && loop.contains(h.centre) && loop.points.allSatisfy { $0.distance(to: h.centre) <= h.reach } }) else {
+                    return true
+                }
+                count += 1
+                if !drills.contains(h.drill) { drills.append(h.drill) }
+                return false
             }
             guard kept.count < loops.count else { return s }
             var t = s
             t.kind = .paths(kept)
             return t
         }
+        return (out, count, drills)
     }
 
     /// The flat 3D models whose derived shapes `op` cuts, and the derived shapes whose model is missing.

@@ -137,6 +137,9 @@ enum InvariantSweep {
         /// A rotary setup sheet's X along the blank (cutting extents, a turned part's ends and stubs) disagrees with the
         /// X the G-code moves to, or with itself (#296).
         case sheetX = "sheet-x"
+        /// A note or check that says one toolpath relies on another (`JobIssue.dependsOn`) isn't in the setup sheet's
+        /// “Depends on other toolpaths” section, with what it depends on (#374).
+        case sheetDepends = "sheet-depends"
         /// A feed move of the posted file (after arc fitting and rounding) cuts into the model it finishes, roughs, flutes
         /// or profiles round, by more than `gougeTolerance` square to its surface.
         case gouge = "gouge"
@@ -463,6 +466,18 @@ enum InvariantSweep {
     ///
     /// Tolerance: half the sheet's last digit (0.05 mm, or 0.0005 in), the file's last decimal, and 0.05 mm for arcs
     /// sampled every millimetre, as for the header extents. Everything in mm.
+    /// Every note of the job that says one toolpath relies on another is in the setup sheet's “Depends on other toolpaths” section, on whatever
+    /// layout the job prints (one side, both sides, nested sheets), with what it depends on (#374).
+    static func sheetDepends(_ html: String, job: JobResult) -> [Violation] {
+        let section = html.components(separatedBy: "<h2>Depends on other toolpaths</h2>").dropFirst().first?.components(separatedBy: "</ul>").first ?? ""
+        return job.issues.compactMap { i in
+            guard let other = i.dependsOn else { return nil }
+            let line = SetupSheet.esc(i.message) + " <b>Depends on " + SetupSheet.esc(other) + "</b>"
+            return section.contains(line) ? nil
+                : Violation(invariant: .sheetDepends, post: "sheet", detail: "\(i.operation ?? "job"): \(i.message) (depends on \(other))")
+        }
+    }
+
     static func sheetX(_ html: String, gcode: [String], project: Project, job: JobResult, dialect: Dialect) -> [Violation] {
         guard let blank = project.stock.rotary else { return [] }
         var out: [Violation] = []

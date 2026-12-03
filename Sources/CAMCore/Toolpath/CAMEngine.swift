@@ -72,10 +72,17 @@ public struct JobIssue: Hashable, Sendable, Identifiable {
         case setStickout(tool: UUID, number: Int, to: Double)
     }
 
-    public init(_ severity: Severity, _ message: String, operation: String? = nil) {
+    /// The toolpath (or side) this one relies on being cut before or after it, by name, when the message states such an
+    /// order: rest roughing that reaches what an earlier roughing left, a 3D toolpath leaving material for a cut-out's
+    /// tabs, a cut-out leaving holes to a drill (#374). Whatever its severity, the setup sheet prints it, so the
+    /// operator doesn't skip or reorder the toolpaths it names.
+    public var dependsOn: String?
+
+    public init(_ severity: Severity, _ message: String, operation: String? = nil, dependsOn: String? = nil) {
         self.severity = severity
         self.message = message
         self.operation = operation
+        self.dependsOn = dependsOn
     }
 }
 
@@ -478,7 +485,8 @@ public enum CAMEngine {
             // A cut-out with strips under its evenly spaced tabs is cut with them at their fixed places.
             let op = holding.anchoring(given)
             // A model's cut-out leaves out the through holes a drill already cuts (#346).
-            let shapes = project.withoutDrilledHoles(project.shapes(for: op).filter { !$0.isKeepOut }, for: op)
+            let leftOut = project.drilledHolesLeftOut(project.shapes(for: op).filter { !$0.isKeepOut }, for: op)
+            let shapes = leftOut.shapes
             if shapes.isEmpty && op.kind.needsShapes {
                 issues.append(JobIssue(.warning, op.vectorSelection?.emptyMessage(project.displayUnits) ?? "No shapes selected.", operation: op.name))
                 return nil
@@ -554,12 +562,40 @@ public enum CAMEngine {
                     }
                 }
                 generated = generated.map { withDirectionNote($0, operation: op) }
+                // Rest machining (a rest pocket, 3D rest finishing) cuts only what the toolpaths it rests on left (#374).
+                let restsOn = RestMachining.dependencies(of: op, in: project).compactMap { id in
+                    project.operations.first { $0.id == id && $0.enabled }?.name
+                }
+                if !restsOn.isEmpty {
+                    let names = restsOn.map { "“\($0)”" }.joined(separator: " and ")
+                    let note = "Cuts only what \(names) left, so \(names) \(restsOn.count == 1 ? "has" : "have") to run first."
+                    generated = generated.map { tp in
+                        guard tp.id == op.id else { return tp }
+                        var t = tp
+                        t.addNote(note, dependsOn: restsOn.joined(separator: ", "))
+                        return t
+                    }
+                }
+                // The holes a drill cuts through are left out of the cut-out round a model's outline (#346): it relies on
+                // that drill (#374).
+                if leftOut.count > 0, let drill = leftOut.drills.first {
+                    let names = leftOut.drills.map { "“\($0)”" }.joined(separator: " and ")
+                    let note = "Leaves out the \(leftOut.count == 1 ? "through hole" : "\(leftOut.count) through holes") "
+                        + "\(names) \(leftOut.drills.count == 1 ? "cuts" : "cut"), so \(leftOut.drills.count == 1 ? "that drilling" : "those drillings") "
+                        + "must run too."
+                    generated = generated.map { tp in
+                        guard tp.id == op.id else { return tp }
+                        var t = tp
+                        t.addNote(note, dependsOn: leftOut.drills.count == 1 ? drill : leftOut.drills.joined(separator: ", "))
+                        return t
+                    }
+                }
                 if let hold { generated = generated.map { withHoldCheck($0, hold: hold.hold, why: hold.why, project: project) } }
                 switch decision {
                 case let .strips(s):
                     generated = generated.map { tp in
                         var t = tp
-                        t.notes = (t.notes ?? []) + [HoldingTabs.stripsNote(s, units: project.displayUnits, thickness: stock.thickness)]
+                        t.addNote(HoldingTabs.stripsNote(s, units: project.displayUnits, thickness: stock.thickness), dependsOn: s.cutOut)
                         t.warnings += s.warnings
                         return t
                     }
@@ -665,7 +701,7 @@ public enum CAMEngine {
                         // Checked and kept tile by tile instead.
                         issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                         issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
-                        issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name) })
+                        issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]) })
                         if tp.cuttingExtents == nil, !tp.motions.isEmpty || tp.warnings.isEmpty {
                             issues.append(JobIssue(.warning, "Toolpath is empty.", operation: tp.name))
                         }
@@ -703,7 +739,7 @@ public enum CAMEngine {
                     issues.append(contentsOf: notes)
                     issues.append(contentsOf: (tp.errors ?? []).map { JobIssue(.error, $0, operation: tp.name) })
                     issues.append(contentsOf: tp.warnings.map { JobIssue(.warning, $0, operation: tp.name) })
-                    issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name) })
+                    issues.append(contentsOf: (tp.notes ?? []).map { JobIssue(.info, $0, operation: tp.name, dependsOn: tp.dependencies?[$0]) })
                     var stockOverModel: Double?
                     if let surface = FluteReach.surface(op, project: project) {
                         stockOverModel = uncutForReach.flatMap { FluteReach.stockOver(tp, surface: surface, grid: $0) }
@@ -719,9 +755,9 @@ public enum CAMEngine {
                             let o = openDropped.remove(at: k)
                             let name = toolpaths[o.index].name, note = o.check.note(reachedBy: tp.name)
                             toolpaths[o.index].warnings.removeAll { $0 == o.check.warning }
-                            toolpaths[o.index].notes = (toolpaths[o.index].notes ?? []) + [note]
+                            toolpaths[o.index].addNote(note, dependsOn: tp.name)
                             if let j = issues.firstIndex(where: { $0.severity == .warning && $0.operation == name && $0.message == o.check.warning }) {
-                                issues[j] = JobIssue(.info, note, operation: name)
+                                issues[j] = JobIssue(.info, note, operation: name, dependsOn: tp.name)
                             }
                         }
                     } else if op.kind.is3D {
@@ -1100,7 +1136,7 @@ public enum CAMEngine {
         } else if ext.min.z < hold.z - 0.01 {
             t.errors = (t.errors ?? []) + [PartHold.stillCutsThrough(hold, deepest: -ext.min.z, units: units)]
         } else {
-            t.notes = (t.notes ?? []) + [PartHold.note(hold, stock: project.stock, units: units, why: why)]
+            t.addNote(PartHold.note(hold, stock: project.stock, units: units, why: why), dependsOn: hold.cutOut)
         }
         return t
     }
