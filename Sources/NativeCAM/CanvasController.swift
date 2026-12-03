@@ -256,10 +256,12 @@ final class CanvasController: ViewportInteractionDelegate {
     private func translate(_ ids: Set<UUID>, by d: Vec2) {
         guard d.length > 1e-9 else { return }
         var proj = p
-        for i in proj.shapes.indices where ids.contains(proj.shapes[i].id) {
-            // A model on a rotary blank stays on the axis: it only moves along the blank.
-            let onBlank = proj.stock.rotary != nil && proj.shapes[i].modelSpec?.rotary != nil
-            proj.shapes[i].position += onBlank ? Vec2(d.x, 0) : d
+        // Shapes derived from a 3D model stay with it (#364): moving the model moves them.
+        let held = proj.translate(ids, by: d)
+        if held.count == ids.count {
+            NSSound.beep()
+            workspace.rebuildVectorLines(p) // the drag preview goes back
+            return
         }
         project.wrappedValue = proj // one document change = one undo step
     }
@@ -331,6 +333,8 @@ final class CanvasController: ViewportInteractionDelegate {
         var proj = p
         var newIDs = Set<UUID>()
         for var s in shapes {
+            // A copy of a shape derived from a 3D model is plain vectors, with no link to the model (#364).
+            s = s.asCopy
             s.id = UUID()
             s.position += offset
             // Pasted onto the sheet shown (a duplicate stays on its own sheet, which is the one shown).

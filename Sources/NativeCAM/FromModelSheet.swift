@@ -18,10 +18,11 @@ struct FromModelSheet: View {
     let tools: [Tool]
     /// The sheet's height (taller in snapshot checks, to show it all).
     var height: CGFloat = 720
-    let onCreate: (DeriveRequest) -> Void
-    var onTrueSize: (() -> Void)? = nil
+    let onCreate: (Creation) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var request: DeriveRequest
+    /// Place at True Size was pressed: shown here at once, applied with Create (#364), so Cancel changes nothing.
+    @State private var trueSize: Bool
     @State private var slicesText: String
     /// What Create makes for `shown`, worked out in the background (a large model takes seconds).
     @State private var preview: Preview?
@@ -29,18 +30,25 @@ struct FromModelSheet: View {
     /// The request run on a copy of the job.
     struct Preview: Sendable {
         var request: DeriveRequest
+        var trueSize: Bool = false
         var project: Project
         var result: DeriveResult
     }
 
-    init(project: Project, model: UUID, tools: [Tool], request: DeriveRequest? = nil, preview: Preview? = nil, height: CGFloat = 720,
-         onCreate: @escaping (DeriveRequest) -> Void, onTrueSize: (() -> Void)? = nil) {
+    /// What Create applies, in one change (`Project.createFromModel`).
+    struct Creation: Hashable, Sendable {
+        var request: DeriveRequest
+        var trueSize: Bool
+    }
+
+    init(project: Project, model: UUID, tools: [Tool], request: DeriveRequest? = nil, trueSize: Bool = false, preview: Preview? = nil,
+         height: CGFloat = 720, onCreate: @escaping (Creation) -> Void) {
         self.project = project
         self.model = model
         self.tools = tools
         self.height = height
         self.onCreate = onCreate
-        self.onTrueSize = onTrueSize
+        _trueSize = State(initialValue: trueSize)
         var r = request ?? Self.defaults(tools: tools)
         r.advice = .dialog
         _request = State(initialValue: r)
@@ -48,11 +56,11 @@ struct FromModelSheet: View {
         _preview = State(initialValue: preview)
     }
 
-    /// `request` run on a copy of `project`.
-    nonisolated static func preview(of project: Project, model: UUID, request: DeriveRequest) -> Preview {
+    /// `request` run on a copy of `project` (placed at true size first, when `trueSize`), as Create would.
+    nonisolated static func preview(of project: Project, model: UUID, request: DeriveRequest, trueSize: Bool = false) -> Preview {
         var copy = project
-        let result = copy.deriveFromModel(model, request)
-        return Preview(request: request, project: copy, result: result)
+        let result = copy.createFromModel(model, request, placeAtTrueSize: trueSize)
+        return Preview(request: request, trueSize: trueSize, project: copy, result: result)
     }
 
     /// The outline, floors and holes, with the library's first 1/4" (or first) flat end mill and its first drill, as
@@ -67,7 +75,14 @@ struct FromModelSheet: View {
 
     private var units: LengthUnit { project.displayUnits }
     private func len(_ mm: Double) -> String { "\(units.format(mm + 0)) \(units.symbol)" }
-    private var shape: DesignShape? { project.shape(id: model) }
+    /// The job as the dialog shows it: with the model at its true size once Place at True Size is pressed.
+    private var working: Project {
+        guard trueSize else { return project }
+        var p = project
+        p.placeAtTrueSize(model)
+        return p
+    }
+    private var shape: DesignShape? { working.shape(id: model) }
 
     /// The slice depths typed, in display units; nil when one doesn't read or isn't inside the model.
     private var sliceDepths: [Double]? {
@@ -90,7 +105,7 @@ struct FromModelSheet: View {
     }
 
     var body: some View {
-        let current = effective.flatMap { r in preview?.request == r ? preview : nil }
+        let current = effective.flatMap { r in preview?.request == r && preview?.trueSize == trueSize ? preview : nil }
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("2.5D from 3D Model").font(.headline)
@@ -109,10 +124,10 @@ struct FromModelSheet: View {
                 result(current)
             }
             .formStyle(.grouped)
-            .task(id: effective) {
-                guard let r = effective, preview?.request != r else { return }
-                let p = project, m = model
-                let made = await Task.detached(priority: .userInitiated) { Self.preview(of: p, model: m, request: r) }.value
+            .task(id: effective.map { Creation(request: $0, trueSize: trueSize) }) {
+                guard let r = effective, preview?.request != r || preview?.trueSize != trueSize else { return }
+                let p = project, m = model, t = trueSize
+                let made = await Task.detached(priority: .userInitiated) { Self.preview(of: p, model: m, request: r, trueSize: t) }.value
                 if !Task.isCancelled { preview = made }
             }
             Divider()
@@ -125,7 +140,7 @@ struct FromModelSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Create") {
-                    if let r = effective { onCreate(r) }
+                    if let r = effective { onCreate(Creation(request: r, trueSize: trueSize)) }
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -138,18 +153,25 @@ struct FromModelSheet: View {
 
     /// The model's size as placed against its true size and the material, with Place at True Size when they differ.
     @ViewBuilder private var size: some View {
-        if let shape, let notes = ModelFeatures.sizeNotes(shape, stock: project.stock, units: units, advice: .dialog) {
+        if let shape, let notes = ModelFeatures.sizeNotes(shape, stock: working.stock, units: units, advice: .dialog) {
             Section("Size") {
                 Text(notes.info).font(.callout).fixedSize(horizontal: false, vertical: true)
                 ForEach(notes.warnings, id: \.self) { w in
                     Label(w, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let onTrueSize, !notes.warnings.isEmpty {
+                if trueSize {
+                    HStack {
+                        Text("Placed at its true size when you press Create.").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Keep as Placed") { trueSize = false }
+                            .help("Leave the model as it's placed now")
+                    }
+                } else if !notes.warnings.isEmpty {
                     HStack {
                         Spacer()
-                        Button("Place at True Size") { onTrueSize() }
-                            .help("Scale 1, carved to the model's own height from the material top, as import --true-size places it")
+                        Button("Place at True Size") { trueSize = true }
+                            .help("Scale 1, carved to the model's own height from the material top, as import --true-size places it. Applied with Create")
                     }
                 }
             }

@@ -77,13 +77,7 @@ struct ContentView: View {
             workspace.viewPreset = .iso
         }
         .onChange(of: document.project) { _, new in
-            // Shapes derived from a 3D model follow it as it's moved or resized (#180); the refresh changes nothing the
-            // second time round.
-            let refreshed = new.refreshingDerived()
-            if refreshed != new {
-                document.project = refreshed
-                return
-            }
+            // Shapes derived from a 3D model have already followed it, in the same write (`RefreshingDerived`, #364).
             workspace.rebuildVectorLines(new) // outlines follow edits instantly; toolpaths catch up in the background
             workspace.regenerate(new)
         }
@@ -144,10 +138,10 @@ struct ContentView: View {
             FromModelSheet(project: project, model: request.model, tools: library.tools, onCreate: { r in
                 // One document change: the shapes and toolpaths, in one toolpath group, so a single ⌘Z takes them away.
                 var p = document.project
-                let result = p.deriveFromModelGrouped(request.model, r)
+                let result = p.createFromModel(request.model, r.request, placeAtTrueSize: r.trueSize)
                 document.project = p
                 if let first = result.operations.first { workspace.selection = [.operation(first)] }
-            }, onTrueSize: { document.project.placeAtTrueSize(request.model) })
+            })
         }
         .sheet(item: $workspace.inlayRequest) { request in
             InlaySheet(project: project, selection: request.selection, tools: library.tools) { settings in
@@ -254,6 +248,7 @@ struct ContentView: View {
             canNest: !project.shapes.isEmpty && !workspace.isSimulating,
             fromModel: { if let m = fromModelTarget { workspace.fromModelRequest = FromModelRequest(model: m) } },
             canFromModel: fromModelTarget != nil && !workspace.isSimulating,
+            fromModelUnavailable: project.fromModelUnavailable(selected: workspace.selectedShapeIDs),
             saveTemplate: saveTemplate,
             applyTemplate: applyTemplate,
             chooseTemplate: chooseTemplate,
