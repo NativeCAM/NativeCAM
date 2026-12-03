@@ -76,3 +76,4 @@ The sloped 2.5D surfaces (#256, `DeviationSlopeTests`):
 The tests also compare the catalog's flutes that follow a model no 3D toolpath cuts (`../flutes-on-model/runs-off-start`,
 `runs-off-end` and `runs-off-edge`): their grooves are a 2.5D target of their own, and clean. The refused job is now the
 catalog's shaped project with only its flutes on, cut with a flat end mill: a bit fluting isn't meant for, with no target.
+- `drill-wider-2d.nativecam`: the sign with its four mounting holes drawn Ø3.2 mm and still drilled with its 1/4" end mill (#381). `post` warns that the bit is wider than the drawn holes, and the map reads the ring past each drawn hole as a gouge through the material, named for the drill; `--fail-on-gouge` exits 1. Used by `DrillWiderThanHoleTests`.

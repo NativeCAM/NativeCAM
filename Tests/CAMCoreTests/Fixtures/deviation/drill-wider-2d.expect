@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The mounting holes are drawn narrower than the bit, so they come out larger than drawn (#381).
+warning: Drill mounting holes: The bit is wider than the drawn hole

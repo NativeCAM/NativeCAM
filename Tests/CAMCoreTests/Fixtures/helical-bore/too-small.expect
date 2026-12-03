@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The undersize hole is drawn narrower than the bit, so it comes out larger than drawn (#381).
+warning: Small holes: The bit is wider than the drawn hole
