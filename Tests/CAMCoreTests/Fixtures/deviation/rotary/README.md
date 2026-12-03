@@ -10,7 +10,10 @@ Projects for `RotaryDeviationTests`: the deviation map on a rotary blank, compar
 | `pawn.nativecam` | The demo pawn: 3D rotary roughing and finishing against the model, plus Rounding |
 | `pawn-along-y.nativecam` | The same pawn with the rotary axis along Y: the same result |
 | `baluster-pin-holes.nativecam` | The baluster plus indexed pin holes at 0°, 90°, 180° and 270°: the report says the indexed toolpaths' cuts weren't compared |
-| `leg-flutes.nativecam` | A 3D rotary finish with wrapped flutes after it: the flutes' cells aren't compared (counted), never read as gouges, and a dent between two flutes is still found |
+| `pawn-round-30.nativecam` | The pawn rounded to 30 mm, inside its Ø38 mm model: the Rounding's cut is a gouge, named (#348 tryout) |
+| `baluster-round-40.nativecam` | The baluster rounded to 40 mm before turning, inside its drawn beads: a gouge, named |
+| `baluster-notched-last.nativecam` | A second Turned Profile with the cove 1 mm lower, run last: the outer drawing is the target, so the notch is a gouge |
+| `leg-flutes.nativecam` | A 3D rotary finish with wrapped flutes after it: the flutes' cells aren't compared (counted), never read as gouges, a dent between two flutes, or just beside a flute's groove, is still found |
 | `pawn-rounding-only.nativecam` | Rounding alone compares against its diameter (`against: rounding`) |
 
 The `.expect` sidecars list what the invariant sweep (#303) expects each to trip; they're the same rotary warnings as the demos they come from.

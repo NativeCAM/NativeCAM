@@ -152,7 +152,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         if let hidden, let nearEnds, let jaws {
             var skipped: [String] = []
             if jaws > 0 { skipped.append("\(jaws) in the chuck's jaws") }
-            if nearEnds > 0 { skipped.append("\(nearEnds) where a 3D toolpath's cutter reaches past its model's ends") }
+            if nearEnds > 0 { skipped.append("\(nearEnds) within a cutter's reach past the end of a 3D toolpath's model or a Rounding") }
             if hidden > 0 { skipped.append("\(hidden) on rays the model doesn't close round (the axis isn't inside it there)") }
             if !skipped.isEmpty { out.append("  Not compared: " + skipped.joined(separator: "; ")) }
             if let n = indexedToolpaths {

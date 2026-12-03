@@ -203,6 +203,84 @@ struct RotaryDeviationTests {
         #expect(abs((g.a ?? 999) - degrees) < 3, "\(g) vs \(degrees)°")
     }
 
+    /// The #348 tryout's case: a gouge just beside a flute's groove, where the flute's ball never reaches, is compared
+    /// and found. The groove is about ±6.8° at the surface; the old mask hid about ±11°.
+    @Test func aDentBesideAFluteIsFound() throws {
+        let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
+        let clean = try Self.compare(p)
+        let g0 = clean.grid
+        // Flute 2 is drawn at sheet Y 39.27 mm.
+        let flute = (39.269908169872416 - g0.centerY) / g0.radius * 180 / .pi
+        let degrees = flute + 9.5, x = 150.0
+        let c0 = try #require(g0.column(at: x))
+        let surface = Double(g0.radii[g0.row(atAngle: degrees * .pi / 180) * g0.columns + c0])
+        let c = try Self.compare(p) { Self.dent(&$0, x: x, degrees: degrees, to: surface - 0.5, halfWidth: 4) }
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
+        #expect(abs((g.a ?? 999) - degrees) < 2, "\(g) vs \(degrees)° (flute at \(flute)°)")
+        #expect(g.deviation < -0.3, "\(g)")
+        // And the mask is no wider than the grooves: six grooves about 13.6° wide are 23% of the way round, over the
+        // flutes' stretch only (the old mask's ±11° came to about a quarter of every compared cell).
+        let total = c.target.excludedCut + c.summary.compared
+        #expect(Double(c.target.excludedCut) / Double(total) < 6 * 13.6 / 360, "excluded \(c.target.excludedCut) of \(total)")
+    }
+
+    // MARK: A lower target never hides a gouge (#348 tryout)
+
+    /// The pawn rounded to 30 mm, inside its Ø38 mm model: the Rounding cuts into the pawn, and that's a gouge, named.
+    /// The model is the target there, not the Rounding's diameter.
+    @Test func aRoundingCutInsideTheModelIsAGouge() throws {
+        let c = try Self.compare(Self.copy("deviation/rotary/pawn-round-30"))
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
+        #expect(g.deviation < -1, "\(g)")
+        #expect(c.report.gouges.contains { $0.toolpath == "Round to 30 mm" }, "\(c.report.gouges)")
+    }
+
+    /// The baluster rounded to 40 mm before it's turned: the drawn beads are up to Ø45.7 mm, so the Rounding cuts them
+    /// away, and that's a gouge against the drawing.
+    @Test func aRoundingCutInsideTheTurnedProfileIsAGouge() throws {
+        let c = try Self.compare(Self.copy("deviation/rotary/baluster-round-40"))
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
+        #expect(g.deviation < -1, "\(g)")
+        #expect(c.report.gouges.contains { $0.toolpath == "Round to 40 mm" }, "\(c.report.gouges)")
+    }
+
+    /// A second Turned Profile with the cove notched 1 mm deeper, run last: the outer drawing is the target, whatever
+    /// the order, so the notch is a gouge, named.
+    @Test func aLowerSecondProfileRunLastIsAGouge() throws {
+        let c = try Self.compare(Self.copy("deviation/rotary/baluster-notched-last"))
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
+        #expect(g.deviation < -0.5, "\(g)")
+        #expect(g.toolpath?.hasPrefix("Notched turning") == true, "\(g)")
+        let along = g.x
+        #expect(along > 86 - 25.4 - 2 && along < 96 - 25.4 + 2, "\(g)")
+    }
+
+    /// The fix doesn't flag a Rounding that stays outside the design: the demo pawn's own 1.55" Rounding is clean, and
+    /// its end band is said to be near an end of a Rounding, not of a 3D model.
+    @Test func aRoundingOutsideTheDesignStaysClean() throws {
+        let c = try Self.compare(Self.pawn())
+        #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
+        let only = try Self.compare(Self.fixture("pawn-rounding-only") { throw CocoaError(.fileNoSuchFile) })
+        #expect(only.report.lines(units: .mm).contains { $0.contains("past the end of a 3D toolpath's model or a Rounding") })
+    }
+
+    /// Two Roundings over the same stretch, the second smaller (1.45" after 1.55"): a Rounding is material to take
+    /// away, so the smaller is what's meant, and the job compares clean against it.
+    @Test func aSecondSmallerRoundingIsTheTarget() throws {
+        var p = try Self.fixture("pawn-rounding-only") { throw CocoaError(.fileNoSuchFile) }
+        let k = try #require(p.operations.firstIndex { if case .rounding = $0.kind { $0.enabled } else { false } })
+        var second = p.operations[k]
+        second.id = UUID(uuidString: "176C0000-0000-4000-8000-0000000000C1")!
+        second.name = "Round to 1.45\""
+        guard case var .rounding(rp) = second.kind else { Issue.record("not a rounding"); return }
+        rp.finishedDiameter = 1.45.inch
+        second.kind = .rounding(rp)
+        p.operations.insert(second, at: k + 1)
+        let c = try Self.compare(p)
+        #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
+        #expect(c.summary.within > 0)
+    }
+
     // MARK: 3D rotary, Rounding and the axis along Y
 
     /// The demo pawn (rounding, then a 3D rotary finish) compares with no gouge.

@@ -35,7 +35,7 @@ extension DeviationTarget {
         public let xZero: Double
         /// Rays that miss the model or cross it an even number of times: not compared.
         public let hidden: Int
-        /// Cells within a 3D toolpath's cutter reach past its model's ends: not compared.
+        /// Cells within a cutter's reach past the end of a 3D toolpath's model or of a Rounding: not compared.
         public let nearEnds: Int
         /// Cells inside the chuck's jaws: not compared.
         public let jaws: Int
@@ -78,15 +78,27 @@ extension DeviationTarget {
         let a = against.allowance
         func x(_ c: Int) -> Double { grid.originX + Double(c) * grid.cellSize }
 
-        // The blank as entered, then any rounding's diameter over its stretch: what the stubs keep.
-        var base = (0..<n).map { Double(grid.initial[$0 / cols]) }
+        // The blank as entered: what the stubs keep, and the only clamp on a design (#348 tryout: never a Rounding's
+        // diameter, which would let a Rounding cut too small read as within tolerance).
+        let base = (0..<n).map { Double(grid.initial[$0 / cols]) }
         var r = [Double](repeating: .infinity, count: n)
         var kind = [Kind](repeating: .none, count: n)
         var skipped = [Bool](repeating: false, count: n)
-        // Cells a 3D model or a Turned Profile designs (a rounding's don't count: a 3D toolpath may cut below it).
+        // Cells a 3D model or a Turned Profile designs. Where several do, the outermost wins, whatever the job's order:
+        // a toolpath that cuts below it is a gouge into what another design keeps.
         var designed = [Bool](repeating: false, count: n)
         var isHidden = [Bool](repeating: false, count: n)
         var tools: [Tool] = []
+        /// Takes `v` as cell `i`'s design when it's further out than the design it has (`surround` wins a tie).
+        func design(_ i: Int, _ v: Double, _ k: Kind) {
+            if !designed[i] || v > r[i] || (v == r[i] && k == .surround) {
+                r[i] = v
+                kind[i] = k
+            }
+            designed[i] = true
+            skipped[i] = false
+            isHidden[i] = false
+        }
 
         /// The X range a toolpath's cutter centre covers while feeding, from the job.
         func reach(_ op: CAMOperation, tool: Tool? = nil) -> ClosedRange<Double>? {
@@ -102,26 +114,6 @@ extension DeviationTarget {
         }
 
         let ops = project.operations.filter(\.enabled)
-        // Rounding: its diameter, + and −, where its cutter's centre went; within a cutter radius of either end, not compared.
-        for op in ops {
-            guard case let .rounding(p) = op.kind, let span = reach(op) else { continue }
-            tools.append(op.tool)
-            let target = p.finishedDiameter(on: blank) / 2
-            for c in 0..<cols {
-                let xc = x(c)
-                for j in 0..<rws {
-                    let i = j * cols + c
-                    if span.contains(xc) {
-                        base[i] = min(base[i], target)
-                        r[i] = min(base[i], target)
-                        kind[i] = .model
-                        skipped[i] = false
-                    } else if xc > span.lowerBound - op.tool.radius && xc < span.upperBound + op.tool.radius && kind[i] == .none {
-                        skipped[i] = true
-                    }
-                }
-            }
-        }
 
         // 3D rotary roughing and finishing on models: the model's outside along each ray.
         var hidden = 0, nearEnds = 0
@@ -164,23 +156,17 @@ extension DeviationTarget {
                     let h = found[i]
                     if h.x.isNaN || Int(h.y) % 2 == 0 {
                         if !designed[i] {
-                            kind[i] = .none
-                            r[i] = .infinity
                             skipped[i] = false
                             isHidden[i] = true
                         }
                         continue
                     }
-                    r[i] = min(Double(h.x) + a, base[i])
-                    kind[i] = .model
-                    skipped[i] = false
-                    isHidden[i] = false
-                    designed[i] = true
+                    design(i, min(Double(h.x) + a, base[i]), .model)
                 }
             }
         }
 
-        // Turned Profiles: the drawn profile, + and −; spans drawn on the surface, gouges only.
+        // Turned Profiles: the drawn profile, + and −; spans drawn on the surface, gouges only against the blank.
         for op in ops {
             guard case let .turning(p) = op.kind,
                   case let .success(s) = TurningGenerator.surface(op: op, params: p, shapes: project.shapes(for: op), stock: stock,
@@ -195,15 +181,37 @@ extension DeviationTarget {
                 let drawn = profile.radius(at: xc) ?? 0
                 for j in 0..<rws {
                     let i = j * cols + c
-                    skipped[i] = false
-                    isHidden[i] = false
-                    designed[i] = true
-                    if span {
-                        r[i] = base[i]
-                        kind[i] = .surround
-                    } else {
-                        r[i] = min(drawn + a, base[i])
-                        kind[i] = .model
+                    if span { design(i, base[i], .surround) } else { design(i, min(drawn + a, base[i]), .model) }
+                }
+            }
+        }
+
+        // Rounding: its diameter, + and −, where its cutter's centre went, only where no model or profile designs the
+        // cell (there the design is the target, so a Rounding cut inside it is a gouge). Within a cutter radius of
+        // either end, not compared. Where Roundings overlap, the smallest: like a 2.5D design on a flat job, a Rounding is
+        // material to take away, so the deepest is what's meant (a model or profile is material to keep: the outermost).
+        var nearRounding = [Bool](repeating: false, count: n)
+        for op in ops {
+            guard case let .rounding(p) = op.kind, let span = reach(op) else { continue }
+            tools.append(op.tool)
+            let target = min(p.finishedDiameter(on: blank) / 2, Double(grid.initial.max() ?? 0))
+            for c in 0..<cols {
+                let xc = x(c)
+                let inSpan = span.contains(xc)
+                let nearEnd = !inSpan && xc > span.lowerBound - op.tool.radius && xc < span.upperBound + op.tool.radius
+                guard inSpan || nearEnd else { continue }
+                for j in 0..<rws {
+                    let i = j * cols + c
+                    // A 3D toolpath's end band stays uncompared: its cutter rides off the model's end below the Rounding.
+                    guard !designed[i], !isHidden[i], !skipped[i] || nearRounding[i] else { continue }
+                    if inSpan {
+                        let v = min(target, base[i])
+                        if kind[i] != .model || v < r[i] { r[i] = v; kind[i] = .model }
+                        skipped[i] = false
+                        nearRounding[i] = false
+                    } else if kind[i] == .none {
+                        skipped[i] = true
+                        nearRounding[i] = true
                     }
                 }
             }
@@ -217,21 +225,43 @@ extension DeviationTarget {
         }.map(\.id))
         for tp in job.toolpaths where tp.wrapDiameter != nil && !comparableIDs.contains(tp.sourceOperationID) {
             let tr = tp.tool.radius
+            let tool = tp.tool
+            let margin = grid.cellSize
             func mark(_ p: Vec3) {
-                // The cutter's half-width round the blank is widest where it's deepest.
-                let depthRadius = max(grid.radius + p.z, tr)
-                let half = min(.pi, tr / depthRadius)
-                let mid = (p.y - grid.centerY) / grid.radius
-                let lo = max(0, Int(((p.x - tr - grid.originX) / grid.cellSize).rounded(.down)))
-                let hi = min(cols - 1, Int(((p.x + tr - grid.originX) / grid.cellSize).rounded(.up)))
+                // Only the cells whose target surface the cutter actually reaches, by its own shape, plus one cell
+                // (`margin`, a posted file's chords): a gouge beside a flute is still compared (#348 tryout).
+                let rt = grid.radius + p.z
+                let tipAngle = (p.y - grid.centerY) / grid.radius
+                let u = (cos(tipAngle), sin(tipAngle))
+                let tip = (rt * u.0, rt * u.1)
+                let reachR = tr + margin
+                let lo = max(0, Int(((p.x - reachR - grid.originX) / grid.cellSize).rounded(.down)))
+                let hi = min(cols - 1, Int(((p.x + reachR - grid.originX) / grid.cellSize).rounded(.up)))
                 guard lo <= hi else { return }
+                // Rows whose angle could be within reach anywhere outside the tip's radius.
+                let half = min(.pi, 1.5 * reachR / max(rt, reachR))
                 let steps = Int((2 * half / grid.angleStep).rounded(.up))
+                var seenRows = Set<Int>()
                 for k in 0...steps {
-                    let ang = mid - half + 2 * half * Double(k) / Double(max(steps, 1))
-                    let j = grid.row(atAngle: ang)
-                    let off = (ang - mid) * depthRadius
-                    let w = (max(0, tr * tr - off * off)).squareRoot()
-                    for c in lo...hi where abs(x(c) - p.x) <= w + grid.cellSize / 2 { cutBy2D[j * cols + c] = true }
+                    let j = grid.row(atAngle: tipAngle - half + 2 * half * Double(k) / Double(max(steps, 1)))
+                    guard seenRows.insert(j).inserted else { continue }
+                    let theta = grid.angle(row: j)
+                    let ct = cos(theta), st = sin(theta)
+                    for c in lo...hi {
+                        let i = j * cols + c
+                        guard !cutBy2D[i] else { continue }
+                        let target = kind[i] == .none ? base[i] : r[i]
+                        guard target.isFinite else { continue }
+                        // The cell's target point relative to the tip, split along the tool's axis (pointing out from
+                        // the axis of the blank) and across it.
+                        let qx = x(c) - p.x, qy = target * ct - tip.0, qz = target * st - tip.1
+                        let along = qy * u.0 + qz * u.1
+                        let ay = qy - along * u.0, az = qz - along * u.1
+                        let across = (qx * qx + ay * ay + az * az).squareRoot()
+                        guard across <= reachR else { continue }
+                        let floorAt = tool.profileHeight(atRadius: min(across, tr)) ?? 0
+                        if along >= floorAt - margin { cutBy2D[i] = true }
+                    }
                 }
             }
             tp.forEachMotion { a, m in

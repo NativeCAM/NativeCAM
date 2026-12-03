@@ -376,9 +376,10 @@ On a rotary job (#250), `--deviation` compares the simulation round the blank, l
 
 - **3D rotary roughing and finishing:** the model's outside along the ray from the axis, plus the allowance with `--against allowance`. A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
 - **Turned Profile:** the drawn profile itself, not the slightly larger surface the cutter follows. Spans drawn on the blank's surface are gouges only, against the blank as entered, so a square pommel never reads as left.
-- **Rounding:** its diameter, over the stretch its cutter's centre covers.
+- **Rounding:** its diameter, over the stretch its cutter's centre covers, where no model or profile is the target.
+- **Where designs overlap,** the outermost is the target, whatever the order of the toolpaths, and the blank as entered is the only limit. So a Rounding cut smaller than the model or the drawn profile, or a second profile drawn lower, shows as a gouge, named.
 - **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
-- **Wrapped 2.5D toolpaths** (flutes, profiles, pockets wrapped round the blank) alongside them: the cells they cut by design aren't compared yet, and are counted (`excludedCut` in the JSON), so a flute never reads as a gouge into the turned surface.
+- **Wrapped 2.5D toolpaths** (flutes, profiles, pockets wrapped round the blank) alongside them: the cells their cutter actually reaches below the design, by its own shape plus one cell, aren't compared yet, and are counted (`excludedCut` in the JSON), so a flute never reads as a gouge into the turned surface.
 - **Indexed faces** alongside them: their cuts aren't compared, and the report says how many indexed-face toolpaths went unchecked (`indexedToolpaths` in the JSON).
 
 The slope correction is radial: the difference times how square the surface is to the ray. Spots give X along the blank, as the G-code gives it, and the angle: `at X 4.9900 in A60.0°`. The JSON adds `a` (degrees) to each spot, and `hidden`, `nearEnds` and `jaws` counts (and `indexedToolpaths` when there are any). The PNG is the unrolled blank.
