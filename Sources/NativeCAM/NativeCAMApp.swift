@@ -52,7 +52,9 @@ extension UTType {
 struct NativeCAMDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.nativecamProject] }
 
-    var project: Project
+    /// Shapes derived from a 3D model are refreshed in the same write as the edit that moves them (#364), so an edit is
+    /// one undo step, and undoing it brings back a project that needs no refresh.
+    @RefreshingDerived var project: Project
 
     init(project: Project? = nil) {
         if let project {
@@ -153,7 +155,8 @@ struct AppCommands: Commands {
                 .help("Arrange the selected parts (or every part) on the sheet to use as little of it as possible")
             Button("2.5D from 3D Model…") { actions?.fromModel() }
                 .disabled(!(actions?.canFromModel ?? false))
-                .help("Make vectors that follow the selected flat 3D model (its outline, floors, holes and slices) and toolpaths on them")
+                .help(actions?.fromModelUnavailable
+                      ?? "Make vectors that follow the selected flat 3D model (its outline, floors, holes and slices) and toolpaths on them")
             Divider()
             Button("Save Toolpaths as Template…") { actions?.saveTemplate() }
                 .disabled(!(actions?.hasToolpaths ?? false))
@@ -231,6 +234,8 @@ struct WorkspaceActions {
     var canNest: Bool
     var fromModel: () -> Void
     var canFromModel: Bool
+    /// Why 2.5D from 3D Model… is off, for its help; nil when it's on.
+    var fromModelUnavailable: String?
     var saveTemplate: () -> Void
     var applyTemplate: (URL) -> Void
     var chooseTemplate: () -> Void

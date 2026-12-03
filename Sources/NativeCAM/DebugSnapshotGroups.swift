@@ -80,8 +80,9 @@ extension DebugSnapshot {
         // The preview worked out first, as the sheet does in the background, so the drawing shows it.
         render(FromModelSheet(project: project, model: model.id, tools: tools, request: request,
                               preview: FromModelSheet.preview(of: project, model: model.id, request: request), height: 1100,
-                              onCreate: { _ in }, onTrueSize: {}),
+                              onCreate: { _ in }),
                size: NSSize(width: 560, height: 1100), out: out, name: "from-model-sheet.png", spin: spin)
+        followUps(project, model: model.id, request: request, tools: tools, out: out, log: log, spin: spin)
         var p = project
         let r = p.deriveFromModelGrouped(model.id, request)
         for id in r.added { if let s = p.shape(id: id) { log("from-model shape: \(s.name), layer “\(s.layer)”") } }
@@ -103,5 +104,90 @@ extension DebugSnapshot {
         render(ShapeInspector(shape: .constant(model), units: p.displayUnits, stock: p.stock, layers: p.layerNames, fromModel: {}),
                size: NSSize(width: 440, height: 1000), out: out, name: "inspector-model.png", spin: spin)
         return p
+    }
+}
+
+extension DebugSnapshot {
+    /// The dialog's and the document's follow-ups (#364), logged as checks:
+    /// - Place at True Size (when the model isn't at it) is drawn staged (`from-model-sheet-true-size.png`) and leaves
+    ///   the job as it was until Create;
+    /// - Cancel applies nothing;
+    /// - Create, a re-run, moving the model and turning a depth's following back on are each one undo step on a document
+    ///   that refreshes in the same write (`RefreshingDerived`), as the app's does; Undo brings back the job before, which
+    ///   needs no refresh, and Redo the job after;
+    /// - a derived shape isn't moved by a drag or nudge, and a copy of one is plain vectors.
+    @MainActor
+    static func followUps(_ project: Project, model: UUID, request: DeriveRequest, tools: [Tool], out: URL, log: (String) -> Void,
+                          spin: (Double) -> Void) {
+        func check(_ name: String, _ ok: Bool) { log("check \(ok ? "PASS" : "FAIL"): \(name)") }
+        var created = 0
+        if let shape = project.shape(id: model),
+           ModelFeatures.sizeNotes(shape, stock: project.stock, units: project.displayUnits)?.warnings.isEmpty == false {
+            let staged = FromModelSheet.preview(of: project, model: model, request: request, trueSize: true)
+            render(FromModelSheet(project: project, model: model, tools: tools, request: request, trueSize: true, preview: staged,
+                                  height: 1100, onCreate: { _ in created += 1 }),
+                   size: NSSize(width: 560, height: 1100), out: out, name: "from-model-sheet-true-size.png", spin: spin)
+            check("Place at True Size is staged: the preview has the model at scale 1",
+                  staged.project.shape(id: model)?.scale == 1)
+        }
+        // The sheet drawn and closed without Create: nothing was applied.
+        render(FromModelSheet(project: project, model: model, tools: tools, request: request, height: 720, onCreate: { _ in created += 1 }),
+               size: NSSize(width: 560, height: 720), out: out, name: "from-model-sheet-cancel.png", spin: spin)
+        check("Cancel applies nothing", created == 0)
+
+        // A document as the app's: each write refreshes in the same write, and registers one undo step.
+        final class Doc {
+            @RefreshingDerived var project: Project
+            let undo = UndoManager()
+            init(_ p: Project) { project = p; undo.groupsByEvent = false }
+            func edit(_ change: (inout Project) -> Void) {
+                let before = project
+                var p = project
+                change(&p)
+                undo.beginUndoGrouping()
+                undo.registerUndo(withTarget: self) { $0.restore(before) }
+                project = p
+                undo.endUndoGrouping()
+            }
+            private func restore(_ p: Project) {
+                let now = project
+                undo.registerUndo(withTarget: self) { $0.restore(now) }
+                project = p
+            }
+        }
+        let doc = Doc(project)
+        let before = doc.project
+        doc.edit { _ = $0.createFromModel(model, request) }
+        let after = doc.project
+        check("Create is one undo step", doc.undo.canUndo && { doc.undo.undo(); return !doc.undo.canUndo }())
+        check("Undo after Create brings the job back as it was", doc.project == before && doc.project.refreshingDerived() == doc.project)
+        doc.undo.redo()
+        check("Redo brings back what Create made", doc.project == after)
+        if let small = tools.filter({ $0.shape == .flatEndMill }).min(by: { $0.diameter < $1.diameter }), small.id != request.tool.id {
+            var again = request
+            again.outline = false
+            again.floors = false
+            again.tool = small
+            doc.edit { _ = $0.createFromModel(model, again) }
+            doc.undo.undo()
+            check("a re-run is one undo step, and Undo brings back the job before it", doc.project == after)
+        }
+        doc.edit { p in
+            if let i = p.shapes.firstIndex(where: { $0.id == model }) { p.shapes[i].position += Vec2(10, 0) }
+        }
+        let moved = doc.project
+        check("moving the model moves its shapes in the same step", moved.refreshingDerived() == moved)
+        doc.undo.undo()
+        check("Undo after moving the model brings it and its shapes back", doc.project == after)
+
+        var dragged = after
+        let derivedIDs = Set(after.shapes.filter { $0.derived != nil }.map(\.id))
+        let held = dragged.translate(derivedIDs, by: Vec2(5, 5))
+        check("a derived shape isn't moved by a drag or nudge", dragged == after && held.count == derivedIDs.count)
+        check("a refused drag says why: \(Project.heldMessage(held, moved: false) ?? "nothing")",
+              Project.heldMessage(held, moved: false)?.hasSuffix("move the model instead.") == true)
+        if let d = after.shapes.first(where: { $0.derived != nil }) {
+            check("a copy of a derived shape is plain vectors", d.asCopy.derived == nil && d.asCopy.polylines() == d.polylines())
+        }
     }
 }

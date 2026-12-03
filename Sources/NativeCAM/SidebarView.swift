@@ -418,7 +418,8 @@ struct SidebarView: View {
     }
 
     private func duplicate(_ shape: DesignShape) {
-        var copy = shape
+        // A copy of a shape derived from a 3D model is plain vectors, with no link to the model (#364).
+        var copy = shape.asCopy
         copy.id = UUID()
         copy.name = shape.name + " copy"
         copy.position += Vec2(0.5.inch, -0.5.inch)

@@ -259,11 +259,13 @@ extension Project: Codable {
         try c.encode(displayUnits, forKey: .displayUnits)
         try c.encode(stock, forKey: .stock)
         try c.encode(machine, forKey: .machine)
-        // Shapes derived from a model are saved as the model stands, so the loops in the file are what's cut.
-        try c.encode(shapes.contains { $0.derived != nil } ? refreshingDerived().shapes : shapes, forKey: .shapes)
+        // Shapes derived from a model are saved as the model stands, so the loops in the file are what's cut, and so
+        // are the depths and names that follow them (#364): a file written headless never holds them stale.
+        let saved = shapes.contains { $0.derived != nil } ? refreshingDerived() : self
+        try c.encode(saved.shapes, forKey: .shapes)
         // Flat 3D toolpaths that leave strips under a cut-out's tabs are marked so (format 30).
-        let holding = HoldingTabs.Job(self)
-        try c.encode(operations.map { StampedOperation(op: $0, holdsTabs: holding.decisions[$0.id]?.strips != nil) }, forKey: .operations)
+        let holding = HoldingTabs.Job(saved)
+        try c.encode(saved.operations.map { StampedOperation(op: $0, holdsTabs: holding.decisions[$0.id]?.strips != nil) }, forKey: .operations)
         try c.encode(notes, forKey: .notes)
         try c.encodeIfPresent(tiling, forKey: .tiling)
         if !additionalSheets.isEmpty { try c.encode(additionalSheets, forKey: .additionalSheets) }

@@ -46,6 +46,9 @@ final class Workspace {
     var inlayRequest: InlayRequest?
     /// Toolpaths ▸ 2.5D from 3D Model… (or the model inspector's button), waiting in a sheet (#180).
     var fromModelRequest: FromModelRequest?
+    /// A short note over the canvas, such as why a drag left a shape where it was (#364); it clears itself.
+    private(set) var canvasNotice: String?
+    private var canvasNoticeTask: Task<Void, Never>?
     /// File ▸ Export Restart… or Restart Here…: the restart sheet, preset to a point.
     var restartPreset: RestartPreset?
     /// Export Group… or Export Selected Toolpaths…, waiting for the window to run it.
@@ -1229,5 +1232,18 @@ final class Workspace {
         }
         lines = pathLines + turned + vectorLines
         geometryVersion += 1
+    }
+}
+
+extension Workspace {
+    /// Shows `message` over the canvas for a few seconds (a later one replaces it).
+    func showCanvasNotice(_ message: String) {
+        canvasNotice = message
+        canvasNoticeTask?.cancel()
+        canvasNoticeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.canvasNotice = nil
+        }
     }
 }

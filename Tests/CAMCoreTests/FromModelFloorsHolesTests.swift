@@ -131,11 +131,11 @@ import Testing
     /// stay through. Saved, the depth is the refreshed one.
     @Test func depthsFollowTheModel() throws {
         var (p, _) = Self.derived(try Live.job("faceted-holes.stl"), tool: Self.eighth)
-        func depths(_ p: Project) -> [String: Double] {
-            Dictionary(uniqueKeysWithValues: p.operations.compactMap { op -> (String, Double)? in
+        func depths(_ p: Project) -> [UUID: Double] {
+            Dictionary(uniqueKeysWithValues: p.operations.compactMap { op -> (UUID, Double)? in
                 switch op.kind {
-                case let .pocket(pp): (op.name, pp.depth.cutDepth)
-                case let .drill(dp) where dp.fromBottom == nil: (op.name, dp.depth)
+                case let .pocket(pp): (op.id, pp.depth.cutDepth)
+                case let .drill(dp) where dp.fromBottom == nil: (op.id, dp.depth)
                 default: nil
                 }
             })
@@ -147,7 +147,18 @@ import Testing
         spec.topOffset += 2
         p.shapes[i].kind = .model(spec)
         let moved = try Project.decode(p.encoded())
-        for (name, d) in depths(moved) { #expect(abs(d - before[name]! - 2) < 1e-6, "\(name): \(d) vs \(before[name]!)") }
+        let after = depths(moved)
+        #expect(Set(after.keys) == Set(before.keys))
+        for (id, d) in after {
+            guard let b = before[id] else { continue }
+            #expect(abs(d - b - 2) < 1e-6, "\(id): \(d) vs \(b)")
+        }
+        // A toolpath named for its floor's depth follows it through a save and load (#364): the file holds the refreshed
+        // toolpaths, not the ones from before the model moved.
+        let names = Dictionary(uniqueKeysWithValues: p.operations.map { ($0.id, $0.name) })
+        let renamed = moved.operations.filter { op in names[op.id].map { $0 != op.name } ?? false }
+        #expect(!renamed.isEmpty, "\(moved.operations.map(\.name))")
+        #expect(moved.operations.map(\.name) == moved.refreshingDerived().operations.map(\.name))
         let job = CAMEngine.generate(moved)
         #expect(!job.hasErrors, "\(job.issues.map(\.message))")
     }
