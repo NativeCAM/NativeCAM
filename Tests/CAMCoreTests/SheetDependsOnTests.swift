@@ -107,6 +107,8 @@ struct SheetDependsOnTests {
         let note = try #require(job.issues.first { $0.operation == "Cut out Block" && $0.dependsOn != nil })
         #expect(note.severity == .info)
         #expect(note.message.hasPrefix("Leaves out the through hole “Bore holes Ø7.961 mm through” cuts"), "\(note.message)")
+        // The toolpath, not "drilling": it may bore (#383).
+        #expect(note.message.hasSuffix("so that toolpath must run too."), "\(note.message)")
         #expect(note.dependsOn == "Bore holes Ø7.961 mm through")
         #expect(try #require(Self.runOrder(Self.sheet(p, job: job))).contains("<b>Depends on Bore holes Ø7.961 mm through</b>"))
     }
@@ -219,5 +221,73 @@ struct SheetDependsOnTests {
         let checks = [GCodeCheck.Issue(.info, "This file assumes these were already cut: “Pocket”.", dependsOn: "“Pocket”")]
         let html = SetupSheet.runOrder([], checks: checks)
         #expect(html.contains("G-code: This file assumes these were already cut: “Pocket”. <b>Depends on “Pocket”</b>."), "\(html)")
+    }
+
+    // MARK: Files for part of the job (#383)
+
+    /// The setup sheet of a file for part of the job, as Export Group… and `post --group` / `--toolpaths` write it.
+    static func partSheet(_ p: Project, _ request: JobSubset.Request) throws -> String {
+        let out = try JobSubset.make(p, request: request, date: GoldenPostTests.date)
+        return SetupSheet.html(project: out.project, job: out.job, gcodeFile: "Part.tap", checks: out.issues,
+                               date: GoldenPostTests.date, part: out.setupSheetLines)
+    }
+
+    static func group(_ name: String, in p: Project) throws -> JobSubset.Request {
+        let id = try #require(p.toolpathGroups.first { $0.name == name }).id
+        return try #require(JobSubset.Request.group(id, in: p))
+    }
+
+    static func ops(_ names: [String], in p: Project) -> JobSubset.Request {
+        .toolpaths(Set(p.operations.filter { names.contains($0.name) }.map(\.id)), in: p)
+    }
+
+    /// `toolpath-groups/rest-across-groups`: group “Rough” is the 1/4" pocket, group “Rest” the 1/8" rest pocket that
+    /// relies on it and a deeper 1/4" pocket.
+    static let groups = "toolpath-groups/rest-across-groups.nativecam"
+
+    /// The rest pocket's file says the pocket it relies on is in another file, cut first.
+    @Test func aPartFileSaysWhereTheToolpathItReliesOnIs() throws {
+        let p = try InvariantSweep.project(Self.groups)
+        let html = try Self.partSheet(p, Self.group("Rest", in: p))
+        let section = try #require(Self.runOrder(html))
+        #expect(section.contains("Rest 1/8&quot;: Cuts only what “Pocket 1/4&quot;” left, so “Pocket 1/4&quot;” has to run first. "
+            + "<b>Depends on Pocket 1/4&quot; (in another file: cut it first)</b>."), "\(section)")
+        try Self.check(html, golden: "part-rest-group-setup.html")
+    }
+
+    /// The pocket's file says a toolpath in another file relies on it, and to run this file first.
+    @Test func aPartFileSaysWhatAnotherFileReliesOnInIt() throws {
+        let p = try InvariantSweep.project(Self.groups)
+        let html = try Self.partSheet(p, Self.group("Rough", in: p))
+        let section = try #require(Self.runOrder(html))
+        #expect(section.contains("Rest 1/8&quot; (in another file): Cuts only what “Pocket 1/4&quot;” left"), "\(section)")
+        #expect(section.contains("<b>Depends on Pocket 1/4&quot; in this file: run this file first</b>."), "\(section)")
+        #expect(section.components(separatedBy: "<li").count - 1 == 1, "\(section)")
+        try Self.check(html, golden: "part-rough-group-setup.html")
+    }
+
+    /// A file with neither toolpath of a dependency doesn't list it (Lettering's sheet showed Plaque corners' note).
+    @Test func aPartFileLeavesOutOtherFilesDependencies() throws {
+        let p = try InvariantSweep.project(Self.groups)
+        let html = try Self.partSheet(p, Self.ops(["Deepen 1/4\""], in: p))
+        #expect(!html.contains("Cuts only what"), "\(Self.runOrder(html) ?? "")")
+        // The whole job's sheet still lists it.
+        #expect(try #require(Self.runOrder(Self.sheet(p))).contains("Rest 1/8&quot;: Cuts only what"))
+    }
+
+    /// The order follows the job: a 3D roughing leaving strips relies on the cut-out after it, so each file says the
+    /// other runs after (the roughing's file) or that this one runs after (the cut-out's).
+    @Test func aPartFileSaysWhichFileRunsFirst() throws {
+        let p = try InvariantSweep.project("projects/3d-tabs-v30.nativecam")
+        let rough = try #require(Self.runOrder(Self.partSheet(p, Self.ops(["Rough medallion"], in: p))))
+        #expect(rough.contains("Rough medallion: Leaves a strip under each of the 3 tabs"), "\(rough)")
+        #expect(rough.contains("<b>Depends on Cut out medallion (in another file: cut it after this file)</b>."), "\(rough)")
+        #expect(!rough.contains("Finish medallion"), "\(rough)")
+        let html = try Self.partSheet(p, Self.ops(["Cut out medallion"], in: p))
+        let cut = try #require(Self.runOrder(html))
+        #expect(cut.contains("Rough medallion (in another file): Leaves a strip"), "\(cut)")
+        #expect(cut.contains("<b>Depends on Cut out medallion in this file: run this file after the one with Rough medallion</b>."), "\(cut)")
+        #expect(cut.contains("Finish medallion (in another file): Leaves a strip"), "\(cut)")
+        try Self.check(html, golden: "part-cut-out-setup.html")
     }
 }

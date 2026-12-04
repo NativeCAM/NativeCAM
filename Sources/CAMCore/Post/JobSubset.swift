@@ -13,6 +13,7 @@ public extension JobResult {
         }
         var r = self
         r.toolpaths = toolpaths.filter(keep)
+        r.issues = JobSubset.dependencies(issues, inFile: ids, project: project)
         r.reorder = nil
         if var tiled = tiling {
             tiled.tiles = tiled.tiles.map { $0.filter(keep) }
@@ -50,6 +51,41 @@ public extension JobResult {
 /// The file goes through the normal post (`JobExport.files`: tiles, sheets, one file per tool, air cuts) and
 /// `GCodeCheck`, so it starts as every NativeCAM file does, with the tool change for its first tool.
 public enum JobSubset {
+    /// The job's notes narrowed to a file that cuts the operations `ids` (#383). A note saying one toolpath relies on
+    /// another (`JobIssue.dependsOn`) is kept only when one of the two is in the file; when the other is in another file,
+    /// the note says so, and which file runs first by the job's order:
+    /// - a toolpath here relying on one elsewhere: "Depends on X (in another file: cut it first)", or "after this file";
+    /// - a toolpath elsewhere relying on one here: "Y (in another file): … Depends on X in this file: run this file
+    ///   first", or "after the one with Y".
+    /// Every other issue is kept as it is.
+    static func dependencies(_ issues: [JobIssue], inFile ids: Set<UUID>, project: Project) -> [JobIssue] {
+        let ops = project.operations
+        let inFile = Set(ops.filter { ids.contains($0.id) }.map(\.name))
+        // Each toolpath's place in the job's order, by name (the first of the same name).
+        var order: [String: Int] = [:]
+        for (i, op) in ops.enumerated() where order[op.name] == nil { order[op.name] = i }
+        func earlier(_ a: String, than b: String) -> Bool { (order[a] ?? 0) < (order[b] ?? 0) }
+        return issues.compactMap { issue in
+            guard issue.dependsOn != nil, let own = issue.operation, order[own] != nil else { return issue }
+            let inside = issue.reliesOn.filter(inFile.contains), outside = issue.reliesOn.filter { !inFile.contains($0) }
+            var i = issue
+            if inFile.contains(own) {
+                guard !outside.isEmpty else { return issue }
+                i.dependsOn = issue.reliesOn.map { name in
+                    inFile.contains(name) ? name
+                        : "\(name) (in another file: cut it \(earlier(name, than: own) ? "first" : "after this file"))"
+                }.joined(separator: ", ")
+                return i
+            }
+            guard let first = inside.first else { return nil }
+            i.operation = own + " (in another file)"
+            i.dependsOn = inside.joined(separator: ", ") + " in this file: run this file "
+                + (earlier(first, than: own) ? "first" : "after the one with \(own)")
+            i.reliesOn = inside
+            return i
+        }
+    }
+
     public struct Request: Hashable, Sendable {
         /// The toolpaths (operation ids) to keep. Those not included in the output are left out, and said so.
         public var operationIDs: Set<UUID>
