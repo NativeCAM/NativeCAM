@@ -522,6 +522,56 @@ extension DeviationTarget {
     /// reads lower than that, the target is taken from the floor instead, so a drop-cutter that reads too low can't take the
     /// target down with the toolpath and hide the gouge. A drop-cutter that reads low but still above the surface at the
     /// bit's centre (missing a rise under the bit's side) isn't caught by it.
+    /// The lowest a bit's tip can rest on a flat job's model, from the map's own Z-buffer of the model's triangles
+    /// (`SurfaceGrid`, as the model target is read), never the generator's drop-cutter (#377): at a point, the highest
+    /// of each covered cell's surface under the bit, less how far the bit's edge stands above its tip at that distance.
+    /// Each cell's surface is a point on the model, so each is a floor the tip can't go below: a drop-cutter that reads
+    /// lower than this can't take a flute's target down with it. Sampled on 0.2 mm cells, so a rise between cell
+    /// centres isn't counted (the floor only ever reads low). nil for a bit with no profile.
+    static func modelFloor(_ model: DesignShape, tool: Tool, cell: Double = 0.2) -> ((Vec2) -> Double)? {
+        guard let radiusAt = bitRadius(tool), tool.radius > 1e-6 else { return nil }
+        var tri: [(SIMD3<Double>, SIMD3<Double>, SIMD3<Double>)] = []
+        var lo = Vec2(.infinity, .infinity), hi = Vec2(-.infinity, -.infinity)
+        model.forEachModelTriangle { a, b, c in
+            tri.append((a, b, c))
+            for v in [a, b, c] { lo = Vec2(min(lo.x, v.x), min(lo.y, v.y)); hi = Vec2(max(hi.x, v.x), max(hi.y, v.y)) }
+        }
+        guard !tri.isEmpty else { return nil }
+        var g = SurfaceGrid(area: Rect2(min: lo, max: hi), cellSize: cell)
+        for (a, b, c) in tri { g.rasterizeTriangle(a, b, c) }
+        // How far above its tip the bit's edge is at each distance out from its axis: `bitRadius` turned round.
+        let top = max(tool.fluteLength, tool.radius) + 1
+        func rise(_ d: Double) -> Double {
+            if radiusAt(0) >= d { return 0 }
+            var l = 0.0, h = top
+            guard radiusAt(h) >= d else { return .infinity }
+            for _ in 0..<40 { let m = (l + h) / 2; if radiusAt(m) >= d { h = m } else { l = m } }
+            return h
+        }
+        // The rise at each 0.01 mm out to the bit's radius; a distance between two is read at the farther (the rise never
+        // falls going out), so the floor only reads low.
+        let step = 0.01
+        let rises = (0...Int((tool.radius / step).rounded(.up))).map { rise(Double($0) * step) }
+        let n = Int((tool.radius / cell).rounded(.up)) + 1
+        return { q in
+            let c0 = Int(((q.x - g.origin.x) / cell).rounded()), r0 = Int(((q.y - g.origin.y) / cell).rounded())
+            var best = -Double.infinity
+            let rLo = max(0, r0 - n), rHi = min(g.rows - 1, r0 + n), cLo = max(0, c0 - n), cHi = min(g.columns - 1, c0 + n)
+            guard rLo <= rHi, cLo <= cHi else { return best }
+            for r in rLo...rHi {
+                for c in cLo...cHi {
+                    let i = g.index(c, r)
+                    guard g.covered[i] else { continue }
+                    let d = g.center(c, r).distance(to: q)
+                    guard d <= tool.radius else { continue }
+                    let k = min(rises.count - 1, Int((d / step).rounded(.up)))
+                    best = max(best, Double(g.heights[i]) - rises[k])
+                }
+            }
+            return best
+        }
+    }
+
     static func fluteOnModelPieces(_ line: Polyline, params p: FlutingParams, surface: FlutingGenerator.Surface,
                                    floor: ((Vec2) -> Double)? = nil) -> [FluteSweep.Piece] {
         var pts = line.points
@@ -779,7 +829,8 @@ extension DeviationTarget {
                         d.unknown += stroke(vectors, tool.diameter)
                         continue
                     }
-                    let pieces = vectors.filter { $0.count >= 2 }.flatMap { fluteOnModelPieces($0, params: p, surface: surface) }
+                    let floor = project.shapes.first { $0.id == modelID }.flatMap { modelFloor($0, tool: tool) }
+                    let pieces = vectors.filter { $0.count >= 2 }.flatMap { fluteOnModelPieces($0, params: p, surface: surface, floor: floor) }
                     guard !pieces.isEmpty else { continue }
                     var sweep = FluteSweep(pieces: pieces, play: play, radius: radius)
                     let zone = stroke(pieces.map { Polyline([$0.a, $0.b], closed: false) }, sweep.reach + 0.5)
