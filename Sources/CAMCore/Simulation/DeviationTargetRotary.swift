@@ -14,9 +14,10 @@ import simd
 /// - **Turned Profile:** the drawn profile itself (`TurnedProfile.radius(at:)`), not the surface the cutter follows,
 ///   which is built a little outside it. Its spans drawn on the blank's surface are gouges only.
 /// - **Rounding:** the diameter it turns the blank down to, over the stretch its cutter's centre covers.
-/// - **Wrapped profiles, pockets, drilled holes and flutes:** each bit's own envelope round the axis, stamped from the
-///   drawing (`DeviationTargetWrapped.swift`); gouges only, but a flute over a model or a turned profile stays two-sided.
-///   Wrapped V-carves, prisms, chamfers and edge profiles aren't judged: the cells their cutter reaches are counted.
+/// - **Wrapped profiles, pockets, drilled holes, flutes, chamfers and edge profiles:** each bit's own envelope round the
+///   axis, stamped from the drawing (`DeviationTargetWrapped.swift`); gouges only, but a flute over a model or a turned
+///   profile stays two-sided. An edge profile's waste side isn't compared (counted). Wrapped V-carves and prisms aren't
+///   judged: the cells their cutter reaches are counted.
 /// - **Stubs and the rest of the blank:** gouges only, against the blank as entered (a square bar keeps its square) or
 ///   the rounding's diameter where a rounding covers it. Inside the chuck's jaws nothing is compared.
 ///
@@ -53,6 +54,9 @@ extension DeviationTarget {
         public var notJudged: [String] = []
         /// Cells past a profile's toolpath on the waste side, where its leads may go: not compared.
         public var leads = 0
+        /// Cells on the waste side of a wrapped edge profile's edges, where its passes' leads and entries go (#379): not
+        /// compared.
+        public var edgeWaste = 0
 
         /// The angle (degrees, −180…180) of sheet Y `y`.
         public func degrees(atY y: Double) -> Double {
@@ -250,11 +254,12 @@ extension DeviationTarget {
             }
         }
 
-        // Wrapped profiles, pockets, drilled holes and flutes: their bit's own envelope round the axis, stamped from the
-        // drawing onto what the designs above keep (`stampWrapped`).
+        // Wrapped profiles, pockets, drilled holes, flutes, chamfers and edge profiles: their bit's own envelope round the
+        // axis, stamped from the drawing onto what the designs above keep (`stampWrapped`).
         var wallEdge = [Bool](repeating: false, count: n)
         var stamped = [Bool](repeating: false, count: n)
         var leadBand = [Bool](repeating: false, count: n)
+        var wasteBand = [Bool](repeating: false, count: n)
         var handled = Set<UUID>()
         if blank.isWrapped {
             let start = (0..<n).map { kind[$0] == .none || !r[$0].isFinite ? base[$0] : min(r[$0], base[$0]) }
@@ -262,6 +267,7 @@ extension DeviationTarget {
             handled = s.handled
             tools += s.tools
             for i in 0..<n where !skipped[i] && !isHidden[i] {
+                if s.waste[i] { wasteBand[i] = true; continue }
                 if s.edge[i] { wallEdge[i] = true; continue }
                 if s.leads[i] { leadBand[i] = true; continue }
                 guard s.lowered[i] else { continue }
@@ -277,8 +283,8 @@ extension DeviationTarget {
             guard keeps || !handled.isEmpty else { throw Refusal.rotary }
         }
 
-        // Cells any other wrapped 2.5D toolpath (a V-carve, a prism, a chamfer, an edge profile, or one whose design
-        // can't be built from its drawing) cuts: not compared, rather than read as gouges into the turned surface.
+        // Cells any other wrapped 2.5D toolpath (a V-carve, a prism, or one whose design can't be built from its
+        // drawing) cuts: not compared, rather than read as gouges into the turned surface.
         var cutBy2D = [Bool](repeating: false, count: n)
         let comparableIDs = Set(ops.filter {
             switch $0.kind { case .rotaryFinish, .rotaryRough, .turning, .rounding: true; default: false }
@@ -340,13 +346,17 @@ extension DeviationTarget {
         // Everything else on the blank: gouges only against what it should keep. Inside the jaws: nothing.
         let grip = blank.chuckGrip ?? 0
         var jaws = 0
-        var excluded = 0, leads = 0
+        var excluded = 0, leads = 0, waste = 0
         for c in 0..<cols {
             let xc = x(c)
             for j in 0..<rws {
                 let i = j * cols + c
                 if xc < grip {
                     jaws += 1
+                    kind[i] = .none
+                    r[i] = .infinity
+                } else if wasteBand[i] {
+                    waste += 1
                     kind[i] = .none
                     r[i] = .infinity
                 } else if wallEdge[i] {
@@ -408,6 +418,7 @@ extension DeviationTarget {
         let cutting = Set(job.toolpaths.filter { $0.wrapDiameter != nil && !$0.isEmpty }.map(\.sourceOperationID))
         radial.notJudged = ops.filter { cutting.contains($0.id) && !comparableIDs.contains($0.id) }.map(\.name)
         radial.leads = leads
+        radial.edgeWaste = waste
         t.radial = radial
         return t
     }

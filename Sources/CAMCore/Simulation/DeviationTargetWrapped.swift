@@ -1,7 +1,7 @@
 import Foundation
 
-/// The deviation map's design for wrapped 2.5D toolpaths (#250 PR 2b): profiles, pockets, drilled holes and flutes drawn
-/// on the unrolled sheet and cut round the blank.
+/// The deviation map's design for wrapped 2.5D toolpaths (#250 PR 2b, #379): profiles, pockets, drilled holes, flutes,
+/// chamfers and edge profiles drawn on the unrolled sheet and cut round the blank.
 ///
 /// Round the axis the flat 2.5D design (`design2D`) isn't what a bit cuts: the bit points at the axis, so below the
 /// surface its side runs past the drawn line, at the surface it reaches `R·asin(r/R)` round the blank rather than `r`,
@@ -35,10 +35,21 @@ import Foundation
 /// material by design), except that a flute over a 3D model or a turned profile keeps the cell's two-sided kind: it's an
 /// exact sweep, like a flat job's model flute.
 ///
+/// - **chamfer** (#379): `chamferTipPaths`, the bevel's tip paths with the overcut's laps and, with sharp corners, the
+///   tip's rise along each valley's bisector; or a form bit's axis;
+/// - **edge profile** (#379): `edgeProfileTipPaths`, each pass's axis off the edges it profiles. Its waste side, where
+///   the passes' leads and entries go and other toolpaths may cut deeper, isn't compared (`edgeWaste`, counted), as a
+///   flat job's edge profile judges only the part's side.
+///
+/// Measured on #379 before the design was built: on 17 correct chamfer and edge-profile jobs (Ø25 to Ø76 blanks, V and
+/// form bits, overcuts, sharp corners on a rectangle, an L-shape and a hexagon, across the seam, a bottom-edge chamfer
+/// in a pocket, roundovers in several passes) the envelope matched the simulation to 0.1 mm on every cell, where the flat
+/// design laid on the radial grid read false gouges down to 7.3 mm.
+///
 /// Not designed here, and left to PR 1's mask (the cells the job's own cutter reaches, counted, not compared): V-carves
-/// and prisms (decision P4), chamfers and edge profiles, and any toolpath whose tip path can't be built from its
-/// drawing (a pocket or inside profile narrower than its bit). A profile with leads also leaves a band beyond its kerf,
-/// where the leads go, uncompared.
+/// and prisms (decision P4), and any toolpath whose tip path can't be built from its drawing (a pocket or inside
+/// profile narrower than its bit). A profile with leads also leaves a band beyond its kerf, where the leads go,
+/// uncompared.
 extension DeviationTarget {
     /// What the wrapped 2.5D design stamped onto the target.
     struct WrappedStamp {
@@ -52,6 +63,8 @@ extension DeviationTarget {
         var edge: [Bool]
         /// Cells past a profile's tip path, on the waste side, where its leads may go: not compared, counted.
         var leads: [Bool]
+        /// Cells on the waste side of an edge profile's edges (`edgeWaste`): not compared, counted.
+        var waste: [Bool]
         /// The operations designed here.
         var handled: Set<UUID>
         /// Their tools.
@@ -62,7 +75,7 @@ extension DeviationTarget {
     /// can't be built).
     static func wrappedDesignable(_ op: CAMOperation) -> Bool {
         switch op.kind {
-        case .profile, .pocket, .drill, .fluting: true
+        case .profile, .pocket, .drill, .fluting, .chamfer, .edgeProfile: true
         default: false
         }
     }
@@ -140,9 +153,130 @@ extension DeviationTarget {
             }
             guard !pieces.isEmpty else { return nil }
             return (pieces.map { [Vec3($0.a.x, $0.a.y, -$0.za), Vec3($0.b.x, $0.b.y, -$0.zb)] }, [])
+        case let .chamfer(p):
+            let paths = chamferTipPaths(p, tool: tool, area: area)
+            return paths.isEmpty ? nil : (paths, [])
+        case let .edgeProfile(p):
+            let paths = edgeProfileTipPaths(p, tool: tool, area: area, thickness: project.stock.thickness)
+            return paths.isEmpty ? nil : (paths, [])
         default:
             return nil
         }
+    }
+
+    /// A chamfer's tip paths on the sheet (#379), from its settings and the drawing alone, as `chamferSlope` reads them
+    /// on a flat job. With a V-bit: the drawn loops offset by the tip's radius plus the width on a top-edge bevel (and
+    /// each overcut lap past that), or by the tip's radius across on a bottom-edge one, to each chosen side, at the
+    /// bevel's depth (start + width / tan of the half angle); with sharp corners the offsets are mitred, and in each
+    /// corner the offset turns into (a valley) the tip rises along the bisector to where the bit meets both edges at the
+    /// start depth, as the generator cuts it. With a form bit: its axis the width plus its pilot out on a top edge, or
+    /// the pilot across on a bottom edge, its tip as deep as the profile needs to reach the width. Empty for any other
+    /// bit, and for a form bit on both sides of a bottom edge, which the generator refuses (it cuts nothing).
+    static func chamferTipPaths(_ p: ChamferParams, tool: Tool, area: [Polyline]) -> [[Vec3]] {
+        let arc = 0.005
+        guard !area.isEmpty, p.width > 1e-6 else { return [] }
+        let top = p.edge == .top, s = p.startDepth, w = p.width
+        func run(_ l: Polyline, _ depth: Double) -> [Vec3] {
+            var pts = l.points.map { Vec3($0.x, $0.y, -depth) }
+            if let f = pts.first { pts.append(f) }
+            return pts
+        }
+        if tool.shape == .form {
+            guard top || p.side != .both, let d = EdgeProfileParams.formDepth(reaching: w, tool: tool),
+                  let c = bitRadius(tool)?(0) else { return [] }
+            let sides: [Double] = p.side == .outside ? [1] : p.side == .inside ? [-1] : [1, -1]
+            return sides.flatMap { Clipper.offset(area, delta: $0 * (top ? w + c : -c), join: .round, arcTolerance: arc) }
+                .map { run($0, s + d) }
+        }
+        guard tool.shape.isTapered else { return [] }
+        let t = tool.halfAngleTangent
+        guard t > 1e-9 else { return [] }
+        let rt = tool.tipDiameter / 2, d = w / t
+        let bevel = ChamferGenerator.Bevel(regions: Region.nest(area), side: p.side, edge: p.edge, width: w, startDepth: s,
+                                           passDepth: nil, sharpCorners: p.sharpCorners, direction: p.direction,
+                                           overcut: p.overcut(with: tool))
+        let laps = ChamferGenerator.lapSpacing(bevel, tool: tool).map { l in (1...l.count).map { Double($0) * l.spacing } } ?? []
+        let sides: [Double] = p.side == .outside ? [1] : p.side == .inside ? [-1] : top ? [1, -1] : [0]
+        var paths: [[Vec3]] = []
+        for sigma in sides {
+            for o in [0] + laps {
+                let off = sigma * (top ? rt + w + o : -(rt + o))
+                let loops = abs(off) < 1e-9 ? area
+                    : Clipper.offset(area, delta: off, join: p.sharpCorners ? .miter : .round, miterLimit: ChamferGenerator.miterLimit,
+                                     arcTolerance: arc)
+                paths += loops.map { run($0, s + d) }
+                guard p.sharpCorners, o == 0, abs(off) > 1e-9 else { continue }
+                // The valleys: corners the offset turns into.
+                let outward = off > 0
+                for l in area where l.count >= 3 {
+                    let n = l.count, ccw = l.signedArea > 0
+                    for k in 0..<n {
+                        let a = l.points[(k + n - 1) % n], b = l.points[k], c = l.points[(k + 1) % n]
+                        let u = (b - a).normalized, v = (c - b).normalized
+                        let convex = ((u.x * v.y - u.y * v.x) > 0) == ccw
+                        guard outward != convex else { continue }
+                        let half = acos(max(-1, min(1, -(u.x * v.x + u.y * v.y)))) / 2
+                        guard half > 1e-3 else { continue }
+                        let bisector = (v - u).normalized * (convex ? -1 : 1) * (outward ? 1 : -1)
+                        let far = b + bisector * (abs(off) / sin(half)), near = b + bisector * (rt / sin(half))
+                        paths.append([Vec3(far.x, far.y, -(s + d)), Vec3(near.x, near.y, -s)])
+                    }
+                }
+            }
+        }
+        return paths
+    }
+
+    /// An edge profile's tip paths on the sheet (#379), from its settings and the drawing alone, as `edgeProfileSlope`
+    /// reads them: each pass's axis, the drawn edges offset by the plan's centre offset plus the pass's standoff, on the
+    /// edges it profiles (the outside, the holes or both), at the plan's depth. Empty when the bit doesn't reach the edge.
+    static func edgeProfileTipPaths(_ p: EdgeProfileParams, tool: Tool, area: [Polyline], thickness: Double) -> [[Vec3]] {
+        guard !area.isEmpty, tool.shape == .form || bitRadius(tool) != nil else { return [] }
+        let plan = p.plan(tool: tool, thickness: thickness)
+        guard !plan.passes.isEmpty else { return [] }
+        var paths: [[Vec3]] = []
+        for r in Region.nest(area) {
+            // Each edge alone, as a solid, so its passes stand off it to its own waste side: out of the part round the
+            // outside, into the hole round a hole.
+            var edges: [(loop: Polyline, sign: Double)] = []
+            if p.edges.includesOutside { edges.append((r.outer.oriented(counterClockwise: true), 1)) }
+            if p.edges.includesHoles { edges += r.holes.map { ($0.oriented(counterClockwise: true), -1) } }
+            for (loop, sign) in edges {
+                for pass in plan.passes {
+                    let delta = sign * (plan.centreOffset + pass.standoff)
+                    for l in Clipper.offset([loop], delta: delta, arcTolerance: 0.005) where l.count >= 3 {
+                        var pts = l.points.map { Vec3($0.x, $0.y, -plan.depth) }
+                        if let f = pts.first { pts.append(f) }
+                        paths.append(pts)
+                    }
+                }
+            }
+        }
+        return paths
+    }
+
+    /// The waste beside an edge profile's edges (#379), where its passes' leads and entries go and other toolpaths may
+    /// cut deeper: as far as its bit and leads reach past the drawn edge, on the waste side (out of the part, into a
+    /// hole). Not compared, and counted, as a flat job's edge profile judges only the part's side.
+    static func edgeWaste(_ op: CAMOperation, project: Project) -> [Polyline] {
+        guard case let .edgeProfile(p) = op.kind else { return [] }
+        let area = project.shapes(for: op).filter { !$0.isKeepOut }.flatMap { $0.polylines(tolerance: 0.01) }
+            .filter { $0.isClosed && $0.count >= 3 }
+        guard !area.isEmpty else { return [] }
+        let plan = p.plan(tool: op.tool, thickness: project.stock.thickness)
+        let standoff = plan.passes.map(\.standoff).max() ?? 0
+        let lead = p.leads.map { max($0.radius * 2, $0.length) } ?? 0
+        let reach = plan.centreOffset + standoff + op.tool.radius + lead + 1
+        var waste: [Polyline] = []
+        for r in Region.nest(area) {
+            let outer = r.outer.oriented(counterClockwise: true)
+            if p.edges.includesOutside {
+                waste += Clipper.difference(Clipper.offset([outer], delta: reach, arcTolerance: 0.005), minus: [outer])
+            }
+            // A hole is all waste.
+            if p.edges.includesHoles { waste += r.holes.map { $0.oriented(counterClockwise: true) } }
+        }
+        return waste
     }
 
     /// The map's own reading of a wrapped model's surface, for a flute that follows it (#377): how far the model's outside
@@ -230,15 +364,17 @@ extension DeviationTarget {
             return m
         }
         var stamp = WrappedStamp(radius: start, cut: [Bool](repeating: false, count: n), lowered: [Bool](repeating: false, count: n),
-                                 edge: [Bool](repeating: false, count: n), leads: [Bool](repeating: false, count: n), handled: [],
+                                 edge: [Bool](repeating: false, count: n), leads: [Bool](repeating: false, count: n),
+                                 waste: [Bool](repeating: false, count: n), handled: [],
                                  tools: [])
-        var leadBands: [Polyline] = []
+        var leadBands: [Polyline] = [], wasteBands: [Polyline] = []
         let designed = ops.filter(wrappedDesignable).compactMap { op in wrappedTipPaths(op, project: project).map { (op, $0) } }
         var fills: [[(cells: [Bool], radius: Double)]] = []
         for (op, tips) in designed {
             stamp.handled.insert(op.id)
             stamp.tools.append(op.tool)
             leadBands += leadBand(op, project: project, paths: tips.paths)
+            wasteBands += edgeWaste(op, project: project)
             fills.append(tips.fills.map { (mask($0.loops), grid.radius - $0.depth) })
         }
         // Twice over: the simulation only lowers a ray whose surface is already within the bit's reach sideways, so what
@@ -263,6 +399,7 @@ extension DeviationTarget {
             for i in 0..<n where design.grid.radii[i] < before[i] { stamp.cut[i] = true }
         }
         let bands = leadBands.isEmpty ? [Bool](repeating: false, count: n) : mask(leadBands)
+        let wastes = wasteBands.isEmpty ? [Bool](repeating: false, count: n) : mask(wasteBands)
         for i in 0..<n {
             let r = Double(design.grid.radii[i])
             stamp.radius[i] = r
@@ -270,6 +407,7 @@ extension DeviationTarget {
             // A deeper cut within half a cell: a wall's edge.
             if Double(near.grid.radii[i]) < r - 1e-3 { stamp.edge[i] = true }
             if bands[i] { stamp.leads[i] = true }
+            if wastes[i] { stamp.waste[i] = true }
         }
         return stamp
     }

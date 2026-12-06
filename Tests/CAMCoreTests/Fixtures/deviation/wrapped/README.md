@@ -1,6 +1,6 @@
 # Deviation map on wrapped 2.5D toolpaths (#250 PR 2b)
 
-Projects for `RotaryWrappedDeviationTests`. Each compares a wrapped rotary job's profiles, pockets, drilled holes and flutes against its own bit's envelope round the axis, stamped from the drawing. Most are built on the 50 mm wrapped cylinder of `restart/wrapped-rectangle`.
+Projects for `RotaryWrappedDeviationTests` and, for chamfers and edge profiles (#379), `RotaryWrappedChamferTests`. Each compares a wrapped rotary job's profiles, pockets, drilled holes, flutes, chamfers and edge profiles against its own bit's envelope round the axis, stamped from the drawing. Most are built on the 50 mm wrapped cylinder of `restart/wrapped-rectangle`.
 
 A fixture that trips a warning lists it in its `.expect` sidecar for the invariant sweep. Every wrapped fixture warns that the turn speed isn't set, and that a deep cut comes out narrower than drawn.
 
@@ -19,5 +19,18 @@ A fixture that trips a warning lists it in its `.expect` sidecar for the invaria
 | `leg-flutes-first` | `flute-reach/leg-flutes-before-finish`: the leg's flutes cut before its 3D finish. `post` refuses it on purpose. | `legFlutesCutBeforeTheFinishCompareClean` |
 | `vcarve-and-pocket` | A pocket and V-carved lettering | `aVCarveIsLeftOutAndNamed` |
 | `vcarve-only` | The V-carved lettering alone | `aVCarveAloneIsRefused`, and `DeviationTests.theCommandLineRefusesWhatItCantCompare` |
+| `chamfer-outside` | A 90° V chamfer, 1/8" wide, round a 40 × 16 mm box, outside its top edge | `comparesClean`, the wrong-toolpath cases (`aChamferTooWideIsAGouge`, `aChamferStartedTooDeepIsAGouge`, `aChamferOnTheWrongSideIsAGouge`, `aChamferMoveDippedIsFoundAndNamed`), and `theCommandLine` (`--fail-on-gouge` exits 0) |
+| `chamfer-small-blank` | The box chamfer on a 25 mm blank | `comparesClean` |
+| `chamfer-v60` | The box chamfer with a 60° V-bit | `comparesClean` |
+| `chamfer-across-seam` | The box chamfer drawn across the sheet's seam | `comparesClean` |
+| `chamfer-sharp` | Sharp-cornered chamfers: outside and inside an L, and both sides of a hexagon with a 0.76 mm overcut | `comparesClean`, `sharpCornersAgainstRoundedOnesGougeAtTheCorners` |
+| `chamfer-bottom-pocket` | A 3 mm pocket, then a chamfer round its floor's edge (bottom edge, inside) | `comparesClean` |
+| `chamfer-cove-form` | A 1/4" round-nose chamfer with the cove form bit of `projects/chamfer-v19`, on a 76 mm blank | `comparesClean` |
+| `chamfer-form-bottom-both` | A form-bit chamfer on both sides of a slot's floor edge, which the generator refuses: it cuts nothing | `aFormChamferOnBothSidesOfABottomEdgeCutsNothing` |
+| `chamfer-panel-cut-into` | `chamfer-outside` with a panel beside it cut at a −0.5 mm allowance | `theCommandLine` (`--fail-on-gouge` exits 1, naming the panel) |
+| `edge-roundover` | A roundover with the stepped form bit of `projects/edge-profile-v18` round a raised panel on a 76 mm blank, one pass, no leads | `comparesClean`, `anEdgeProfileTooDeepIsAGouge`, `anEdgeProfileIntoThePartIsAGouge` |
+| `edge-roundover-passes` | The roundover in three passes | `comparesClean` |
+| `edge-roundover-holes` | The roundover on a frame's outside and its window's edge | `comparesClean` |
+| `edge-roundover-leads` | The roundover with arc leads, its waste side counted and not compared | `comparesClean`, and the CLI goldens `golden/deviation-wrapped-edge-cli.txt` and `-report.json` |
 
 `deviation/rotary/leg-flutes` (flutes following the leg's model, after its 3D finish) is used by `RotaryDeviationTests.wrappedFlutesAreJudgedAgainstTheirOwnEnvelope`, `aDentBetweenFlutesIsFound` and `aDentBesideAFluteIsFound`.

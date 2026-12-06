@@ -1,0 +1,326 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 19,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "D6CE59EA-3394-4D11-9336-E679876D2241",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "top",
+            "sharpCorners" : true,
+            "side" : "outside",
+            "startDepth" : 1.27,
+            "width" : 2.54
+          }
+        }
+      },
+      "name" : "L outside",
+      "shapeIDs" : [
+        "06E8DA21-E283-4F08-A6AC-A37E509689EC"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "02FDB53A-8759-411C-A523-4EFAAF60B817",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "top",
+            "sharpCorners" : true,
+            "side" : "inside",
+            "startDepth" : 1.27,
+            "width" : 2.54
+          }
+        }
+      },
+      "name" : "L inside",
+      "shapeIDs" : [
+        "D69A60B2-2D57-4A6B-8FA4-8CD6C65EE6E2"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "4359CA13-9688-4399-BD55-9AE2FF6AB6C8",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "top",
+            "overcut" : 0.762,
+            "sharpCorners" : true,
+            "side" : "both",
+            "startDepth" : 1.27,
+            "width" : 2.54
+          }
+        }
+      },
+      "name" : "Hexagon",
+      "shapeIDs" : [
+        "A3178499-C195-44A3-B007-BD4D24874038"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "06E8DA21-E283-4F08-A6AC-A37E509689EC",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 130,
+                  "y" : 70
+                },
+                {
+                  "x" : 170,
+                  "y" : 70
+                },
+                {
+                  "x" : 170,
+                  "y" : 80
+                },
+                {
+                  "x" : 145,
+                  "y" : 80
+                },
+                {
+                  "x" : 145,
+                  "y" : 95
+                },
+                {
+                  "x" : 130,
+                  "y" : 95
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "D69A60B2-2D57-4A6B-8FA4-8CD6C65EE6E2",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 50,
+                  "y" : 70
+                },
+                {
+                  "x" : 90,
+                  "y" : 70
+                },
+                {
+                  "x" : 90,
+                  "y" : 80
+                },
+                {
+                  "x" : 65,
+                  "y" : 80
+                },
+                {
+                  "x" : 65,
+                  "y" : 95
+                },
+                {
+                  "x" : 50,
+                  "y" : 95
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "L2",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "A3178499-C195-44A3-B007-BD4D24874038",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : true,
+              "points" : [
+                {
+                  "x" : 242,
+                  "y" : 78.5
+                },
+                {
+                  "x" : 236,
+                  "y" : 88.89230484541326
+                },
+                {
+                  "x" : 224,
+                  "y" : 88.89230484541326
+                },
+                {
+                  "x" : 218,
+                  "y" : 78.5
+                },
+                {
+                  "x" : 224,
+                  "y" : 68.10769515458674
+                },
+                {
+                  "x" : 236,
+                  "y" : 68.10769515458674
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Hexagon",
+      "position" : {
+        "x" : 0,
+        "y" : 0
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 157.07963267948966,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 50,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 25,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

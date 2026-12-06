@@ -379,18 +379,21 @@ On a rotary job (#250), `--deviation` compares the simulation round the blank, l
 - **Rounding:** its diameter, over the stretch its cutter's centre covers, where no model or profile is the target.
 - **Where designs overlap,** the outermost is the target, whatever the order of the toolpaths, and the blank as entered is the only limit. So a Rounding cut smaller than the model or the drawn profile, or a second profile drawn lower, shows as a gouge, named.
 - **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
-- **Wrapped profiles, pockets, drilled holes and flutes:** each is judged against its own bit's envelope round the axis, gouges only. A drilled hole's design is its drawn circle, never the bit: a bit wider than the hole cuts a ring past it, a gouge, and a hole with no drawn size (a point) leaves its toolpath not compared. A flute that follows a model is never designed below the model's own surface under the bit's centre, read by the map's ray cast, whatever the generator's drop-cutter reads.
+- **Wrapped profiles, pockets, drilled holes, flutes, chamfers and edge profiles:** each is judged against its own bit's envelope round the axis, gouges only. A drilled hole's design is its drawn circle, never the bit: a bit wider than the hole cuts a ring past it, a gouge, and a hole with no drawn size (a point) leaves its toolpath not compared. A flute that follows a model is never designed below the model's own surface under the bit's centre, read by the map's ray cast, whatever the generator's drop-cutter reads.
   - **How the target is built:** the bit is stamped, with the simulation's own shape, along a tip path worked out from the drawing:
     - a profile: the outline offset by the bit's radius, plus a positive allowance and a finishing pass's;
     - a pocket: the area inset by the bit's radius;
     - a hole: its centre;
-    - a flute: its ramps and depth, following its model when it does.
-  - **Why not the flat design:** round the axis a bit reaches a little past the flat design's wall, and a ball or V flute cuts deeper than the flat slope rule says. The flat design would read both as gouges on a correct job.
+    - a flute: its ramps and depth, following its model when it does;
+    - a chamfer: the drawn edge offset by the bevel's width (and each overcut lap) to the chosen side, at the depth its width and start depth set, with a V-bit; with sharp corners the tip is mitred and rises along each valley's bisector, as on a flat job. With a form bit, its axis is placed by the width;
+    - an edge profile: each pass's axis off the drawn edges it profiles (the outside, the holes, or both), at its depth.
+  - **Why not the flat design:** round the axis a bit reaches a little past the flat design's wall, and a ball or V flute, a chamfer's V-bit or an edge profile's form bit cuts deeper than the flat slope rule says. The flat design would read these as gouges on a correct job (down to 7.3 mm on a roundover).
   - **Where designs overlap:** every wrapped cut is stamped on whatever the other designs keep (a turned profile, a model, a Rounding, the blank), so a flute grooves a finished leg only within its own envelope, whatever the order of the toolpaths. A flute over a model stays two-sided.
   - **Not compared:**
     - half a cell at each wall's edge, as on a flat job;
-    - the band past a profile's toolpath on the waste side, where its leads may go (`leadCells` in the JSON).
-  - **Not judged:** wrapped V-carves, prisms, chamfers and edge profiles, and a pocket or inside profile narrower than its bit. The cells their cutter reaches aren't compared, and are counted and named (`excludedCut` and `wrappedNotJudged` in the JSON).
+    - the band past a profile's toolpath on the waste side, where its leads may go (`leadCells` in the JSON);
+    - the waste side of an edge profile's edges, where its passes' leads and entries go (`edgeWasteCells` in the JSON), as on a flat job.
+  - **Not judged:** wrapped V-carves and prisms, and a pocket or inside profile narrower than its bit. The cells their cutter reaches aren't compared, and are counted and named (`excludedCut` and `wrappedNotJudged` in the JSON).
   - **A wrapped job of only those** is refused, with exit 1.
 - **Indexed faces** (toolpaths at an index angle): each face is compared on its own grid, as a flat job is, against the design of that face's own toolpaths (profiles, pockets, holes, V-carves and the rest, and a 3D model on the face). A face with nothing the map judges (a flute cut with a flat end mill, say) isn't compared, and the report says which faces and how many toolpaths (`uncomparedFaces` and `indexedToolpaths` in the JSON).
 
@@ -411,7 +414,7 @@ What it can't tell you:
 - **The A axis.** It compares NativeCAM's own A convention, so it doesn't check that A turns the way your machine does, or that **Reversed** is set right. Jog A positive before a wrapped job, as always.
 - **Across faces.** Each face's grid holds only its own toolpaths' cuts. A cut one face's toolpaths make into another face's part isn't on that face's grid, so it isn't seen there (`post` warns when one face's cut meets another's, #360). The report says so on every job with faces, a clean one included.
 - **Not yet compared:**
-  - what wrapped V-carves, prisms, chamfers and edge profiles cut;
+  - what wrapped V-carves and prisms cut;
   - a 3D toolpath on an indexed face;
   - a posted rotary file (`sim file.tap --project`): `sim` doesn't simulate a read-back file round the blank yet (#342), so it's refused with exit 1.
 

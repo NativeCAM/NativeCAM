@@ -1,0 +1,119 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 8,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "DB2F69E7-1A50-4E39-9760-B79B7F7057F0",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "top",
+            "sharpCorners" : false,
+            "side" : "outside",
+            "startDepth" : 0,
+            "width" : 3.175
+          }
+        }
+      },
+      "name" : "Chamfer",
+      "shapeIDs" : [
+        "8D3CAE8F-DFB2-487F-9D7D-CCBB63F66235"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 10.998199999999999,
+        "id" : "4E415449-5645-4341-4D00-000000000005",
+        "includedAngle" : 60,
+        "name" : "60° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 23.6982,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "8D3CAE8F-DFB2-487F-9D7D-CCBB63F66235",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 16,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Box",
+      "position" : {
+        "x" : 150,
+        "y" : 78.53981633974483
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 157.07963267948966,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 50,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 25,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

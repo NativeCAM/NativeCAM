@@ -63,12 +63,15 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// On a job compared only on its faces, toolpaths round the blank whose cuts aren't compared; nil (left out) when
     /// there are none.
     public var uncomparedRoundToolpaths: Int?
-    /// On a wrapped rotary job, the 2.5D operations whose cuts aren't judged round the blank (V-carves, prisms, chamfers,
-    /// edge profiles, or one whose design can't be built from its drawing); nil (left out) when there are none.
+    /// On a wrapped rotary job, the 2.5D operations whose cuts aren't judged round the blank (V-carves, prisms, or one
+    /// whose design can't be built from its drawing); nil (left out) when there are none.
     public var wrappedNotJudged: [String]?
     /// On a wrapped rotary job, cells past a profile's toolpath on the waste side, where its leads may go, not compared;
     /// nil (left out) when there are none.
     public var leadCells: Int?
+    /// On a wrapped rotary job, cells on the waste side of an edge profile's edges, where its passes' leads and entries go
+    /// (#379), not compared; nil (left out) when there are none.
+    public var edgeWasteCells: Int?
     /// On a rotary job with indexed faces (#378), the face cuts the design round the blank removes, entirely or in part
     /// (at least `FaceConflict.threshold` of the cut): design conflicts, not gouges, and not compared. nil (left out)
     /// when there are none, and in each section.
@@ -102,6 +105,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         indexedToolpaths = radial.flatMap { $0.indexed > 0 ? $0.indexed : nil }
         wrappedNotJudged = radial.flatMap { $0.notJudged.isEmpty ? nil : $0.notJudged }
         leadCells = radial.flatMap { $0.leads > 0 ? $0.leads : nil }
+        edgeWasteCells = radial.flatMap { $0.edgeWaste > 0 ? $0.edgeWaste : nil }
         self.face = face
         switch (target.hasModel, target.against) {
         case (false, _) where radial != nil:
@@ -158,6 +162,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         indexedToolpaths = uncomparedFaceToolpaths > 0 ? uncomparedFaceToolpaths : nil
         wrappedNotJudged = round?.wrappedNotJudged
         leadCells = round?.leadCells
+        edgeWasteCells = round?.edgeWasteCells
         face = nil
         var plain = sections
         for i in plain.indices { plain[i].indexedToolpaths = nil }
@@ -287,11 +292,14 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             if hidden != nil {
                 let names = (wrappedNotJudged ?? []).map { "\"\($0)\"" }.joined(separator: ", ")
                 out.append("  Not compared: \(excludedCut) cells that wrapped toolpaths the map doesn't judge round the blank cut by design"
-                    + (names.isEmpty ? "" : ": \(names)") + " (V-carves, prisms, chamfers and edge profiles aren't judged round the"
-                    + " blank yet, nor a pocket or inside profile narrower than its bit)")
+                    + (names.isEmpty ? "" : ": \(names)") + " (V-carves and prisms aren't judged round the blank yet, nor a pocket or"
+                    + " inside profile narrower than its bit)")
             } else {
                 out.append("  Not compared: \(excludedCut) cells off the model that 2.5D toolpaths cut by design")
             }
+        }
+        if let n = edgeWasteCells {
+            out.append("  Not compared: \(n) cells on the waste side of an edge profile's edges, where its passes' leads and entries go")
         }
         if let n = leadCells {
             out.append("  Not compared: \(n) cells past a profile's toolpath on the waste side, where its leads may go")

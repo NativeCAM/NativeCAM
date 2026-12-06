@@ -1,0 +1,36 @@
+{
+  "against" : "2.5D design",
+  "allowance" : 0,
+  "bands" : [
+    0,
+    0,
+    0,
+    1480843,
+    0,
+    0,
+    0
+  ],
+  "cellSize" : 0.2,
+  "compared" : 1480843,
+  "design" : 48530,
+  "edgeWasteCells" : 310937,
+  "excludedCut" : 0,
+  "gougeClusters" : 0,
+  "gouged" : 0,
+  "gouges" : [
+
+  ],
+  "hidden" : 0,
+  "jaws" : 0,
+  "left" : 0,
+  "leftoverClusters" : 0,
+  "leftovers" : [
+
+  ],
+  "narrowest" : 0.4,
+  "nearEnds" : 0,
+  "steep" : 2242,
+  "tolerance" : 0.1,
+  "toleranceFloor" : 0,
+  "within" : 1480843
+}

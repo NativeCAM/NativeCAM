@@ -80,7 +80,7 @@ public struct DeviationTarget: Sendable {
 
         public var description: String {
             switch self {
-            case .rotary: "nothing to compare: on a rotary job the deviation map compares 3D rotary toolpaths, Turned Profiles, Rounding, and wrapped profiles, pockets, drilled holes and flutes round the blank, and the 2.5D toolpaths on each indexed face, so far; not wrapped V-carves, prisms, chamfers or edge profiles, or a 3D toolpath on a face yet"
+            case .rotary: "nothing to compare: on a rotary job the deviation map compares 3D rotary toolpaths, Turned Profiles, Rounding, and wrapped profiles, pockets, drilled holes, flutes, chamfers and edge profiles round the blank, and the 2.5D toolpaths on each indexed face, so far; not wrapped V-carves or prisms, or a 3D toolpath on a face yet"
             case .sheets: "nothing to compare: the deviation map isn't available on jobs nested onto several sheets yet"
             case .nothing: "nothing to compare: the job has no 3D toolpath with a model, and no 2.5D toolpath it can judge (rounding and mouldings aren't)"
             }
