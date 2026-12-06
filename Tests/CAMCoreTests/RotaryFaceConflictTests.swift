@@ -15,24 +15,27 @@ struct RotaryFaceConflictTests {
     static func balusterPinHoles() throws -> Project { try RotaryDeviationTests.copy("deviation/rotary/baluster-pin-holes") }
     static func inAir() throws -> Project { try RotaryDeviationTests.copy("deviation/rotary/baluster-pin-holes-in-air") }
 
-    /// The baluster with a Rounding `millimetres` (radius) inside its drawn shoulder, over the pin holes.
+    /// The baluster with a Rounding 1 mm (radius) inside its drawn shoulder, over the pin holes, run first.
     static func roundDeep() throws -> Project {
         try RotaryDeviationTests.fixture("baluster-pin-holes-round-deep") {
             var p = try balusterPinHoles()
             let tool = try #require(ToolLibrary.starter.tool(number: 1))
             let shoulder = try #require(shoulderRadius(p))
-            p.operations.append(CAMOperation(name: "Round the shoulder", kind: .rounding(RoundingParams(
-                finishedDiameter: 2 * (shoulder - 1), startX: 54, endX: 62)), shapeIDs: [], tool: tool))
+            p.operations.insert(CAMOperation(name: "Round the shoulder", kind: .rounding(RoundingParams(
+                finishedDiameter: 2 * (shoulder - 1), startX: 54, endX: 62)), shapeIDs: [], tool: tool), at: 0)
             return p
         }
     }
 
+    /// The square bar rounded to `diameter` before its faces are cut, on a rotary axis the controller drives (a
+    /// Rounding turns the blank while it cuts, which can't be done by hand).
     static func squareBar(rounded diameter: Double, name: String) throws -> Project {
         try RotaryFaceDeviationTests.fixture(name) {
             var p = try RotaryFaceDeviationTests.squareBar()
+            p.machine.rotary?.turnsByHand = false
             let tool = try #require(ToolLibrary.starter.tool(number: 1))
-            p.operations.append(CAMOperation(name: "Round to \(diameter)", kind: .rounding(RoundingParams(finishedDiameter: diameter,
-                passDepth: 3)), shapeIDs: [], tool: tool))
+            p.operations.insert(CAMOperation(name: "Round to \(diameter)", kind: .rounding(RoundingParams(finishedDiameter: diameter,
+                passDepth: 3)), shapeIDs: [], tool: tool), at: 0)
             return p
         }
     }

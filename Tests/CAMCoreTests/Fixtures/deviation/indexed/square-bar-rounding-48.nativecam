@@ -16,7 +16,6 @@
       "alignment" : "x",
       "centerHeight" : 101.6,
       "letter" : "A",
-      "manualIndexing" : true,
       "reversed" : false,
       "turnSpeed" : 3600
     },
@@ -32,6 +31,46 @@
   "name" : "Leg",
   "notes" : "",
   "operations" : [
+    {
+      "enabled" : true,
+      "id" : "410A3761-CBA4-45B2-AAB4-D8D418FE8DF7",
+      "kind" : {
+        "rounding" : {
+          "_0" : {
+            "finishedDiameter" : 48,
+            "method" : "radial",
+            "passDepth" : 3
+          }
+        }
+      },
+      "name" : "Round to 48.0",
+      "shapeIDs" : [
+
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
     {
       "enabled" : true,
       "id" : "0A0A0000-0000-0000-0000-000000000001",
@@ -199,46 +238,6 @@
         "shankDiameter" : 6.35,
         "shape" : "vBit",
         "stickout" : 23.6982,
-        "tipDiameter" : 0
-      }
-    },
-    {
-      "enabled" : true,
-      "id" : "1D79AAD2-5AC1-413F-BA56-BA33424A1732",
-      "kind" : {
-        "rounding" : {
-          "_0" : {
-            "finishedDiameter" : 48,
-            "method" : "radial",
-            "passDepth" : 3
-          }
-        }
-      },
-      "name" : "Round to 48.0",
-      "shapeIDs" : [
-
-      ],
-      "tool" : {
-        "cornerRadius" : 0,
-        "cutting" : {
-          "feedRate" : 5588,
-          "plungeRate" : 1270,
-          "spindleRPM" : 13000,
-          "stepdown" : 4.762499999999999,
-          "stepoverFraction" : 0.4
-        },
-        "diameter" : 6.35,
-        "fluteCount" : 2,
-        "fluteDirection" : "upcut",
-        "fluteLength" : 25.4,
-        "id" : "4E415449-5645-4341-4D00-000000000001",
-        "includedAngle" : 90,
-        "name" : "1\/4\" Upcut End Mill",
-        "notes" : "",
-        "number" : 1,
-        "shankDiameter" : 6.35,
-        "shape" : "flatEndMill",
-        "stickout" : 38.099999999999994,
         "tipDiameter" : 0
       }
     }

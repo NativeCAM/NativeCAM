@@ -12,5 +12,8 @@ A fixture that trips a warning lists it in its `.expect` sidecar for the invaria
 | `square-bar-rounding-50-8` | The square bar rounded to its inscribed circle; its toolpath generated 1 mm too deep reads as a gouge round the blank, over the faces (#378) | `RotaryFaceConflictTests.aRoundingTooDeepOverAFaceIsAGouge` |
 | `square-bar-rounding-56` | The square bar rounded at its corners only: no gouge, no design conflict (#378) | `RotaryFaceConflictTests.noConflictWhereNothingRoundMeetsAFacesCut` |
 
+The three `square-bar-rounding-*` fixtures run the Rounding first, on a rotary axis the controller drives: a Rounding
+turns the blank while it cuts, which can't be done by hand.
+
 `deviation/rotary/baluster-pin-holes` (a Turned Profile plus pin holes on four faces) is used by
 `aTurnedPartWithFacesHasASectionEach` and `RotaryFaceConflictTests`, with its in-air and round-deep copies (#378, #392).
