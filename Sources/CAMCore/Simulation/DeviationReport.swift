@@ -204,8 +204,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         }
         if let conflicts = faceConflicts {
             for c in conflicts { out.append("[warning] Design conflict: \(c.line)") }
-            out.append("  A face's cut the design round the blank removes isn't compared there, and isn't a gouge: the part won't have"
-                + " \(conflicts.count == 1 ? "it" : "them") as drawn. Check the drawing.")
+            let one = conflicts.count == 1
+            out.append("  \(one ? "A face's cut" : "Face cuts") the design round the blank removes \(one ? "isn't" : "aren't") compared there,"
+                + " and \(one ? "isn't a gouge" : "aren't gouges"): the part won't have \(one ? "it" : "them") as drawn. Check the drawing.")
         }
         if let n = indexedToolpaths, let faces = uncomparedFaces {
             let threeD = faces3D ?? []

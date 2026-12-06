@@ -123,12 +123,45 @@ struct RotaryFaceConflictTests {
         #expect(corners.report.gougeClusters == 0, "\(corners.report.lines(units: .mm))")
     }
 
-    /// Under the threshold isn't reported; the line rounds the share.
+    /// Under the threshold isn't reported; the line rounds the share, and its verb agrees with what's cut round the blank.
     @Test func theLineAndTheThreshold() {
         let c = FaceConflict(face: 90, toolpath: "Pocket", share: 0.537, by: "the rounding")
         #expect(c.line == "\"Pocket\" on the face at 90° — the rounding removes 54% of this cut")
         #expect(FaceConflict(face: 0, toolpath: "Holes", share: 1, by: "the turning").line.hasSuffix("removes this cut entirely; it cuts nothing"))
-        #expect(FaceConflict.threshold == 0.01)
+        #expect(FaceConflict(face: 0, toolpath: "Holes", share: 1, by: "the passes round the blank").line
+            == "\"Holes\" on the face at 0° — the passes round the blank remove this cut entirely; it cuts nothing")
+        #expect(FaceConflict.threshold == 0.01 && FaceConflict.minimumCells == 10)
+    }
+
+    /// A cut's rim, the cells beside its wall or edge, isn't counted (#396 tryout: a one-cell rim row read as a 3%
+    /// conflict): a ray straight down the face meets the floor of a 10 mm pocket a cell in from its wall, but not on
+    /// its edge row.
+    @Test func theRimOfACutIsNotCounted() {
+        let n = 41, cell = 0.5
+        var z = [Float](repeating: 0, count: n * n)
+        for r in 10...30 { for c in 10...30 { z[r * n + c] = -3 } }
+        let t = DeviationTarget(columns: n, rows: n, cellSize: cell, origin: Vec2(0, -10), z: z,
+                                cosine: [Float](repeating: 1, count: n * n), kind: [DeviationTarget.Kind](repeating: .part, count: n * n),
+                                against: .model, excludedCut: 0, designCells: n * n, hasModel: false, tools: [], slopeFloor: 0)
+        func at(column c: Int) -> Double? {
+            DeviationTarget.faceCutRadius(t, x: Double(c) * cell, theta: 0, alpha: 0, outer: 25, top: 25, centreY: 0)
+        }
+        #expect(at(column: 20).map { abs($0 - 22) < 1e-9 } == true, "\(String(describing: at(column: 20)))")
+        #expect(at(column: 11).map { abs($0 - 22) < 1e-9 } == true)
+        #expect(at(column: 10) == nil, "the pocket's edge column is its rim")
+        #expect(at(column: 9) == nil, "outside the pocket: the face's top")
+    }
+
+    /// Rounded just past the inscribed circle (Ø52), the bar's corners come off over a thin edge of each panel: under
+    /// the minimum, not reported.
+    @Test func aSliverAtACutsEdgeIsNotAConflict() throws {
+        var p = try RotaryFaceDeviationTests.squareBar()
+        p.machine.rotary?.turnsByHand = false
+        p.operations.insert(CAMOperation(name: "Round to 52", kind: .rounding(RoundingParams(finishedDiameter: 52, passDepth: 3)),
+                                         shapeIDs: [], tool: try #require(ToolLibrary.starter.tool(number: 1))), at: 0)
+        let c = try RotaryFaceDeviationTests.compare(p)
+        #expect(c.job.faceConflicts.allSatisfy { $0.share >= FaceConflict.threshold }, "\(c.job.faceConflicts)")
+        #expect(c.job.faceConflicts.isEmpty, "\(c.job.faceConflicts)")
     }
 
     // MARK: A pass round the blank that cuts too deep over a face

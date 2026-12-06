@@ -29,10 +29,16 @@ public struct FaceConflict: Sendable, Codable, Equatable {
 
     /// Below this share a conflict isn't reported: a cell or two where the face's raster meets the round design's.
     public static let threshold = 0.01
+    /// Nor with fewer cells removed than this, whatever the share: a sliver where a small cut's raster meets the round
+    /// design's.
+    public static let minimumCells = 10
+
+    /// Whether `by` names several kinds of pass, which take the plural verb.
+    var byIsPlural: Bool { by.hasPrefix("the passes") }
 
     /// The line the report gives it.
     public var line: String {
-        let what = "\"\(toolpath)\" on the face at \(RotaryIndex.label(face)) — \(by) removes "
+        let what = "\"\(toolpath)\" on the face at \(RotaryIndex.label(face)) — \(by) remove\(byIsPlural ? "" : "s") "
         if entire { return what + "this cut entirely; it cuts nothing" }
         return what + "\(max(1, Int((share * 100).rounded())))% of this cut"
     }
@@ -67,6 +73,17 @@ extension DeviationTarget {
             if rho * c - top <= zt + 1e-6 {
                 // The material top, a keep band, or a wall the ray reached from beside it: not a cut floor.
                 guard zt < -0.05 else { return nil }
+                // The cut's rim, the cells next to its wall margin or its edge: where the face's raster and the round
+                // design's meet, so not counted either way (#396 tryout: a one-cell rim row read as a 3% conflict).
+                let kc = k % target.columns, kr = k / target.columns
+                for dc in -1...1 {
+                    for dj in -1...1 where dc != 0 || dj != 0 {
+                        let nc = kc + dc, nr = kr + dj
+                        guard nc >= 0, nr >= 0, nc < target.columns, nr < target.rows else { return nil }
+                        let n = target.index(nc, nr)
+                        if target.kind[n] != .part || target.z[n] >= -0.05 { return nil }
+                    }
+                }
                 // The floor itself, exactly, when it's in the same cell; else where the walk found it.
                 let exact = (top + zt) / c
                 return exact <= rho + step && cell(exact) == k ? exact : rho
@@ -79,8 +96,9 @@ extension DeviationTarget {
 
 extension DeviationJob {
     /// The face cuts `round` (the target round the blank, on `grid`) removes: for each face operation on a compared
-    /// face, the share of its cut floors, laid onto `grid`'s cells, that sit at or above the round design. Shares under
-    /// `FaceConflict.threshold` are left out.
+    /// face, the share of its cut floors, laid onto `grid`'s cells, that sit at or above the round design. The cut's rim
+    /// isn't counted (`faceCutRadius`); shares under `FaceConflict.threshold`, or with fewer than
+    /// `FaceConflict.minimumCells` cells removed, are left out.
     static func faceConflicts(project: Project, job: JobResult, grid: RadialGrid, round: DeviationTarget,
                               faces: [(angle: Double, grid: HeightGrid)], against: DeviationTarget.Against) -> [FaceConflict] {
         guard let blank = project.stock.rotary, !blank.isWrapped else { return [] }
@@ -135,7 +153,7 @@ extension DeviationJob {
                 }
                 guard cut > 0 else { continue }
                 let share = Double(removed) / Double(cut)
-                guard share >= FaceConflict.threshold else { continue }
+                guard share >= FaceConflict.threshold, removed >= FaceConflict.minimumCells else { continue }
                 out.append(FaceConflict(face: angle, toolpath: op.name, share: (share * 1000).rounded() / 1000, by: by))
             }
         }

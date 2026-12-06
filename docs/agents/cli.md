@@ -398,11 +398,11 @@ The slope correction is radial: the difference times how square the surface is t
 
 A job with indexed faces gets one report with a section per grid: `Round the blank:` first (when anything is compared there), then `Face at 90°:` and so on, each with its own counts and spots, under a first line that gives the gouges on every grid together. A spot on a face gives the face's own design X and Y and the face: `at X 2.1654 Y 1.0000 in on the face at 90°`. The JSON's counts and spots are all the sections' together, each spot on a face with `face` (its index angle, degrees), and `sections` holds each grid's own report. The PNG stacks a labelled strip per grid, each a pixel per cell of its own grid, over one legend. `--fail-on-gouge` exits 1 on a gouge on any grid.
 
-**Where a pass round the blank meets a face** (#378): a Turned Profile, a Rounding or a 3D rotary toolpath is judged round the blank against its own design, over the faces' cuts too, so a pass that cuts below its design over a face is a gouge in `Round the blank:`. When the design round the blank removes a face's cut, entirely or in part, that's a design conflict, not a gouge: the cut isn't on the part as drawn. Each face toolpath it happens to gets its own line, under the sections, when at least 1% of its cut is removed:
+**Where a pass round the blank meets a face** (#378): a Turned Profile, a Rounding or a 3D rotary toolpath is judged round the blank against its own design, over the faces' cuts too, so a pass that cuts below its design over a face is a gouge in `Round the blank:`. When the design round the blank removes a face's cut, entirely or in part, that's a design conflict, not a gouge: the cut isn't on the part as drawn. Each face toolpath it happens to gets its own line, under the sections, when at least 1% of its cut, and at least 10 cells, is removed (the cut's rim, a cell wide, isn't counted):
 
 ```text
 [warning] Design conflict: "Pin holes" on the face at 90° — the turning removes this cut entirely; it cuts nothing
-[warning] Design conflict: "Panel" on the face at 0° — the rounding removes 13% of this cut
+[warning] Design conflict: "Panel" on the face at 0° — the rounding removes 9% of this cut
 ```
 
 The JSON lists them in `faceConflicts`, each with `face`, `toolpath`, `share` (0–1) and `by` (what's cut round the blank). A conflict doesn't make `--fail-on-gouge` exit 1. `post` doesn't warn of a face cut that's entirely in air yet (#393).

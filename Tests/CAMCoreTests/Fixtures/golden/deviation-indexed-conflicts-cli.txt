@@ -40,7 +40,7 @@ Face at 270°:
 [warning] Design conflict: "Pin holes" on the face at 90° — the turning removes this cut entirely; it cuts nothing
 [warning] Design conflict: "Pin holes" on the face at 180° — the turning removes this cut entirely; it cuts nothing
 [warning] Design conflict: "Pin holes" on the face at 270° — the turning removes this cut entirely; it cuts nothing
-  A face's cut the design round the blank removes isn't compared there, and isn't a gouge: the part won't have them as drawn. Check the drawing.
+  Face cuts the design round the blank removes aren't compared there, and aren't gouges: the part won't have them as drawn. Check the drawing.
 Each face is compared with its own toolpaths' design only: a cut one face's toolpaths make into another face's part isn't seen on that face. A pass round the blank is judged round the blank against its own design, over the faces' cuts too.
 Wrote <out>/a.json
 exit 0
