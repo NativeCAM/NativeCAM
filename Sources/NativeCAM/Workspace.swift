@@ -365,7 +365,8 @@ final class Workspace {
         simTime = 0
         simAngle = 0
         // The blank's axis is under the middle of the sheet, its top (or the wrap diameter) at the sheet's Z = 0. A
-        // program read from a file onto a wrapped job's sheet is drawn flat.
+        // program read from a file onto a wrapped job's sheet is drawn flat when it doesn't turn the blank as it cuts
+        // (`GCodeProgram.readBack` puts one that does round the blank).
         let rotary = project.stock.rotary.flatMap { s.radial != nil || !$0.isWrapped ? $0 : nil }
         rotaryAxis = rotary.map { SIMD2(Float(project.stock.height / 2), Float(-$0.topRadius)) }
         wrapFrame = s.radial != nil ? rotary.map { (project.stock.originPoint.y, $0.topRadius) } : nil

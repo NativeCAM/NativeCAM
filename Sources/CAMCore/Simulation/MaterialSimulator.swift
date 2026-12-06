@@ -454,7 +454,8 @@ public struct SimulationSession: Sendable {
     public init(toolpaths: [Toolpath], stock: Stock, rapidRate: Double, cellSize: Double? = nil, estimate: CycleTimeEstimate? = nil,
                 turnSpeed: Double? = nil, start: HeightGrid? = nil) {
         let wrapped = toolpaths.contains { $0.wrapDiameter != nil }
-        // A program read from a file onto a wrapped job's sheet has no wrapped toolpaths: it's shown flat on the sheet.
+        // A program read from a file onto a wrapped job's sheet without turning the blank as it cuts has no wrapped toolpaths
+        // (`GCodeProgram.readBack`): it's shown flat on the sheet.
         guard let blank = stock.rotary, !blank.isWrapped || wrapped else {
             timeline = SimulationTimeline(toolpaths: toolpaths, rapidRate: rapidRate, estimate: estimate)
             faces = [start.map { MaterialSimulator(start: $0) } ?? MaterialSimulator(stock: stock, cellSize: cellSize)]

@@ -910,9 +910,6 @@ case "sim":
         // --project supplies the stock the file is cut from and, for the deviation map, the model it's compared with.
         let given = option("--project", in: args).map(loadProject)
         if compare && given == nil { fail("The deviation map of a G-code file needs --project <project.nativecam>: it supplies the model and the stock") }
-        if compare, given?.stock.rotary != nil {
-            fail("The deviation map of a rotary G-code file isn't available yet: sim doesn't simulate a read-back file round the blank (#342). Compare the project itself")
-        }
         project = given ?? Project()
         // Files from older CAM programs aren't always UTF-8; Latin-1 reads any bytes.
         guard let text = (try? String(contentsOfFile: path, encoding: .utf8))
@@ -920,16 +917,20 @@ case "sim":
             fail("Can't read \(path)")
         }
         do {
+            let letter = Character(project.machine.rotary?.letter.rawValue ?? "A")
             let program = ext == "sbp" ? OpenSBPParser.parse(text)
-                : try GCodeParser.parse(text, controller: Dialect.for(project.machine))
+                : try GCodeParser.parse(text, controller: Dialect.for(project.machine), rotaryLetter: letter)
             program.warnings.forEach { print("[warning] \($0)") }
-            // The project's own bits first, by number, when one is given.
-            let tools = (given?.operations.map(\.tool) ?? []) + ToolLibrary.starter.tools
-            toolpaths = program.toolpaths(tools: tools, stock: project.stock, fallback: ToolLibrary.starter.tools[0])
-            if toolpaths.count == program.segments.count,
-               zip(toolpaths, program.segments).allSatisfy({ $0.motions.count == $1.lines.count }) {
-                sourceLines = program.segments.map(\.lines)
+            if program.turnsRotary && project.stock.rotary == nil {
+                print("[warning] This program turns a rotary axis (\(letter) words), but \(given == nil ? "no project is given" : "the project has no rotary blank"), "
+                    + "so every cut is simulated as if the blank never turned. Pass --project with the rotary project to simulate it round the blank.")
             }
+            // The project's own bits first, by number, when one is given. On a rotary blank, wrapped moves are read back
+            // round it and indexed ones onto their faces (#342), in the project's frame.
+            let tools = (given?.operations.map(\.tool) ?? []) + ToolLibrary.starter.tools
+            let read = program.readBack(tools: tools, project: project, fallback: ToolLibrary.starter.tools[0])
+            toolpaths = read.toolpaths
+            if zip(toolpaths, read.lines).allSatisfy({ $0.motions.count == $1.count }) { sourceLines = read.lines }
         } catch {
             fail("G-code error: \(error.localizedDescription)")
         }
@@ -1598,7 +1599,7 @@ func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, t
     case "model": against = .model
     case "allowance":
         guard let a = DeviationTarget.roughingAllowance(project) else {
-            fail("--against allowance: the job has no 3D roughing toolpath (or Turned Profile roughing), so there's no roughing allowance to add")
+            fail("--against allowance: can't compare \(DeviationTarget.allowanceRefusal(project) ?? "against the roughing allowance")")
         }
         against = .allowance(a)
     case let other: fail("--against takes model or allowance, not \(other)")
@@ -1614,7 +1615,8 @@ func simDeviation(project: Project, job: JobResult, grid flatGrid: HeightGrid, t
             return
         }
         let s = rotary.sections[0]
-        compareDeviation(grid: s.grid, target: s.target, toolpaths: s.toolpaths, lines: lines, units: u, args: args)
+        // The section's toolpaths are the project's own, not a file's read back, so a file's source lines don't line up.
+        compareDeviation(grid: s.grid, target: s.target, toolpaths: s.toolpaths, lines: nil, units: u, args: args)
         return
     }
     let target: DeviationTarget

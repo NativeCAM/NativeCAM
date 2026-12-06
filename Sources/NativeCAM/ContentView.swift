@@ -552,14 +552,21 @@ struct ContentView: View {
             let data = try Data(contentsOf: url)
             let text = String(decoding: data, as: UTF8.self)
             // Tapping and boring cycles are read the way this project's controller runs them.
+            let letter = Character(project.machine.rotary?.letter.rawValue ?? "A")
             let program = url.pathExtension.lowercased() == "sbp" ? OpenSBPParser.parse(text)
-                : try GCodeParser.parse(text, controller: Dialect.for(project.machine))
+                : try GCodeParser.parse(text, controller: Dialect.for(project.machine), rotaryLetter: letter)
             let fallback = library.tools.first ?? ToolLibrary.starter.tools[0]
-            // Read in the project's frame, so a file for a rotary axis along Y lands on the design the right way round.
-            let tps = program.toolpaths(tools: library.tools, frame: RotaryFrame(project), fallback: fallback)
+            // Read in the project's frame, so a file for a rotary axis along Y lands on the design the right way round,
+            // and on a rotary blank round it: wrapped moves on the blank, indexed ones on their faces (#342).
+            let tps = program.readBack(tools: library.tools, project: project, fallback: fallback).toolpaths
             workspace.simulateProgram(tps, name: url.lastPathComponent, project: project)
-            if !program.warnings.isEmpty {
-                alert = AlertInfo(title: "G-code notes", message: program.warnings.joined(separator: "\n"))
+            var notes = program.warnings
+            if program.turnsRotary && project.stock.rotary == nil {
+                notes.append("This program turns a rotary axis (\(letter) words), but this project has no rotary blank, so the "
+                    + "preview shows every cut as if the blank never turned. Open the rotary project to simulate it round the blank.")
+            }
+            if !notes.isEmpty {
+                alert = AlertInfo(title: "G-code notes", message: notes.joined(separator: "\n"))
             }
         } catch {
             alert = AlertInfo(title: "Couldn't read G-code", message: error.localizedDescription)

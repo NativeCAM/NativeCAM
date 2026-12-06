@@ -277,7 +277,8 @@ struct RotaryDeviationTests {
         let c = try Self.compare(Self.pawn())
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .inch))")
         #expect(c.target.excludedCut == 0)
-        #expect(c.report.against == "model")
+        // Both designs are named (#355): the pawn's model and the Rounding's diameter beyond it.
+        #expect(c.report.against == "model and rounding")
     }
 
     /// With the rotary along Y the comparison is the same, cell for cell.
@@ -344,17 +345,5 @@ struct RotaryDeviationTests {
         try CLIImportTests.checkText(String(decoding: Data(contentsOf: out.appendingPathComponent("b.json")), as: UTF8.self),
                                      golden: "deviation-rotary-baluster.json")
         #expect(FileManager.default.fileExists(atPath: out.appendingPathComponent("b.png").path))
-    }
-
-    /// A rotary G-code file can't be compared until `sim` simulates it round the blank (#342): refused, exit 1.
-    @Test(.enabled(if: CLIImportTests.cliBuilt)) func aRotaryGCodeFileIsRefused() throws {
-        _ = try Self.baluster()
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent("rotary-deviation-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: out) }
-        let t = try CLIImportTests.run(["sim", "golden/turned-baluster-mach4.tap", "--project", "deviation/rotary/baluster.nativecam",
-                                        "--deviation"], out: out)
-        #expect(t.status == 1)
-        #expect(t.text.contains("#342"), "\(t.text)")
     }
 }
