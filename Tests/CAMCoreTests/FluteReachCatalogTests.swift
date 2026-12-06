@@ -132,6 +132,12 @@ struct FluteReachCatalogTests {
         #expect(p == Self.legProject(flutesFirst: false))
         let job = CAMEngine.generate(p)
         // Past the leg's foot the blank is still its full size, and the nut comes down onto it where the flutes end (#169).
+        // That error is expected (the README says so, #391): the same 1" bit as before the finish, which a longer bit
+        // would make pointless.
+        let collisions = Self.flutes(job).filter { $0.isCollision && $0.severity == .error }
+        #expect(!collisions.isEmpty && collisions.allSatisfy { $0.message.contains("material still standing") },
+                "\(collisions.map(\.message))")
+        #expect(job.hasErrors)
         let bad = Self.flutes(job).filter { $0.severity != .info && !$0.isCollision }
         #expect(bad.isEmpty, "\(bad.map(\.message))")
         let others = errors(of: job, besides: ["material still standing"])
