@@ -1,0 +1,46 @@
+$ nativecam-cli sim deviation/rotary/baluster-pin-holes-in-air.nativecam --deviation --fail-on-gouge --deviation-report <out>/a.json
+Simulated 6926 steps on a 1524x254 grid (0.20 mm cells) in <time>
+Rotary blank, job time 0:42:16:
+  Face at 0°: removed 0.1 cm³ below the face
+  Face at 90°: removed 0.1 cm³ below the face
+  Face at 180°: removed 0.1 cm³ below the face
+  Face at 270°: removed 0.1 cm³ below the face
+  Wrapped toolpaths: removed 246.1 cm³ all the way round (heights and PNG show the sheet unrolled)
+Deviation on a rotary blank, compared on 5 grids (round the blank, face at 0°, face at 90°, face at 180°, face at 270°), tolerance ±0.0040 in:
+  Gouge: none beyond tolerance on any grid
+Round the blank:
+  Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+    Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
+    Gouge: none beyond tolerance
+    Left: 34 place(s) beyond tolerance; most 0.3000 in at X 9.9798 in A46.2°, 0.715 in²
+    Steep (over 80°, estimated): 0.9% of compared cells
+    Not compared: 101346 in the chuck's jaws
+    Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.
+Face at 0°:
+  Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+    Compared 1780 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+    Gouge: none beyond tolerance
+    Left: none beyond tolerance
+Face at 90°:
+  Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+    Compared 1780 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+    Gouge: none beyond tolerance
+    Left: none beyond tolerance
+Face at 180°:
+  Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+    Compared 1780 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+    Gouge: none beyond tolerance
+    Left: none beyond tolerance
+Face at 270°:
+  Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+    Compared 1780 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+    Gouge: none beyond tolerance
+    Left: none beyond tolerance
+[warning] Design conflict: "Pin holes" on the face at 0° — the turning removes this cut entirely; it cuts nothing
+[warning] Design conflict: "Pin holes" on the face at 90° — the turning removes this cut entirely; it cuts nothing
+[warning] Design conflict: "Pin holes" on the face at 180° — the turning removes this cut entirely; it cuts nothing
+[warning] Design conflict: "Pin holes" on the face at 270° — the turning removes this cut entirely; it cuts nothing
+  Face cuts the design round the blank removes aren't compared there, and aren't gouges: the part won't have them as drawn. Check the drawing.
+Each face is compared with its own toolpaths' design only: a cut one face's toolpaths make into another face's part isn't seen on that face. A pass round the blank is judged round the blank against its own design, over the faces' cuts too.
+Wrote <out>/a.json
+exit 0

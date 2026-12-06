@@ -13,9 +13,10 @@ import Foundation
 /// wrong frame could sit below the true design, which would hide a gouge.
 ///
 /// What a face can't see: a face's grid holds only its own toolpaths' cuts. A cut one face's toolpaths make into
-/// another face's part, or a pass round the blank (a Turned Profile, a Rounding, a 3D rotary toolpath) makes into a
-/// face, isn't on that face's grid, so it isn't seen there. The report says so on every job with faces, a clean one
-/// included (#250 decision 3).
+/// another face's part isn't on that face's grid, so it isn't seen there; the report says so on every job with faces,
+/// a clean one included (#250 decision 3). A pass round the blank (a Turned Profile, a Rounding, a 3D rotary toolpath)
+/// isn't on a face's grid either, but it's judged round the blank against its own design, over a face's cuts too, and
+/// a face's cut that design removes is reported as a design conflict (#378, `DeviationFaceConflicts.swift`).
 extension DeviationTarget {
     /// The faces a rotary job's indexed toolpaths cut, as normalized index angles (degrees), in the order the
     /// operations first name them. Empty on a wrapped job, which has no faces.
@@ -70,9 +71,10 @@ extension DeviationTarget {
 
     /// Builds face `angle`'s target on `grid`, the simulation's grid for that face (`SimulationSession.grid(face:)`).
     /// `job` is the whole project's generated job; only that face's toolpaths are used from it.
+    /// `operation`, when given, builds the target from that one operation's toolpaths on the face.
     public static func buildFace(project: Project, job: JobResult, angle: Double, grid: HeightGrid,
-                                 against: Against = .model) throws -> DeviationTarget {
-        let toolpaths = faceToolpaths(job.toolpaths, angle: angle)
+                                 against: Against = .model, operation: UUID? = nil) throws -> DeviationTarget {
+        let toolpaths = faceToolpaths(job.toolpaths, angle: angle).filter { operation == nil || $0.sourceOperationID == operation }
         guard let face = faceProject(project, angle: angle, operations: Set(toolpaths.map(\.sourceOperationID))),
               !face.operations.contains(where: { $0.kind.is3D }) else { throw Refusal.nothing }
         var own = job
@@ -105,6 +107,8 @@ public struct DeviationJob: Sendable {
     public var uncomparedFaceToolpaths: Int
     /// Toolpaths that cut round the blank when nothing there is compared (only faces are): their cuts aren't compared.
     public var uncomparedRoundToolpaths: Int
+    /// Face cuts the design round the blank removes, entirely or in part (#378): design conflicts, not gouges.
+    public var faceConflicts: [FaceConflict] = []
 
     /// Builds every section of `project`'s comparison. `radial` is the simulation round the blank (nil when nothing
     /// was simulated there); `faces` each face's angle (`SimulationSession.faceAngles`) and grid at the end of the
@@ -143,12 +147,16 @@ public struct DeviationJob: Sendable {
         }
         guard !sections.isEmpty else { throw DeviationTarget.Refusal.rotary }
         // Round the blank, the indexed toolpaths left uncompared are those on faces with nothing judged.
+        var conflicts: [FaceConflict] = []
         if sections[0].face == nil {
             sections[0].target.radial?.indexed = uncomparedFaceToolpaths
+            if let radial, sections.count > 1 {
+                conflicts = faceConflicts(project: project, job: job, grid: radial, round: sections[0].target, faces: faces, against: against)
+            }
         }
         return DeviationJob(sections: sections, uncomparedFaces: uncomparedFaces, faces3D: faces3D,
                             uncomparedFaceToolpaths: uncomparedFaceToolpaths,
-                            uncomparedRoundToolpaths: uncomparedRound)
+                            uncomparedRoundToolpaths: uncomparedRound, faceConflicts: conflicts)
     }
 
     /// True when the comparison has a face: the report then gives a section per grid.

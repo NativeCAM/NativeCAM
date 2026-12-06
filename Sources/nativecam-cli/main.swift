@@ -1674,7 +1674,8 @@ func rotaryDeviation(_ rotary: DeviationJob, units u: LengthUnit, args: [String]
         strips.append((label, s.grid, map))
     }
     let report = DeviationReport(sections: reports, uncomparedFaces: rotary.uncomparedFaces, faces3D: rotary.faces3D,
-                                 uncomparedFaceToolpaths: rotary.uncomparedFaceToolpaths, uncomparedRoundToolpaths: rotary.uncomparedRoundToolpaths)
+                                 uncomparedFaceToolpaths: rotary.uncomparedFaceToolpaths, uncomparedRoundToolpaths: rotary.uncomparedRoundToolpaths,
+                                 faceConflicts: rotary.faceConflicts)
     let legend = ["+ material left (blue), − gouge (red); compared against \(report.against)",
                   "Gouges narrower than about two cells may not show. Each face is compared with its own toolpaths only.",
                   "A's direction and Reversed aren't checked."]
