@@ -8,6 +8,7 @@ blank and on each face must match within 0.5%, with the same rapids through mate
 `deviation/wrapped/wrapped-sign`, `profile-leads`, `rotary-indexed/pockets-meet-at-corner` and
 `deviation/indexed/square-bar-faces` (turned by hand).
 
-- `pawn-reversed-b.nativecam`: the demo pawn (a Rounding, then a 3D rotary finish) on an axis marked Reversed and
-  driven by B words. The file's B values are the pawn's angles negated; read back with the project's letter and
-  direction, it simulates as the project does. Read with the default letter, nothing turns.
+- `pawn-reversed.nativecam`: the demo pawn (a Rounding, then a 3D rotary finish) on an axis marked Reversed, a valid
+  job on A. The test also drives it by B words (set in code: `post`'s check refuses a B axis so far, so it isn't saved
+  that way). The file's values are the pawn's angles negated; read back with the project's letter and direction, it
+  simulates as the project does. Read with the default letter, a B file turns nothing.

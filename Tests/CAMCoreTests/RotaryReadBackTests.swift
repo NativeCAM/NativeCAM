@@ -19,15 +19,18 @@ import Testing
         return try Project.decode(Data(contentsOf: url))
     }
 
-    /// The demo pawn on an axis that turns the other way, driven by B words: A flips back and the letter is read.
+    /// The demo pawn on an axis that turns the other way (the saved fixture, a valid job on A), here driven by B words:
+    /// A flips back and the letter is read. B is set in code, not saved: `post`'s check refuses a B axis so far, so a
+    /// saved B job would trip the invariant sweep with that error.
     static func pawnReversedB() throws -> Project {
-        try saved("pawn-reversed-b") {
+        var p = try saved("pawn-reversed") {
             var p = try RotaryDeviationTests.pawn()
-            p.name = "Pawn, reversed axis on B"
+            p.name = "Pawn, reversed axis"
             p.machine.rotary?.reversed = true
-            p.machine.rotary?.letter = .b
             return p
         }
+        p.machine.rotary?.letter = .b
+        return p
     }
 
     /// What a simulation removed: round the blank, and on each face by its angle (0 ≤ angle < 360).

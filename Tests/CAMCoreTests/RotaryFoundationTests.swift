@@ -160,7 +160,8 @@ struct RotaryFoundationTests {
         // A line that only turns A is a move in place.
         let turn = motions[4]
         #expect(turn.kind == .feed && turn.end == Vec3(10, 0, 20) && turn.a == 180)
-        #expect(program.warnings.filter { $0.contains("rotary axis") && $0.contains("aren't simulated") }.count == 1)
+        // Since #342 a rotary file is simulated round the blank (`readBack`), so the parser no longer warns it isn't.
+        #expect(!program.warnings.contains { $0.contains("aren't simulated") }, "\(program.warnings)")
         // A carries through to toolpaths for the simulator.
         let toolpaths = program.toolpaths(tools: [], stock: Project.demoSign().stock, fallback: Fixture.endMill)
         #expect(toolpaths.flatMap(\.motions).map(\.a) == motions.map(\.a))
