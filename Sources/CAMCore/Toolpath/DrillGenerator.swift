@@ -120,22 +120,27 @@ enum DrillGenerator {
     static let widerTolerance = 0.025
 
     /// A warning for the holes drawn narrower than the bit (#381): plunged, each comes out the bit's size, cutting
-    /// past the drawn hole into the part round it. One line for each drawn size.
+    /// past the drawn hole into the part round it. One line for each drawn size, counting every hole of it: holes that
+    /// share a name are named once with how many there are ("Hole ×2", #388).
     static func widerBit(_ holes: [Hole], tool: Tool, units u: LengthUnit) -> [String] {
         func fmt(_ mm: Double) -> String { "\(u.format(mm)) \(u.symbol)" }
-        var sizes: [(diameter: Double, names: [String])] = []
+        var sizes: [(diameter: Double, names: [(name: String, count: Int)])] = []
         for h in holes {
             guard let d = h.diameter, d > 1e-6, d < tool.diameter - widerTolerance else { continue }
-            if let k = sizes.firstIndex(where: { abs($0.diameter - d) < 1e-3 }) {
-                if !sizes[k].names.contains(h.name) { sizes[k].names.append(h.name) }
+            var k = sizes.firstIndex { abs($0.diameter - d) < 1e-3 } ?? sizes.count
+            if k == sizes.count { sizes.append((d, [])); k = sizes.count - 1 }
+            if let n = sizes[k].names.firstIndex(where: { $0.name == h.name }) {
+                sizes[k].names[n].count += 1
             } else {
-                sizes.append((d, [h.name]))
+                sizes[k].names.append((h.name, 1))
             }
         }
         return sizes.map { s in
-            let names = s.names.count == 1 ? s.names[0] : s.names.dropLast().joined(separator: ", ") + " and " + s.names.last!
-            return "The bit is wider than the drawn hole: \(names) (Ø\(fmt(s.diameter))) come\(s.names.count == 1 ? "s" : "") out at the bit's "
-                + "Ø\(fmt(tool.diameter)), cutting into the part round \(s.names.count == 1 ? "it" : "them"). Choose a bit no wider than the hole, "
+            let labels = s.names.map { $0.count == 1 ? $0.name : "\($0.name) ×\($0.count)" }
+            let names = labels.count == 1 ? labels[0] : labels.dropLast().joined(separator: ", ") + " and " + labels.last!
+            let one = s.names.reduce(0) { $0 + $1.count } == 1
+            return "The bit is wider than the drawn hole: \(names) (Ø\(fmt(s.diameter))) come\(one ? "s" : "") out at the bit's "
+                + "Ø\(fmt(tool.diameter)), cutting into the part round \(one ? "it" : "them"). Choose a bit no wider than the hole, "
                 + "or draw the hole at the bit's size."
         }
     }
