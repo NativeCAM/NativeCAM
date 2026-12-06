@@ -22,3 +22,4 @@ Tests/CAMCoreTests/Fixtures/vcarve-detail/flat-clear.nativecam
 Tests/CAMCoreTests/Fixtures/vcarve-detail/zero-tip.nativecam
 Tests/CAMCoreTests/Fixtures/vcarve-detail/inlay.nativecam
 Tests/CAMCoreTests/Fixtures/vcarve-detail/rotary.nativecam
+Tests/SnapshotProjects/heavy-relief.nativecam
