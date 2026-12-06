@@ -425,17 +425,6 @@ public struct AvidMach4Post: Sendable {
         }
 
         /// Mach4 comment; parentheses inside are swapped for braces (as Avid's posts do) and non-ASCII dropped.
-        static func comment(_ s: String) -> String {
-            let cleaned = s.replacingOccurrences(of: "(", with: "{")
-                .replacingOccurrences(of: ")", with: "}")
-                .replacingOccurrences(of: "\"", with: "in")
-                .replacingOccurrences(of: "×", with: "x")
-                .replacingOccurrences(of: "°", with: "deg")
-                .replacingOccurrences(of: "–", with: "-")
-                .replacingOccurrences(of: "—", with: "-")
-                .unicodeScalars.filter { $0.isASCII && $0.value >= 32 }
-                .map(String.init).joined()
-            return "(\(cleaned))"
-        }
+        static func comment(_ s: String) -> String { "(\(PostComment.cleaned(s)))" }
     }
 }
