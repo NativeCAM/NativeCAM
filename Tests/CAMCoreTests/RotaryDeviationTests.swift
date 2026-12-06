@@ -167,10 +167,28 @@ struct RotaryDeviationTests {
         #expect(g.toolpath == tp.name, "\(g)")
     }
 
+    /// `flute-reach/leg-flutes-after-finish` with its flutes' ball let out 1.5" instead of 1", so the collet nut clears the
+    /// blank past the leg's foot (#390): a job that posts, with no holder-collision error.
+    static func legFlutes() throws -> Project {
+        try fixture("leg-flutes") {
+            var p = try copy("flute-reach/leg-flutes-after-finish")
+            for k in p.operations.indices where p.operations[k].name == "Leg flutes" { p.operations[k].tool.stickout = 38.1 }
+            return p
+        }
+    }
+
+    /// The fluted leg is a job that posts: no errors (#390), so its deviation tests judge a file a person could run.
+    @Test func theFlutedLegPosts() throws {
+        let p = try Self.legFlutes()
+        let job = CAMEngine.generate(p)
+        #expect(!job.hasErrors, "\(job.issues.filter { $0.severity == .error }.map(\.message))")
+        #expect(p.operations.first { $0.name == "Leg flutes" }?.tool.stickout == 38.1)
+    }
+
     /// A 3D rotary finish with flutes wrapped round it after: the flutes are judged against their own ball's envelope
     /// round the axis (#250 PR 2b), grooved into the leg's target, so a correct job reads clean and nothing is left out.
     @Test func wrappedFlutesAreJudgedAgainstTheirOwnEnvelope() throws {
-        let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
+        let p = try Self.legFlutes()
         let c = try Self.compare(p)
         #expect(c.target.excludedCut == 0)
         #expect(c.target.designCells > 0)
@@ -181,7 +199,7 @@ struct RotaryDeviationTests {
 
     /// A dent between two flutes on the fluted leg is still found: the flutes' design doesn't swallow the circumference.
     @Test func aDentBetweenFlutesIsFound() throws {
-        let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
+        let p = try Self.legFlutes()
         // Flutes 1 and 2 are drawn at sheet Y 13.09 and 39.27 mm; between them is 26.18 mm, at the sheet's radius.
         let blank = try #require(p.stock.rotary)
         let degrees = (26.18 - p.stock.originPoint.y) / (blank.diameter / 2) * 180 / .pi
@@ -196,7 +214,7 @@ struct RotaryDeviationTests {
     /// The #348 tryout's case: a gouge just beside a flute's groove, where the flute's ball never reaches, is compared
     /// and found. The groove is about ±6.8° at the surface; PR 1's first mask hid about ±11°.
     @Test func aDentBesideAFluteIsFound() throws {
-        let p = try Self.fixture("leg-flutes") { try Self.copy("flute-reach/leg-flutes-after-finish") }
+        let p = try Self.legFlutes()
         let clean = try Self.compare(p)
         let g0 = clean.grid
         // Flute 2 is drawn at sheet Y 39.27 mm.

@@ -113,6 +113,24 @@ struct DrillWiderThanHoleTests {
         #expect(job.issues.contains { $0.severity == .warning && $0.message.contains("The bit is wider than the drawn hole: Hole") })
     }
 
+    /// Holes that share a name are each counted (#388): the wrapped sign's two holes are both named "Hole", and the
+    /// warning says there are two, with the plural verb and pronoun; a lone hole of that name is singular.
+    @Test func holesThatShareANameAreCounted() throws {
+        let p = try Project.decode(Data(contentsOf: DeviationTests.dir.appendingPathComponent("wrapped/drill-wider-sign.nativecam")))
+        let warning = try #require(CAMEngine.generate(p).issues.first { $0.message.contains("wider than the drawn hole") }).message
+        #expect(warning.contains("drawn hole: Hole ×2 (Ø") && warning.contains(") come out at") && warning.contains("round them."), "\(warning)")
+        let tool = try #require(ToolLibrary.starter.tool(number: 1))
+        #expect(tool.diameter == 6.35)
+        let holes = [DrillGenerator.Hole(center: Vec2(0, 0), diameter: 3.2, name: "Hole"),
+                     DrillGenerator.Hole(center: Vec2(10, 0), diameter: 3.2, name: "Pin"),
+                     DrillGenerator.Hole(center: Vec2(20, 0), diameter: 3.2, name: "Hole"),
+                     DrillGenerator.Hole(center: Vec2(30, 0), diameter: 4, name: "Hole")]
+        let lines = DrillGenerator.widerBit(holes, tool: tool, units: .mm)
+        #expect(lines.count == 2, "\(lines)")
+        #expect(lines.first?.contains("drawn hole: Hole ×2 and Pin (Ø3.200 mm) come out") == true, "\(lines)")
+        #expect(lines.last?.contains("drawn hole: Hole (Ø4.000 mm) comes out") == true && lines.last?.contains("round it.") == true, "\(lines)")
+    }
+
     /// The command line: `post` writes the file with the warning, and `sim --deviation --fail-on-gouge` exits 1.
     @Test(.enabled(if: DeviationTests.cliBuilt)) func theCommandLineWarnsAndFailsOnTheGouge() throws {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("drill-wider-\(UUID().uuidString)")

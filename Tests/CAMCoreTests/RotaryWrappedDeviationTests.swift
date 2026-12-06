@@ -368,7 +368,7 @@ struct RotaryWrappedDeviationTests {
     /// target doesn't follow it down (#377): the map's own ray cast of the model holds it. Without that floor it would
     /// sit about 1 mm deeper, and a toolpath cut from the same low surface would read clean.
     @Test func aSurfaceThatReadsLowDoesntTakeTheTargetDown() throws {
-        let p = try RotaryDeviationTests.fixture("leg-flutes") { try RotaryDeviationTests.copy("flute-reach/leg-flutes-after-finish") }
+        let p = try RotaryDeviationTests.legFlutes()
         let op = try #require(p.operations.first { if case .fluting = $0.kind { return true } else { return false } })
         guard case let .fluting(params) = op.kind, let modelID = params.surfaceModelID else { Issue.record("not a model flute"); return }
         guard case let .success(real) = FlutingGenerator.Surface.make(modelID: modelID, tool: op.tool, project: p, stock: p.stock) else {
