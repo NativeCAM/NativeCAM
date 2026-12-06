@@ -80,7 +80,7 @@ struct RotaryFaceDeviationTests {
         }
         let report = DeviationReport(sections: reports, uncomparedFaces: dj.uncomparedFaces,
                                      uncomparedFaceToolpaths: dj.uncomparedFaceToolpaths,
-                                     uncomparedRoundToolpaths: dj.uncomparedRoundToolpaths)
+                                     uncomparedRoundToolpaths: dj.uncomparedRoundToolpaths, faceConflicts: dj.faceConflicts)
         return Compared(job: dj, sections: reports, maps: maps, report: report)
     }
 

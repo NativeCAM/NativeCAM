@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Round to 50.8: Chip load comes down to
+warning: Round to 50.8: The rotary axis turns at most

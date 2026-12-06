@@ -400,9 +400,18 @@ The slope correction is radial: the difference times how square the surface is t
 
 A job with indexed faces gets one report with a section per grid: `Round the blank:` first (when anything is compared there), then `Face at 90°:` and so on, each with its own counts and spots, under a first line that gives the gouges on every grid together. A spot on a face gives the face's own design X and Y and the face: `at X 2.1654 Y 1.0000 in on the face at 90°`. The JSON's counts and spots are all the sections' together, each spot on a face with `face` (its index angle, degrees), and `sections` holds each grid's own report. The PNG stacks a labelled strip per grid, each a pixel per cell of its own grid, over one legend. `--fail-on-gouge` exits 1 on a gouge on any grid.
 
+**Where a pass round the blank meets a face** (#378): a Turned Profile, a Rounding or a 3D rotary toolpath is judged round the blank against its own design, over the faces' cuts too, so a pass that cuts below its design over a face is a gouge in `Round the blank:`. When the design round the blank removes a face's cut, entirely or in part, that's a design conflict, not a gouge: the cut isn't on the part as drawn. Each face toolpath it happens to gets its own line, under the sections, when at least 1% of its cut, and at least 10 cells, is removed (the cut's rim, a cell wide, isn't counted):
+
+```text
+[warning] Design conflict: "Pin holes" on the face at 90° — the turning removes this cut entirely; it cuts nothing
+[warning] Design conflict: "Panel" on the face at 0° — the rounding removes 9% of this cut
+```
+
+The JSON lists them in `faceConflicts`, each with `face`, `toolpath`, `share` (0–1) and `by` (what's cut round the blank). A conflict doesn't make `--fail-on-gouge` exit 1. `post` doesn't warn of a face cut that's entirely in air yet (#393).
+
 What it can't tell you:
 - **The A axis.** It compares NativeCAM's own A convention, so it doesn't check that A turns the way your machine does, or that **Reversed** is set right. Jog A positive before a wrapped job, as always.
-- **Across faces.** Each face's grid holds only its own toolpaths' cuts. A cut one face's toolpaths make into another face's part, or a pass round the blank (a Turned Profile, a Rounding) makes into a face, isn't on that face's grid, so it isn't seen there. The report says so on every job with faces, a clean one included.
+- **Across faces.** Each face's grid holds only its own toolpaths' cuts. A cut one face's toolpaths make into another face's part isn't on that face's grid, so it isn't seen there (`post` warns when one face's cut meets another's, #360). The report says so on every job with faces, a clean one included.
 - **Not yet compared:**
   - what wrapped V-carves, prisms, chamfers and edge profiles cut;
   - a 3D toolpath on an indexed face.

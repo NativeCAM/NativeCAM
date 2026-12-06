@@ -71,6 +71,10 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// On a wrapped rotary job, cells past a profile's toolpath on the waste side, where its leads may go, not compared;
     /// nil (left out) when there are none.
     public var leadCells: Int?
+    /// On a rotary job with indexed faces (#378), the face cuts the design round the blank removes, entirely or in part
+    /// (at least `FaceConflict.threshold` of the cut): design conflicts, not gouges, and not compared. nil (left out)
+    /// when there are none, and in each section.
+    public var faceConflicts: [FaceConflict]?
     /// Cells per band, from gouge beyond 4× the tolerance to left beyond 4×.
     public var bands: [Int]
     public var gougeClusters: Int
@@ -141,7 +145,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// (each built with its `face`). The counts are the sections' added up, the spots the worst of all of them, and what
     /// only the blank has (hidden rays, the cutter's reach past a model's ends, the jaws) is the blank's section's.
     public init(sections: [DeviationReport], uncomparedFaces: [Double] = [], faces3D: [Double] = [], uncomparedFaceToolpaths: Int = 0,
-                uncomparedRoundToolpaths: Int = 0) {
+                uncomparedRoundToolpaths: Int = 0, faceConflicts: [FaceConflict] = []) {
         precondition(!sections.isEmpty, "a report needs a section")
         let round = sections.first { $0.face == nil }
         var names: [String] = []
@@ -173,6 +177,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         self.uncomparedFaces = uncomparedFaces.isEmpty ? nil : uncomparedFaces
         self.faces3D = faces3D.isEmpty ? nil : faces3D
         self.uncomparedRoundToolpaths = uncomparedRoundToolpaths > 0 ? uncomparedRoundToolpaths : nil
+        self.faceConflicts = faceConflicts.isEmpty ? nil : faceConflicts
         bands = sections.reduce([Int](repeating: 0, count: 7)) { sum, s in zip(sum, s.bands).map { $0 + $1 } }
         gougeClusters = sections.reduce(0) { $0 + $1.gougeClusters }
         leftoverClusters = sections.reduce(0) { $0 + $1.leftoverClusters }
@@ -193,6 +198,7 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// The summary as `sim --deviation` prints it.
     public func lines(units u: LengthUnit) -> [String] {
         guard let sections else { return sectionLines(units: u) }
+        let round = sections.first { $0.face == nil }
         func len(_ mm: Double) -> String { u.format(mm, decimals: u == .inch ? 4 : 3) }
         func label(_ s: DeviationReport) -> String { s.face.map { "Face at \(RotaryIndex.label($0))" } ?? "Round the blank" }
         var out = ["Deviation on a rotary blank, compared on \(sections.count) grid\(sections.count == 1 ? "" : "s") ("
@@ -208,6 +214,12 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out.append("\(label(s)):")
             out += s.sectionLines(units: u).map { "  " + $0 }
         }
+        if let conflicts = faceConflicts {
+            for c in conflicts { out.append("[warning] Design conflict: \(c.line)") }
+            let one = conflicts.count == 1
+            out.append("  \(one ? "A face's cut" : "Face cuts") the design round the blank removes \(one ? "isn't" : "aren't") compared there,"
+                + " and \(one ? "isn't a gouge" : "aren't gouges"): the part won't have \(one ? "it" : "them") as drawn. Check the drawing.")
+        }
         if let n = indexedToolpaths, let faces = uncomparedFaces {
             let threeD = faces3D ?? []
             var why: [String] = []
@@ -222,7 +234,8 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out.append("Not compared: what \(n) toolpath\(n == 1 ? "" : "s") cut round the blank (nothing cut there is a design the map judges)")
         }
         out.append("Each face is compared with its own toolpaths' design only: a cut one face's toolpaths make into another face's"
-            + " part, or a pass round the blank makes into a face, isn't seen on that face.")
+            + " part isn't seen on that face." + (round == nil ? "" : " A pass round the blank is judged round the blank against its"
+            + " own design, over the faces' cuts too."))
         if hidden == nil {
             out.append("Faces are turned to by NativeCAM's own A convention: the map doesn't check that A turns the way your machine"
                 + " does, or that Reversed is set right.")
