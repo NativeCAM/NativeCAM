@@ -506,6 +506,7 @@ final class Workspace {
         scene.turned = RotaryFrame(project).alignment == .y
         scene.lines = lines
         scene.geometryVersion = geometryVersion
+        scene.toolpathsDrawn = pathLineToolpaths
         scene.heightField = heightField ?? (showModelPreview ? modelPreview : nil)
         scene.tool = simTool?.marker
         scene.showStock = true
@@ -802,6 +803,8 @@ final class Workspace {
 
     private var vectorLines: [LineVertex] = []
     private var pathLines: [LineVertex] = []
+    /// How many toolpaths `pathLines` (and the turned ones) draw (#394).
+    private(set) var pathLineToolpaths = 0
     /// While simulating a rotary job: each toolpath's lines with its index angle, turned with the blank when
     /// they're published.
     private var rotaryPathLines: [(angle: Double, lines: [LineVertex])] = []
@@ -1155,6 +1158,7 @@ final class Workspace {
 
     func rebuildPathLines(_ project: Project) {
         var v: [LineVertex] = []
+        var drawnCount = 0
         var turned: [(angle: Double, lines: [LineVertex])] = []
         let dimmed = isSimulating
         let toolpaths = session?.timeline.toolpaths ?? shownJob?.toolpaths ?? []
@@ -1207,6 +1211,7 @@ final class Workspace {
                         p = q
                     }
                 }
+                if v.count > first { drawnCount += 1 }
                 if rotaryAxis != nil, v.count > first {
                     // Each toolpath is in its face's frame (a wrapped one in the blank's, at A0): keep it apart so it
                     // can turn with the blank.
@@ -1217,6 +1222,7 @@ final class Workspace {
         }
         rotaryPathLines = turned
         pathLines = v
+        pathLineToolpaths = drawnCount
         publishLines()
     }
 
