@@ -1,0 +1,6 @@
+$ nativecam-cli sim deviation/rotary/table-leg.nativecam --deviation --against allowance
+Simulated 3202 steps on a 1271x798 grid (0.20 mm cells) in <time>
+Rotary blank, job time 0:26:06:
+  Wrapped toolpaths: removed 201.7 cm³ all the way round (heights and PNG show the sheet unrolled)
+--against allowance: can't compare against the roughing allowance: the job's only roughing is a Turned Profile's, whose finish always runs with it, so the simulated stock is already finished. Compare against the turned profile (the default) instead
+exit 1

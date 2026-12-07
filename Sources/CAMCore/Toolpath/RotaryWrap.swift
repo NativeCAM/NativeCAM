@@ -79,11 +79,14 @@ public enum RotaryWrap {
     /// Seconds a move of a wrapped toolpath takes at constant speed, from sheet coordinates (the sheet's line
     /// `centerY` at A0, Z measured from the sheet's `radius`): a feed, the time the post's inverse time gives it (the
     /// tool tip's path at its feed, and no less than its turn takes at `turnSpeed`); a rapid, the longer of turning at
-    /// `turnSpeed` (degrees per second) and moving X and Z at `rapidRate` (mm/min).
+    /// `turnSpeed` (degrees per second) and moving X and Z at `rapidRate` (mm/min). A feed read back from a file in
+    /// inverse time takes 1/F minutes.
     static func seconds(_ m: Motion, from a: Vec3, centerY: Double, radius: Double, rapidRate: Double, turnSpeed: Double) -> Double {
         let d0 = (a.y - centerY) / radius * 180 / .pi, d1 = (m.end.y - centerY) / radius * 180 / .pi
         switch m.kind {
         case .feed:
+            // A move read back from a file in inverse time (G93) takes what its F word says, as the controller runs it.
+            if let f = m.inverseTime, f > 0 { return 60 / f }
             let length = tipLength(x0: a.x, r0: radius + a.z, degrees0: d0, x1: m.end.x, r1: radius + m.end.z, degrees1: d1)
             return 60 / inverseTime(length: length, feed: m.feed, degrees: d1 - d0, turnSpeed: turnSpeed * 60)
         case .rapid:

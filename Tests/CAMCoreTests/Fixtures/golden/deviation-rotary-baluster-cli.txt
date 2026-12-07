@@ -2,7 +2,7 @@ $ nativecam-cli sim deviation/rotary/baluster.nativecam --deviation --fail-on-go
 Simulated 6909 steps on a 1525x798 grid (0.20 mm cells) in <time>
 Rotary blank, job time 0:41:04:
   Wrapped toolpaths: removed 246.1 cm³ all the way round (heights and PNG show the sheet unrolled)
-Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+Deviation vs the turned profile on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
   Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
   Gouge: none beyond tolerance
   Left: 34 place(s) beyond tolerance; most 0.3000 in at X 9.9798 in A46.2°, 0.715 in²

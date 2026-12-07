@@ -285,6 +285,8 @@ Simulates material removal on a heightmap and prints what it found.
 
 **A project** is generated as `post` would generate it, and played at its run-time estimate's pace. **A G-code file** is read with `--project`'s block and bits when given, or else with the default project's settings: the 24 × 18 × 0.75 in sheet, the Avid Mach4 dialect, and the starter library's tools by number (an unknown number gets T1). A job on other material is simulated on the wrong block. Its job time is the simulator's own timing of the moves, without the estimate's planner model. Tapping and boring cycles are read as Avid Mach4 runs them. Words it can't read come out as `[warning]` lines.
 
+**A rotary file** (#342) needs `--project` with its rotary project, and is then simulated round the blank as the project is: moves that turn the blank as they cut (A words on feed moves, in G93 inverse time or per minute) carve the blank all the way round, and indexed moves (A turned between cuts, or a blank turned by hand at each `Turn the blank to …` stop) are cut into the face at their angle. The rotary axis's letter, **Reversed** and an axis along Y come from the project. The file doesn't say which a move is, so each tool's moves are split at every rapid that turns the blank, and each part is judged by what it does: a feed that turns the blank is wrapped, one off the axis centreline is indexed, and the rest follow their neighbours (or the project's face angles). Removed volumes match the project's simulation; the job time is the file's own timing (G93 moves take what their F word says), and per-minute rotary feeds on the Grbl family are timed as linear moves, so roughly. Without `--project`, or with a flat one, a file with A words gets a `[warning]` and is simulated as if the blank never turned.
+
 **Stdout**, on a flat job:
 
 ```text
@@ -368,14 +370,14 @@ How to read it:
 - **The tolerance's floor.** A cell centre can be 0.7 of a cell from where a bit's tip passed, which leaves the bit's profile height there standing, and arcs are simulated as chords. The tolerance can't go below those two.
 - **Without any deviation flag,** `sim` prints exactly what it always has.
 
-`--deviation-report` writes the same as JSON (`against`: `model`, `model + allowance`, either with ` and 2.5D design`, or `2.5D design`; `design`, the cells judged against the 2.5D design, left out when there are none; `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
+`--deviation-report` writes the same as JSON (`against`: `model`, `model + allowance`, either with ` and 2.5D design`, or `2.5D design`; on a rotary blank, every design compared joined by ` and `: `model` or `model + allowance`, `turned profile`, `rounding`, `2.5D design`, such as `turned profile and rounding` (#355); a report with faces joins its sections' with `; `; `design`, the cells judged against the 2.5D design, left out when there are none; `cellSize`, `tolerance`, `toleranceFloor`, the cell counts, the `bands` from gouge beyond 4× the tolerance to left beyond 4×, and up to 10 `gouges` and 10 `leftovers`, each with `x`, `y`, `deviation`, `area`, `cells`, `steep`, `toolpath`, `move` and `line`).
 
 #### On a rotary blank
 
 On a rotary job (#250), `--deviation` compares the simulation round the blank, laid flat as its unrolled sheet: X along the blank, and A round it with A0 in the middle. Each cell is compared by its distance from the axis:
 
-- **3D rotary roughing and finishing:** the model's outside along the ray from the axis, grown by the allowance all round with `--against allowance` (a Turned Profile's drawn profile too). A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
-- **Turned Profile:** the drawn profile itself, not the slightly larger surface the cutter follows. Spans drawn on the blank's surface are gouges only, against the blank as entered, so a square pommel never reads as left.
+- **3D rotary roughing and finishing:** the model's outside along the ray from the axis, grown by the allowance all round with `--against allowance`. A ray that doesn't close round the model (where the axis isn't inside it) isn't compared and is counted. Nor is the stretch where the cutter reaches past the model's ends.
+- **Turned Profile:** the drawn profile itself, not the slightly larger surface the cutter follows. Spans drawn on the blank's surface are gouges only, against the blank as entered, so a square pommel never reads as left. Never grown by the allowance (#355): a Turned Profile's finish always runs with its roughing, so the stock is finished. `--against allowance` on a job whose only roughing is a Turned Profile's is refused with exit 1, and on a job with 3D rotary roughing too it adds the allowance to the model only.
 - **Rounding:** its diameter, over the stretch its cutter's centre covers, where no model or profile is the target.
 - **Where designs overlap,** the outermost is the target, whatever the order of the toolpaths, and the blank as entered is the only limit. So a Rounding cut smaller than the model or the drawn profile, or a second profile drawn lower, shows as a gouge, named.
 - **The stubs and the rest of the blank:** gouges only. Inside the chuck's jaws nothing is compared.
@@ -417,12 +419,13 @@ What it can't tell you:
 - **Across faces.** Each face's grid holds only its own toolpaths' cuts. A cut one face's toolpaths make into another face's part isn't on that face's grid, so it isn't seen there (`post` warns when one face's cut meets another's, #360). The report says so on every job with faces, a clean one included.
 - **Not yet compared:**
   - what wrapped V-carves and prisms cut;
-  - a 3D toolpath on an indexed face;
-  - a posted rotary file (`sim file.tap --project`): `sim` doesn't simulate a read-back file round the blank yet (#342), so it's refused with exit 1.
+  - a 3D toolpath on an indexed face.
+
+A posted rotary file is compared as the project is (`sim file.tap --project job.nativecam --deviation`, #342), simulated round the blank. Its worst spots name the project's toolpaths, without the file's line numbers.
 
 ```text
 $ nativecam-cli sim baluster.nativecam --deviation
-Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; …)
+Deviation vs the turned profile on 0.20 mm cells (tolerance ±0.0040 in; …)
   Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
   Gouge: none beyond tolerance
   Not compared: 101346 in the chuck's jaws

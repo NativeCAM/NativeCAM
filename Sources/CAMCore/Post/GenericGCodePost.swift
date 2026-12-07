@@ -434,15 +434,7 @@ public struct GenericGCodePost: PostProcessor {
         /// controller's line limit.
         mutating func comment(_ s: String) {
             guard comments else { return }
-            var cleaned = s.replacingOccurrences(of: "(", with: "{")
-                .replacingOccurrences(of: ")", with: "}")
-                .replacingOccurrences(of: "\"", with: "in")
-                .replacingOccurrences(of: "×", with: "x")
-                .replacingOccurrences(of: "°", with: "deg")
-                .replacingOccurrences(of: "–", with: "-")
-                .replacingOccurrences(of: "—", with: "-")
-                .unicodeScalars.filter { $0.isASCII && $0.value >= 32 }
-                .map(String.init).joined()
+            var cleaned = PostComment.cleaned(s)
             if let limit {
                 let room = limit - 2 - (lineNumbers ? "N\(n) ".count : 0)
                 if cleaned.count > room { cleaned = String(cleaned.prefix(max(0, room))) }

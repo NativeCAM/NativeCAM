@@ -73,10 +73,12 @@ struct RotaryNegativeAllowanceTests {
     }
 
     /// Compare's `--against allowance` (#250) takes a negative rotary roughing allowance as 0, as it's cut: a target inside
-    /// the part would read a gouge as material left.
+    /// the part would read a gouge as material left. A Turned Profile's roughing has none to compare with (#355): its
+    /// finish always runs with it, so the stock is finished, and the refusal says so.
     @Test func compareAgainstTheAllowanceTakesANegativeRotaryOneAsZero() throws {
         let turning = try TurnedProfileMessageTests.fixture("negative-allowance")
-        #expect(DeviationTarget.roughingAllowance(turning) == 0)
+        #expect(DeviationTarget.roughingAllowance(turning) == nil)
+        #expect(DeviationTarget.allowanceRefusal(turning)?.contains("Turned Profile's, whose finish always runs with it") == true)
         #expect(DeviationTarget.roughingAllowance(Rotary3DRoughingTests.legJob(params: RotaryRoughParams(allowance: -0.5))) == 0)
         #expect(DeviationTarget.roughingAllowance(Rotary3DRoughingTests.legJob(params: RotaryRoughParams(allowance: 0.75))) == 0.75)
     }

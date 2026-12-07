@@ -248,6 +248,9 @@ final class ViewportMTKView: MTKView, MTKViewDelegate {
         renderer.encode(enc, pixelSize: SIMD2(Float(size.width), Float(size.height)))
         enc.endEncoding()
         cb.present(drawable)
+        // Snapshot mode waits for a frame of the job to be finished on the GPU before it takes the window's picture (#394).
+        let drawn = renderer.drawnContent
+        cb.addCompletedHandler { _ in ViewportDrawLog.shared.record(drawn) }
         cb.commit()
         hasDrawnFrame = true
     }

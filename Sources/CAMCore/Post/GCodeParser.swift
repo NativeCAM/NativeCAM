@@ -90,8 +90,9 @@ public enum GCodeParser {
 
     /// `incrementalArcCenters` is the I/J mode before any G90.1/G91.1 (incremental on Mach4, Grbl and LinuxCNC).
     /// `controller` says which tapping and boring cycles to expand, and how; without one they're read but skipped.
+    /// `rotaryLetter` is the rotary axis's word (the machine's `RotaryAxis.letter`: A unless it's set to B or C).
     public static func parse(_ text: String, dwellUnit: DwellUnit = .automatic, incrementalArcCenters: Bool = true,
-                             controller: Dialect? = nil) throws -> GCodeProgram {
+                             controller: Dialect? = nil, rotaryLetter: Character = "A") throws -> GCodeProgram {
         let cycles = controller?.cannedCycles ?? Dialect.CannedCycles()
         var units: LengthUnit = .inch
         var absolute = true
@@ -252,7 +253,7 @@ public enum GCodeParser {
                     warnOnce("Line \(lineNo): a \(noun) without its R or Z level was skipped.")
                     continue
                 }
-                if values["A"] != nil { warnOnce("A words in canned cycles are ignored.") }
+                if values[rotaryLetter] != nil { warnOnce("\(rotaryLetter) words in canned cycles are ignored.") }
                 // Back boring starts under the part and bores upward from R to Z.
                 let backBore = motionMode == 87
                 if backBore {
@@ -361,13 +362,10 @@ public enum GCodeParser {
             }
 
             // A is in degrees whatever the units (G20 doesn't scale it).
-            if let a = values["A"] {
-                warnOnce("This program turns a rotary axis (A words). Rotary moves aren't simulated yet, so the "
-                    + "preview shows every cut as if the part never turned.")
-                if motionMode <= 1 { rotary = absolute ? a : (rotary ?? 0) + a }
-            }
+            // Whether the moves are simulated round a blank is up to the reader (`GCodeProgram.readBack`).
+            if let a = values[rotaryLetter], motionMode <= 1 { rotary = absolute ? a : (rotary ?? 0) + a }
             let hasAxis = values["X"] != nil || values["Y"] != nil || values["Z"] != nil
-            guard hasAxis || (values["A"] != nil && motionMode <= 1) else { continue }
+            guard hasAxis || (values[rotaryLetter] != nil && motionMode <= 1) else { continue }
             func axis(_ c: Character, _ cur: Double) -> Double {
                 guard let v = values[c] else { return cur }
                 return absolute ? units.toMM(v) : cur + units.toMM(v)
@@ -397,7 +395,7 @@ public enum GCodeParser {
                     let i = units.toMM(values["I"] ?? 0), j = units.toMM(values["J"] ?? 0)
                     center = arcIncremental ? Vec2(pos.x + i, pos.y + j) : Vec2(i, j)
                 }
-                if values["A"] != nil { warnOnce("A words on arcs (G2/G3) are ignored.") }
+                if values[rotaryLetter] != nil { warnOnce("\(rotaryLetter) words on arcs (G2/G3) are ignored.") }
                 var arc = Motion(kind: motionMode == 2 ? .arcCW : .arcCCW, end: target, center: center, feed: feed, a: rotary,
                                  inverseTime: inverseTime)
                 if let f = inverseTime { arc.feed = arc.length(from: pos) * f }

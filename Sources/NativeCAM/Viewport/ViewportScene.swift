@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// Everything the Metal viewport draws, in millimetres.
@@ -38,6 +39,45 @@ struct ViewportScene {
 
     /// While Compare is on in the simulation (#172): the height field tinted by how far each cell is from the model.
     var deviation: DeviationOverlay? = nil
+
+    /// How many of the job's toolpaths `lines` draws (#394: snapshot mode waits for a frame that shows them).
+    var toolpathsDrawn: Int = 0
+}
+
+/// What a frame of the 3D view showed of the job (#394): snapshot mode's `window.png` counts as the job's picture only
+/// once a frame showing everything the job has (its toolpaths' lines, its model's preview) has been drawn, not the
+/// empty stock box a heavy job shows while it's still being generated.
+struct ViewportContent: Equatable, Sendable {
+    /// Toolpaths whose lines are drawn.
+    var toolpaths = 0
+    /// A model's preview: on the flat stock (a height field) or on the blank (a radial grid).
+    var model = false
+
+    /// What's missing from `self`, a frame drawn, for it to show `expected`; nil when nothing is.
+    func missing(_ expected: ViewportContent) -> String? {
+        var gaps: [String] = []
+        if toolpaths < expected.toolpaths { gaps.append("\(toolpaths) of the job's \(expected.toolpaths) toolpaths") }
+        if expected.model && !model { gaps.append("no model") }
+        return gaps.isEmpty ? nil : "the 3D view hadn't drawn the job: " + gaps.joined(separator: " and ")
+    }
+}
+
+/// The content of the last frame the 3D view's GPU finished, and when (#394). Written from Metal's completion handler,
+/// read on the main thread by snapshot mode.
+final class ViewportDrawLog: @unchecked Sendable {
+    static let shared = ViewportDrawLog()
+    private let lock = NSLock()
+    private var entry: (content: ViewportContent, at: Date)?
+
+    func record(_ content: ViewportContent) {
+        lock.lock(); defer { lock.unlock() }
+        entry = (content, Date())
+    }
+
+    var last: (content: ViewportContent, at: Date)? {
+        lock.lock(); defer { lock.unlock() }
+        return entry
+    }
 }
 
 /// The deviation map's target on the height field's own cells, for the shader to colour the stock by band at the play

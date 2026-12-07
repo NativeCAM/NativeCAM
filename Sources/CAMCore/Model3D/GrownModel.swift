@@ -48,19 +48,4 @@ struct GrownRotaryModel {
     /// The grown model's distance from the axis at each (x, angle); -infinity (or less than the allowance) where the
     /// ball touches nothing.
     func radii(_ queries: [(x: Double, angle: Double)]) -> [Double] { ball.tipRadii(queries).map { $0 + allowance } }
-
-    /// A turned profile's radius at `x` grown by `allowance` all round: the farthest a ball that size, rolled along the
-    /// profile, has its centre from the axis there. `radius(at:)` gives the profile's radius, nil off it.
-    static func profileRadius(at x: Double, allowance a: Double, radius: (Double) -> Double?) -> Double? {
-        guard let own = radius(x) else { return nil }
-        guard a > 0 else { return own }
-        var best = own + a
-        let steps = 32
-        for k in -steps...steps {
-            let dx = a * Double(k) / Double(steps)
-            guard let r = radius(x + dx) else { continue }
-            best = max(best, r + (a * a - dx * dx).squareRoot())
-        }
-        return best
-    }
 }

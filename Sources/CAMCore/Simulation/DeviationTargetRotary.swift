@@ -12,7 +12,8 @@ import simd
 ///   (`GrownRotaryModel`, as rotary roughing grows its bit). A ray that
 ///   crosses the model an even number of times (the axis isn't inside it there) is hidden: counted, not compared.
 /// - **Turned Profile:** the drawn profile itself (`TurnedProfile.radius(at:)`), not the surface the cutter follows,
-///   which is built a little outside it. Its spans drawn on the blank's surface are gouges only.
+///   which is built a little outside it. Its spans drawn on the blank's surface are gouges only. Never grown by the
+///   roughing allowance (#355): a Turned Profile's finish always runs with its roughing, so its stock is finished.
 /// - **Rounding:** the diameter it turns the blank down to, over the stretch its cutter's centre covers.
 /// - **Wrapped profiles, pockets, drilled holes, flutes, chamfers and edge profiles:** each bit's own envelope round the
 ///   axis, stamped from the drawing (`DeviationTargetWrapped.swift`); gouges only, but a flute over a model or a turned
@@ -47,8 +48,12 @@ extension DeviationTarget {
         /// Indexed-face toolpaths whose cuts aren't compared: on faces with nothing the map judges (`DeviationJob`
         /// counts them; `buildRotary` alone counts every indexed toolpath).
         public var indexed: Int = 0
-        /// Whether a Rounding is among the designs (the target's name when no model or Turned Profile is).
+        /// Whether a Rounding is among the designs.
         public var rounding = false
+        /// Whether a 3D rotary toolpath's model is among the designs (#355: the report names what it compared with).
+        public var model = false
+        /// Whether a Turned Profile is among the designs.
+        public var turned = false
         /// Wrapped 2.5D operations whose cuts aren't judged round the blank (`stampWrapped` doesn't design them): their
         /// names, in the job's order.
         public var notJudged: [String] = []
@@ -140,6 +145,7 @@ extension DeviationTarget {
 
         // 3D rotary roughing and finishing on models: the model's outside along each ray.
         var hidden = 0, nearEnds = 0
+        var hasModel = false, hasTurned = false
         for op in ops {
             switch op.kind {
             case .rotaryFinish, .rotaryRough: break
@@ -151,6 +157,7 @@ extension DeviationTarget {
             var tri: [Double] = []
             for m in models { m.forEachBlankTriangle { p, q, s in tri.append(contentsOf: [p.x, p.y, p.z, q.x, q.y, q.z, s.x, s.y, s.z]) } }
             guard let probe = RotaryDropCutter(probe: tri, angleBins: 360) else { continue }
+            hasModel = true
             let onModel = max(probe.minX, span.lowerBound)...min(probe.maxX, span.upperBound)
             let reachLo = span.lowerBound - op.tool.radius, reachHi = span.upperBound + op.tool.radius
             let hits = ParallelResults<SIMD2<Float>>(count: n, initial: SIMD2(.nan, 0))
@@ -209,17 +216,19 @@ extension DeviationTarget {
                                                                  machine: project.machine) else { continue }
             tools.append(op.tool)
             if let rough = p.roughing { tools.append(rough.tool) }
+            hasTurned = true
             let profile = s.profile
             for c in 0..<cols {
                 let xc = x(c)
                 guard xc >= profile.minX, xc <= profile.maxX else { continue }
                 let span = profile.surfaceSpans.contains { $0.contains(xc) }
+                // The drawn profile, without the roughing allowance even against it (#355): the Turned Profile's finish
+                // runs with its roughing in one toolpath, so what's simulated is finished, and the allowance would read
+                // as a gouge all along it.
                 let drawn = profile.radius(at: xc) ?? 0
-                // Grown by the allowance all round, as its roughing (`Rotary3DRoughing`) leaves it (#362).
-                let grownDrawn = max(drawn + a, GrownRotaryModel.profileRadius(at: xc, allowance: a) { profile.radius(at: $0) } ?? 0)
                 for j in 0..<rws {
                     let i = j * cols + c
-                    if span { design(i, base[i], .surround) } else { design(i, min(grownDrawn, base[i]), .model) }
+                    if span { design(i, base[i], .surround) } else { design(i, min(drawn, base[i]), .model) }
                 }
             }
         }
@@ -416,6 +425,8 @@ extension DeviationTarget {
         var radial = Radial(radius: radius, centerY: grid.centerY, xZero: stock.originPoint.x, hidden: hidden, nearEnds: nearEnds,
                             jaws: jaws, indexed: job.toolpaths.filter { $0.wrapDiameter == nil && !$0.isEmpty }.count)
         radial.rounding = ops.contains { if case .rounding = $0.kind { true } else { false } }
+        radial.model = hasModel
+        radial.turned = hasTurned
         let cutting = Set(job.toolpaths.filter { $0.wrapDiameter != nil && !$0.isEmpty }.map(\.sourceOperationID))
         radial.notJudged = ops.filter { cutting.contains($0.id) && !comparableIDs.contains($0.id) }.map(\.name)
         radial.leads = leads

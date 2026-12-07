@@ -154,18 +154,32 @@ public struct DeviationTarget: Sendable {
     }
 
     /// The largest allowance among the job's enabled 3D roughing toolpaths; nil when there are none.
-    /// On a rotary job (#250), 3D rotary roughing's and a Turned Profile's roughing count too, a negative one as 0, as
-    /// they cut it (#350): a target inside the part would read a gouge as material left.
+    /// On a rotary job (#250), 3D rotary roughing's counts too, a negative one as 0, as it cuts it (#350): a target inside
+    /// the part would read a gouge as material left. A Turned Profile's roughing doesn't (#355): its finish always runs
+    /// with it, in one toolpath, so the stock the map sees is already finished and its allowance would read as a gouge.
     public static func roughingAllowance(_ project: Project) -> Double? {
         project.operations.compactMap { op -> Double? in
             guard op.enabled else { return nil }
             switch op.kind {
             case let .rough3D(p): return p.allowance
             case let .rotaryRough(p) where project.stock.rotary != nil: return max(0, p.allowance)
-            case let .turning(p) where project.stock.rotary != nil: return p.roughing.map { max(0, $0.params.allowance) }
             default: return nil
             }
         }.max()
+    }
+
+    /// Why `--against allowance` has nothing to compare with on `project`, or nil when it has (`roughingAllowance`).
+    public static func allowanceRefusal(_ project: Project) -> String? {
+        guard roughingAllowance(project) == nil else { return nil }
+        let turned = project.stock.rotary != nil && project.operations.contains { op in
+            guard op.enabled, case let .turning(t) = op.kind else { return false }
+            return t.roughing != nil
+        }
+        if turned {
+            return "against the roughing allowance: the job's only roughing is a Turned Profile's, whose finish always runs with "
+                + "it, so the simulated stock is already finished. Compare against the turned profile (the default) instead"
+        }
+        return "against the roughing allowance: the job has no 3D roughing toolpath, so there's no roughing allowance to add"
     }
 
     /// Builds the target for `project` on `grid`'s cells. `job` is the project's generated job: its 2.5D toolpaths
