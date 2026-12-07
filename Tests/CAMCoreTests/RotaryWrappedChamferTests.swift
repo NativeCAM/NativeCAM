@@ -101,6 +101,18 @@ struct RotaryWrappedChamferTests {
         }
     }
 
+    /// `edge-roundover` with a 30 × 50 mm Part B `gap` mm right of the panel, a 16 × 30 mm recess in it pocketed 3 mm
+    /// deep with the 1/4" end mill (#398 tryout): the roundover's Ø38 bit cuts into B.
+    static func neighbour(gap: Int) throws -> Project {
+        try W.fixture("edge-roundover-part-b-\(gap)") {
+            var p = try roundover("edge-roundover")
+            let x = 190 + Double(gap) + 15, y = p.stock.height / 2
+            p.shapes.append(W.rect("Part B", 30, 50, at: Vec2(x, y)))
+            W.add(&p, "Recess", W.pocket(3), tool: 1, shape: W.rect("Recess", 16, 30, at: Vec2(x, y)))
+            return p
+        }
+    }
+
     // MARK: Correct jobs compare clean
 
     /// Each correct job: no gouge, nothing left out, its chamfer or edge profile judged.
@@ -128,7 +140,7 @@ struct RotaryWrappedChamferTests {
         #expect(c.target.designCells > 0)
         if name.hasPrefix("edge") {
             #expect((c.report.edgeWasteCells ?? 0) > 0)
-            #expect(c.report.lines(units: .mm).contains { $0.contains("cells on the waste side of an edge profile's edges") })
+            #expect(c.report.lines(units: .mm).contains { $0.contains("cells on the waste side of an edge profile's edges that no other toolpath designs") })
         } else {
             #expect(c.report.edgeWasteCells == nil)
         }
@@ -232,6 +244,37 @@ struct RotaryWrappedChamferTests {
         #expect(g.deviation < -0.3 && g.toolpath == "Roundover", "\(g)")
     }
 
+    /// The roundover's bit cuts into a neighbouring part within its waste side's reach (#398 tryout): its waste has no
+    /// say there, so the part keeps its own design and the cut is a gouge, named on the roundover, at every gap.
+    @Test(arguments: [5, 10, 15, 20]) func anEdgeProfileIntoANeighbourIsAGouge(_ gap: Int) throws {
+        let c = try RotaryDeviationTests.compare(try Self.neighbour(gap: gap))
+        let g = try #require(c.report.gouges.first, "\(c.report.lines(units: .mm))")
+        #expect(c.report.hasGouge && g.toolpath == "Roundover" && g.x > 190 + Double(gap) - 1 && g.deviation < -1, "\(g)")
+        // The panel's own side still compares clean: every gouge is in Part B.
+        #expect(c.report.gouges.allSatisfy { $0.x > 190 + Double(gap) - 1 }, "\(c.report.gouges)")
+        #expect((c.report.edgeWasteCells ?? 0) > 0)
+    }
+
+    /// A profile's lead band doesn't hide a neighbouring part either: a dent in Part B's recess wall, inside the band
+    /// where the boss's leads may go, is found.
+    @Test func aProfilesLeadBandDoesntHideANeighbour() throws {
+        let p = try W.fixture("profile-leads-part-b") {
+            var p = try W.blank()
+            W.add(&p, "Boss", W.profile(.outside, 5, leads: LeadSettings(), entry: EntrySettings(kind: .ramp, rampLength: 25)), tool: 1,
+                  shape: W.rect("Boss", 40, 20, at: Vec2(80, 78.54)))
+            p.shapes.append(W.rect("Part B", 20, 20, at: Vec2(118, 78.54)))
+            W.add(&p, "Recess", W.pocket(2), tool: 1, shape: W.rect("Recess", 8, 8, at: Vec2(118, 78.54)))
+            return p
+        }
+        let clean = try RotaryDeviationTests.compare(p)
+        #expect(clean.summary.gouges.isEmpty && (clean.report.leadCells ?? 0) > 0, "\(clean.report.lines(units: .mm))")
+        let dented = try RotaryDeviationTests.compare(p) { g in
+            RotaryDeviationTests.dent(&g, x: 110, degrees: 0, to: Double(g.radius) - 1.5)
+        }
+        let g = try #require(dented.report.gouges.first, "\(dented.report.lines(units: .mm))")
+        #expect(abs(g.x - 110) < 1 && g.deviation < -1, "\(g)")
+    }
+
     /// One chamfer move dipped 1 mm and back: found and named.
     @Test func aChamferMoveDippedIsFoundAndNamed() throws {
         let p = try Self.outside()
@@ -266,6 +309,12 @@ struct RotaryWrappedChamferTests {
         let bad = try CLIImportTests.run(["sim", "deviation/wrapped/chamfer-panel-cut-into.nativecam", "--deviation", "--fail-on-gouge"],
                                          out: out)
         #expect(bad.status == 1 && bad.text.contains("\"Panel\""), "\(bad.text)")
+        for gap in [5, 10, 15, 20] {
+            _ = try Self.neighbour(gap: gap)
+            let b = try CLIImportTests.run(["sim", "deviation/wrapped/edge-roundover-part-b-\(gap).nativecam", "--deviation", "--fail-on-gouge"],
+                                           out: out)
+            #expect(b.status == 1 && b.text.contains("\"Roundover\""), "\(gap) mm: \(b.text)")
+        }
         let clean = try CLIImportTests.run(["sim", "deviation/wrapped/chamfer-outside.nativecam", "--deviation", "--fail-on-gouge"], out: out)
         #expect(clean.status == 0, "\(clean.text)")
         let t = try CLIImportTests.run(["sim", "deviation/wrapped/edge-roundover-leads.nativecam", "--deviation",

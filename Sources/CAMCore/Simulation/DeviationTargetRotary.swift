@@ -52,10 +52,11 @@ extension DeviationTarget {
         /// Wrapped 2.5D operations whose cuts aren't judged round the blank (`stampWrapped` doesn't design them): their
         /// names, in the job's order.
         public var notJudged: [String] = []
-        /// Cells past a profile's toolpath on the waste side, where its leads may go: not compared.
-        public var leads = 0
-        /// Cells on the waste side of a wrapped edge profile's edges, where its passes' leads and entries go (#379): not
+        /// Cells past a profile's toolpath on the waste side, where its leads may go, that no other toolpath designs: not
         /// compared.
+        public var leads = 0
+        /// Cells on the waste side of a wrapped edge profile's edges, where its passes' leads and entries go, that no other
+        /// toolpath designs (#379): not compared.
         public var edgeWaste = 0
 
         /// The angle (degrees, −180…180) of sheet Y `y`.
@@ -263,7 +264,7 @@ extension DeviationTarget {
         var handled = Set<UUID>()
         if blank.isWrapped {
             let start = (0..<n).map { kind[$0] == .none || !r[$0].isFinite ? base[$0] : min(r[$0], base[$0]) }
-            let s = stampWrapped(project: project, ops: ops, grid: grid, start: start)
+            let s = stampWrapped(project: project, ops: ops, grid: grid, start: start, designed: designed)
             handled = s.handled
             tools += s.tools
             for i in 0..<n where !skipped[i] && !isHidden[i] {

@@ -1,0 +1,217 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 18,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "AB3FF7ED-06D4-4442-922B-93DDD0F2F05B",
+      "kind" : {
+        "edgeProfile" : {
+          "_0" : {
+            "direction" : "climb",
+            "edges" : "outside",
+            "entry" : {
+              "kind" : "ramp",
+              "rampLength" : 50.8
+            },
+            "finish" : 0.508,
+            "offset" : 0,
+            "passCount" : 1,
+            "passes" : "horizontal"
+          }
+        }
+      },
+      "name" : "Roundover",
+      "shapeIDs" : [
+        "D74C6830-5068-4729-9DAA-DF5403021CBE"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 3048,
+          "plungeRate" : 762,
+          "spindleRPM" : 16000,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 38.099999999999994,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 22.224999999999998,
+        "form" : {
+          "kind" : "roundover",
+          "pilotDiameter" : 12.7,
+          "points" : [
+
+          ],
+          "radius" : 12.7,
+          "upperRadius" : 0
+        },
+        "id" : "ED6E0000-0000-4000-8084-000000000990",
+        "includedAngle" : 90,
+        "name" : "1-1\/2\" roundover",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 12.7,
+        "shape" : "form",
+        "stickout" : 31.749999999999996,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "0D9D2BD6-0D6A-48BD-A1C1-EF76D0623353",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 3,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Recess",
+      "shapeIDs" : [
+        "E06E9228-683C-42AF-95A5-7EF0FEEB09F8"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "D74C6830-5068-4729-9DAA-DF5403021CBE",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 8,
+          "height" : 50,
+          "width" : 80
+        }
+      },
+      "layer" : "Default",
+      "name" : "Panel",
+      "position" : {
+        "x" : 150,
+        "y" : 119.38052083641213
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "F67C0CF9-94A8-498C-B2E8-218C0DD20C5C",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 50,
+          "width" : 30
+        }
+      },
+      "layer" : "Default",
+      "name" : "Part B",
+      "position" : {
+        "x" : 210,
+        "y" : 119.38052083641213
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "E06E9228-683C-42AF-95A5-7EF0FEEB09F8",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 30,
+          "width" : 16
+        }
+      },
+      "layer" : "Default",
+      "name" : "Recess",
+      "position" : {
+        "x" : 210,
+        "y" : 119.38052083641213
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 238.76104167282426,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 76,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 38,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

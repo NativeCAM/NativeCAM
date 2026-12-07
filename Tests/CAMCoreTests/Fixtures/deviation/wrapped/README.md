@@ -32,5 +32,7 @@ A fixture that trips a warning lists it in its `.expect` sidecar for the invaria
 | `edge-roundover-passes` | The roundover in three passes | `comparesClean` |
 | `edge-roundover-holes` | The roundover on a frame's outside and its window's edge | `comparesClean` |
 | `edge-roundover-leads` | The roundover with arc leads, its waste side counted and not compared | `comparesClean`, and the CLI goldens `golden/deviation-wrapped-edge-cli.txt` and `-report.json` |
+| `edge-roundover-part-b-5`, `-10`, `-15`, `-20` | `edge-roundover` with a 30 × 50 mm Part B 5, 10, 15 or 20 mm right of the panel, a 16 × 30 mm recess in it pocketed 3 mm deep (#398 tryout). The roundover's Ø38 bit cuts into B: its waste side has no say there | `anEdgeProfileIntoANeighbourIsAGouge` (a gouge named on the roundover, all in B) and `theCommandLine` (exit 1 at every gap) |
+| `profile-leads-part-b` | `profile-leads`' boss with a Part B and its 8 × 8 mm recess inside the boss's lead band | `aProfilesLeadBandDoesntHideANeighbour` (clean as cut; a dent by B's recess is found) |
 
 `deviation/rotary/leg-flutes` (flutes following the leg's model, after its 3D finish) is used by `RotaryDeviationTests.wrappedFlutesAreJudgedAgainstTheirOwnEnvelope`, `aDentBetweenFlutesIsFound` and `aDentBesideAFluteIsFound`.

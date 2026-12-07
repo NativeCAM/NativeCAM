@@ -37,9 +37,10 @@ import Foundation
 ///
 /// - **chamfer** (#379): `chamferTipPaths`, the bevel's tip paths with the overcut's laps and, with sharp corners, the
 ///   tip's rise along each valley's bisector; or a form bit's axis;
-/// - **edge profile** (#379): `edgeProfileTipPaths`, each pass's axis off the edges it profiles. Its waste side, where
-///   the passes' leads and entries go and other toolpaths may cut deeper, isn't compared (`edgeWaste`, counted), as a
-///   flat job's edge profile judges only the part's side.
+/// - **edge profile** (#379): `edgeProfileTipPaths`, each pass's axis off the edges it profiles, stamped on the part's
+///   side only. On its waste side, where the passes' leads and entries go and other toolpaths may cut deeper, it has no
+///   say, as a flat job's edge profile: cells there no other toolpath designs aren't compared (`edgeWaste`, counted),
+///   and a neighbouring part there keeps its own design, so the bit cutting into it is a gouge (#398 tryout).
 ///
 /// Measured on #379 before the design was built: on 17 correct chamfer and edge-profile jobs (Ø25 to Ø76 blanks, V and
 /// form bits, overcuts, sharp corners on a rectangle, an L-shape and a hexagon, across the seam, a bottom-edge chamfer
@@ -49,7 +50,7 @@ import Foundation
 /// Not designed here, and left to PR 1's mask (the cells the job's own cutter reaches, counted, not compared): V-carves
 /// and prisms (decision P4), and any toolpath whose tip path can't be built from its drawing (a pocket or inside
 /// profile narrower than its bit). A profile with leads also leaves a band beyond its kerf, where the leads go,
-/// uncompared.
+/// uncompared where no other toolpath designs it (`claimedByOthers`).
 extension DeviationTarget {
     /// What the wrapped 2.5D design stamped onto the target.
     struct WrappedStamp {
@@ -61,9 +62,11 @@ extension DeviationTarget {
         var lowered: [Bool]
         /// Cells at a wall's edge: not compared.
         var edge: [Bool]
-        /// Cells past a profile's tip path, on the waste side, where its leads may go: not compared, counted.
+        /// Cells past a profile's tip path, on the waste side, where its leads may go, that no other design claims: not
+        /// compared, counted.
         var leads: [Bool]
-        /// Cells on the waste side of an edge profile's edges (`edgeWaste`): not compared, counted.
+        /// Cells on the waste side of an edge profile's edges (`edgeWaste`) that no other design claims: not compared,
+        /// counted.
         var waste: [Bool]
         /// The operations designed here.
         var handled: Set<UUID>
@@ -279,6 +282,24 @@ extension DeviationTarget {
         return waste
     }
 
+    /// Where the 2.5D designs of every toolpath but `op` have a say on the unrolled sheet, as the flat map reads them
+    /// (`design2D`): their cuts, the material they keep along their walls, their sloped surfaces' zones, and each other
+    /// edge profile's part (whose waste side, like `op`'s, has no say). An edge profile's waste or a profile's lead band is
+    /// left uncompared only outside these (#398 tryout): a neighbouring part there stays judged.
+    static func claimedByOthers(_ op: CAMOperation, project: Project) -> [Polyline] {
+        var q = project
+        let others = project.operations.filter { $0.id != op.id && $0.enabled }
+        func isEdge(_ o: CAMOperation) -> Bool { if case .edgeProfile = o.kind { true } else { false } }
+        q.operations = others.filter { !isEdge($0) }
+        let d = design2D(q)
+        var loops = d.cuts.flatMap(\.loops) + d.keep + d.slopes.flatMap(\.zone)
+        for o in others where isEdge(o) {
+            let lines = project.shapes(for: o).filter { !$0.isKeepOut }.flatMap { $0.polylines(tolerance: 0.01) }
+            loops += Region.build(from: lines.filter { $0.isClosed && $0.count >= 3 }, fill: .evenOdd).flatMap(\.loops)
+        }
+        return loops
+    }
+
     /// The map's own reading of a wrapped model's surface, for a flute that follows it (#377): how far the model's outside
     /// is from the axis along the ray through a point on the sheet, less the sheet's radius (the flute surface's Z), from a
     /// ray cast of the model's triangles as the map's own model target reads them (`RotaryDropCutter`'s probe and its
@@ -343,8 +364,15 @@ extension DeviationTarget {
     }
 
     /// Stamps the wrapped 2.5D design of `ops` (in job order) onto `grid`'s cells, starting from `start` (what the other
-    /// designs keep, mm from the axis). Operations whose tip paths can't be built are left out of `handled`.
-    static func stampWrapped(project: Project, ops: [CAMOperation], grid: RadialGrid, start: [Double]) -> WrappedStamp {
+    /// designs keep, mm from the axis). Operations whose tip paths can't be built are left out of `handled`. `designed`:
+    /// the cells a 3D model or a turned profile designs, which no band of a wrapped toolpath's leaves uncompared.
+    ///
+    /// An edge profile is stamped on its part's side only: on its waste side it has no say (as a flat job's edge profile),
+    /// so a neighbouring part its bit reaches keeps its own design there, and the bit cutting into it is a gouge (#398
+    /// tryout). Its waste and a profile's lead band are left uncompared only where no other design has a say
+    /// (`claimedByOthers`, `designed`).
+    static func stampWrapped(project: Project, ops: [CAMOperation], grid: RadialGrid, start: [Double],
+                             designed claimedBefore: [Bool]? = nil) -> WrappedStamp {
         let n = start.count
         var g = grid
         for i in 0..<n { g.radii[i] = Float(start[i]) }
@@ -367,21 +395,28 @@ extension DeviationTarget {
                                  edge: [Bool](repeating: false, count: n), leads: [Bool](repeating: false, count: n),
                                  waste: [Bool](repeating: false, count: n), handled: [],
                                  tools: [])
-        var leadBands: [Polyline] = [], wasteBands: [Polyline] = []
         let designed = ops.filter(wrappedDesignable).compactMap { op in wrappedTipPaths(op, project: project).map { (op, $0) } }
         var fills: [[(cells: [Bool], radius: Double)]] = []
+        // Per operation, its edge profile's waste side (where its stamp is undone), or nil.
+        var ownWaste: [[Bool]?] = []
         for (op, tips) in designed {
             stamp.handled.insert(op.id)
             stamp.tools.append(op.tool)
-            leadBands += leadBand(op, project: project, paths: tips.paths)
-            wasteBands += edgeWaste(op, project: project)
             fills.append(tips.fills.map { (mask($0.loops), grid.radius - $0.depth) })
+            let lead = leadBand(op, project: project, paths: tips.paths), waste = edgeWaste(op, project: project)
+            ownWaste.append(waste.isEmpty ? nil : mask(waste))
+            guard !lead.isEmpty || !waste.isEmpty else { continue }
+            // Left uncompared only where nothing else has a say.
+            let claimed = mask(claimedByOthers(op, project: project))
+            func free(_ i: Int) -> Bool { !claimed[i] && !(claimedBefore?[i] ?? false) }
+            if !lead.isEmpty { let m = mask(lead); for i in 0..<n where m[i] && free(i) { stamp.leads[i] = true } }
+            if let m = ownWaste.last ?? nil { for i in 0..<n where m[i] && free(i) { stamp.waste[i] = true } }
         }
         // Twice over: the simulation only lowers a ray whose surface is already within the bit's reach sideways, so what
         // a stamp reaches depends on what was cut before it. The second pass meets every ray as low as the first left it,
         // so the design is never above what the same cuts reach in any order.
         for (k, (op, tips)) in (designed + designed).enumerated() {
-            let before = design.grid.radii
+            let before = design.grid.radii, nearBefore = near.grid.radii
             for fill in fills[k % designed.count] {
                 for i in 0..<n where fill.cells[i] {
                     design.lower(i, to: fill.radius)
@@ -395,19 +430,18 @@ extension DeviationTarget {
                     near.cutLine(from: a, to: b, tool: op.tool, grow: margin)
                 }
             }
+            if let waste = ownWaste[k % designed.count] {
+                for i in 0..<n where waste[i] { design.restore(i, to: before[i]); near.restore(i, to: nearBefore[i]) }
+            }
             if case .fluting = op.kind { continue }
             for i in 0..<n where design.grid.radii[i] < before[i] { stamp.cut[i] = true }
         }
-        let bands = leadBands.isEmpty ? [Bool](repeating: false, count: n) : mask(leadBands)
-        let wastes = wasteBands.isEmpty ? [Bool](repeating: false, count: n) : mask(wasteBands)
         for i in 0..<n {
             let r = Double(design.grid.radii[i])
             stamp.radius[i] = r
             stamp.lowered[i] = r < start[i] - 1e-6
             // A deeper cut within half a cell: a wall's edge.
             if Double(near.grid.radii[i]) < r - 1e-3 { stamp.edge[i] = true }
-            if bands[i] { stamp.leads[i] = true }
-            if wastes[i] { stamp.waste[i] = true }
         }
         return stamp
     }

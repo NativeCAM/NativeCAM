@@ -7,7 +7,7 @@ Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.100 mm; g
   Gouge: none beyond tolerance
   Left: none beyond tolerance
   Steep (over 80°, estimated): 0.2% of compared cells
-  Not compared: 310937 cells on the waste side of an edge profile's edges, where its passes' leads and entries go
+  Not compared: 310937 cells on the waste side of an edge profile's edges that no other toolpath designs, where its passes' leads and entries go (a part or cut another toolpath designs there is still compared)
   Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.
 Wrote <out>/e.json
 exit 0

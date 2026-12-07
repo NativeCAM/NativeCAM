@@ -392,7 +392,9 @@ On a rotary job (#250), `--deviation` compares the simulation round the blank, l
   - **Not compared:**
     - half a cell at each wall's edge, as on a flat job;
     - the band past a profile's toolpath on the waste side, where its leads may go (`leadCells` in the JSON);
-    - the waste side of an edge profile's edges, where its passes' leads and entries go (`edgeWasteCells` in the JSON), as on a flat job.
+    - the waste side of an edge profile's edges, where its passes' leads and entries go (`edgeWasteCells` in the JSON). There the edge profile has no say, as on a flat job.
+
+    Both bands leave out only cells no other toolpath designs: a neighbouring part, its cut, or the material kept along its walls, as the flat map reads them, stays compared, so a bit or lead cutting into it is a gouge.
   - **Not judged:** wrapped V-carves and prisms, and a pocket or inside profile narrower than its bit. The cells their cutter reaches aren't compared, and are counted and named (`excludedCut` and `wrappedNotJudged` in the JSON).
   - **A wrapped job of only those** is refused, with exit 1.
 - **Indexed faces** (toolpaths at an index angle): each face is compared on its own grid, as a flat job is, against the design of that face's own toolpaths (profiles, pockets, holes, V-carves and the rest, and a 3D model on the face). A face with nothing the map judges (a flute cut with a flat end mill, say) isn't compared, and the report says which faces and how many toolpaths (`uncomparedFaces` and `indexedToolpaths` in the JSON).

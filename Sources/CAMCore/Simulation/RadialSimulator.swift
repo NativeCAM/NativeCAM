@@ -172,6 +172,12 @@ public struct RadialSimulator: Sendable {
         if radius < Double(grid.radii[i]) { grid.radii[i] = Float(max(0, radius)) }
     }
 
+    /// Puts cell `i` back to `radius`, as it was before a cut (the deviation map's design undoing a stamp where that
+    /// toolpath has no say).
+    mutating func restore(_ i: Int, to radius: Float) {
+        grid.radii[i] = radius
+    }
+
     private mutating func kernel(for tool: Tool) -> MaterialSimulator.Kernel {
         if let k = kernels[tool.id] { return k }
         let table = (0...512).map { Float(tool.profileHeight(atRadius: tool.radius * Double($0) / 512) ?? 0) }

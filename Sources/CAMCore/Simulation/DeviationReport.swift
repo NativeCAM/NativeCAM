@@ -66,11 +66,11 @@ public struct DeviationReport: Sendable, Codable, Equatable {
     /// On a wrapped rotary job, the 2.5D operations whose cuts aren't judged round the blank (V-carves, prisms, or one
     /// whose design can't be built from its drawing); nil (left out) when there are none.
     public var wrappedNotJudged: [String]?
-    /// On a wrapped rotary job, cells past a profile's toolpath on the waste side, where its leads may go, not compared;
-    /// nil (left out) when there are none.
+    /// On a wrapped rotary job, cells past a profile's toolpath on the waste side that no other toolpath designs, where
+    /// its leads may go, not compared; nil (left out) when there are none.
     public var leadCells: Int?
-    /// On a wrapped rotary job, cells on the waste side of an edge profile's edges, where its passes' leads and entries go
-    /// (#379), not compared; nil (left out) when there are none.
+    /// On a wrapped rotary job, cells on the waste side of an edge profile's edges that no other toolpath designs, where
+    /// its passes' leads and entries go (#379), not compared; nil (left out) when there are none.
     public var edgeWasteCells: Int?
     /// On a rotary job with indexed faces (#378), the face cuts the design round the blank removes, entirely or in part
     /// (at least `FaceConflict.threshold` of the cut): design conflicts, not gouges, and not compared. nil (left out)
@@ -299,10 +299,12 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             }
         }
         if let n = edgeWasteCells {
-            out.append("  Not compared: \(n) cells on the waste side of an edge profile's edges, where its passes' leads and entries go")
+            out.append("  Not compared: \(n) cells on the waste side of an edge profile's edges that no other toolpath designs, where its"
+                + " passes' leads and entries go (a part or cut another toolpath designs there is still compared)")
         }
         if let n = leadCells {
-            out.append("  Not compared: \(n) cells past a profile's toolpath on the waste side, where its leads may go")
+            out.append("  Not compared: \(n) cells past a profile's toolpath on the waste side that no other toolpath designs, where its"
+                + " leads may go (a part or cut another toolpath designs there is still compared)")
         }
         if let hidden, let nearEnds, let jaws {
             var skipped: [String] = []
