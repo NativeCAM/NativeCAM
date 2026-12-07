@@ -12,3 +12,14 @@ NativeCAM does with its project:
   Profile toolpath, and nothing is posted for it.
 - `hole-too-small.nativecam`: a 3/8" cove round a board's outside and two holes, one 0.4" across, too small for its
   1/2" pilot. That hole is skipped with a warning; the other hole and the outside are cut.
+
+For `EdgeProfilePartsTests` (#399): an 80 × 50 mm panel with a 1-1/2" roundover (the stepped form bit of
+`projects/edge-profile-v18`) and a 30 × 50 mm Part B beside it with a 16 × 30 mm recess pocketed 3 mm deep. Flat ones
+are 38 mm thick; wrapped ones go round a 76 mm blank.
+
+- `roundover-into-part-10.nativecam` and `roundover-into-part-10-wrapped.nativecam`: B 10 mm from the panel. The
+  roundover's bit reaches the recess's part: refused, naming the panel, the recess and the gap.
+- `roundover-past-uncut-part-20.nativecam`: B 20 mm away. The bit reaches B's drawn outline but not the recess, and B
+  is cut by no toolpath, so it isn't a part: not refused.
+- `roundover-into-cut-out-part-20.nativecam`: the same, with B cut out by its own profile: refused, naming that cut.
+- `roundover-clear-of-part-40.nativecam` and `roundover-clear-of-part-40-wrapped.nativecam`: B 40 mm away: not refused.
