@@ -351,6 +351,48 @@ enum EdgeProfileGenerator {
             return empty()
         }
 
+        // A pass whose bit reaches the part another toolpath cuts (a pocket, a hole, a cut-out, another part's edge profile)
+        // gouges that part: refused, naming both and the gap, as a profile's cut is (#190, #399). The bit is taken at its
+        // widest where it meets the material top, every pass (the earlier ones stand further off). Not checked: other
+        // toolpaths along the same shapes (a cut-out round this panel), whose band is a part of its own (`ProtectedRegions`).
+        var errors: [String] = []
+        if let parts = context.protectedRegions {
+            let names = ProfileGenerator.regionNames(regions, shapes: shapes, context: context)
+            var regionOf: [Int] = []
+            for (k, region) in regions.enumerated() { regionOf += [Int](repeating: k, count: 1 + region.holes.count) }
+            let ownShapes = Set(shapes.map(\.id))
+            let paths = chosen.flatMap { i in loops[i].flatMap { $0 }.map { (i, $0) } }
+            let area = paths.reduce(Rect2.empty) { $0.union($1.1.bounds) }.insetBy(-(topRadius + 1))
+            let zones = paths.isEmpty ? []
+                : parts.zones(toolRadius: topRadius, cut: [], walls: walls, near: area, arcTolerance: context.arcTolerance)
+                    .filter { $0.shapeIDs.isDisjoint(with: ownShapes) }
+            let reachFromEdge = c + (plan.passes.map(\.standoff).max() ?? 0) + topRadius
+            var reported = Set<String>()
+            for zone in zones {
+                for (i, path) in paths {
+                    let box = path.bounds.insetBy(-0.01)
+                    let near = zone.regions.indices.filter { zone.bounds[$0].intersects(box) }
+                    guard !near.isEmpty else { continue }
+                    let hit = ProfileGenerator.samples(path, every: 0.5).contains { q in
+                        near.contains { zone.bounds[$0].contains(q) && zone.regions[$0].contains(q) }
+                    }
+                    let name = names[regionOf[i]]
+                    guard hit, reported.insert("\(name)|\(zone.name)").inserted else { continue }
+                    // From the drawn edge to the other part: the zone is that part grown by `grow`.
+                    let grow = max(0, topRadius - ProtectedRegions.tolerance)
+                    let zoneLoops = zone.regions.flatMap(\.loops)
+                    let toPart = ProfileGenerator.samples(drawn[i].loop, every: 1).map { q in
+                        let d = zoneLoops.map { $0.closestPoint(to: q).distance }.min() ?? .infinity
+                        return zone.contains(q) ? max(0, grow - d) : grow + d
+                    }.min() ?? grow
+                    let gap = context.length(min(reachFromEdge, toPart)), reach = context.length(reachFromEdge)
+                    errors.append("Refused: the edge profile round “\(name)” comes within \(gap) of the part “\(zone.name)” cuts, "
+                        + "closer than \(bitName) reaches from the edge at the top (\(reach)), so it cuts into that part. Move them "
+                        + "further apart, or profile the edge with a smaller bit.")
+                }
+            }
+        }
+
         // Inside corners the bit can't follow.
         let design = CornerRelief.Design(drawnLoops)
         var sharp = 0
@@ -462,6 +504,7 @@ enum EdgeProfileGenerator {
         }
         var toolpath = b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)
         toolpath.notes = notes.isEmpty ? nil : notes
+        if !errors.isEmpty { toolpath.errors = errors }
         return toolpath
     }
 }
