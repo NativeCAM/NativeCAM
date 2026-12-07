@@ -1,0 +1,13 @@
+$ nativecam-cli sim deviation/wrapped/edge-roundover-leads.nativecam --deviation --deviation-report <out>/e.json
+Simulated 359 steps on a 1501x1194 grid (0.20 mm cells) in <time>
+Rotary blank, job time 0:00:16:
+  Wrapped toolpaths: removed 62.9 cm³ all the way round (heights and PNG show the sheet unrolled)
+Deviation vs 2.5D design (gouges only) on 0.20 mm cells (tolerance ±0.100 mm; gouges narrower than about 0.400 mm may not show, and show no deeper than they are)
+  Compared 1480843 cells: 100.0% within tolerance, 0.0% left, 0.0% gouged
+  Gouge: none beyond tolerance
+  Left: none beyond tolerance
+  Steep (over 80°, estimated): 0.2% of compared cells
+  Not compared: 310937 cells on the waste side of an edge profile's edges that no other toolpath designs, where its passes' leads and entries go (a part or cut another toolpath designs there is still compared)
+  Stubs, and spans drawn on the blank's surface, count gouges only. The map compares NativeCAM's own A convention: it doesn't check that A turns the way your machine does, or that Reversed is set right.
+Wrote <out>/e.json
+exit 0

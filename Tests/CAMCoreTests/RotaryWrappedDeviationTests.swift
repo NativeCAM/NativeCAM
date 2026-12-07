@@ -218,7 +218,7 @@ struct RotaryWrappedDeviationTests {
         #expect(c.summary.gouges.isEmpty, "\(c.report.lines(units: .mm))")
         #expect(c.target.excludedCut > 0)
         #expect(c.report.wrappedNotJudged == ["Lettering"])
-        #expect(c.report.lines(units: .mm).contains { $0.contains("\"Lettering\"") && $0.contains("V-carves, prisms, chamfers") })
+        #expect(c.report.lines(units: .mm).contains { $0.contains("\"Lettering\"") && $0.contains("V-carves and prisms aren't judged") })
     }
 
     /// A wrapped job of only a V-carve: nothing judged, refused (the command line's case is in `DeviationTests`).

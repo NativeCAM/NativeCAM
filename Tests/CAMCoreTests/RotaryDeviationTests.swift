@@ -346,7 +346,7 @@ struct RotaryDeviationTests {
             _ = try DeviationTarget.buildRotary(project: indexed, job: CAMEngine.generate(indexed),
                                                 grid: RadialGrid(stock: indexed.stock, cellSize: nil, maxCells: 10_000))
         }
-        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped V-carves, prisms, chamfers or edge profiles, or a 3D toolpath on a face yet"))
+        #expect(DeviationTarget.Refusal.rotary.description.contains("not wrapped V-carves or prisms, or a 3D toolpath on a face yet"))
     }
 
     // MARK: The command line

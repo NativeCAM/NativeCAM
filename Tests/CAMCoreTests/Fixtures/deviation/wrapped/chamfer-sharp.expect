@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Hexagon: Cuts
+warning: L inside: Cuts
+warning: L inside: The rotary axis turns at most
+warning: L outside: Cuts
+warning: L outside: The rotary axis turns at most

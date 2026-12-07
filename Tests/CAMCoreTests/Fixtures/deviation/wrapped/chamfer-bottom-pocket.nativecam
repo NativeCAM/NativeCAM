@@ -1,0 +1,168 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 8,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "4694D9BF-F58E-4CB7-862F-D32AE0849DD0",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 3,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket",
+      "shapeIDs" : [
+        "E437D57A-4543-4CDA-B65F-A592F158A56D"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "3A4CDFE0-AD31-43FF-B5B9-188AC18BD32E",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "bottom",
+            "sharpCorners" : false,
+            "side" : "inside",
+            "startDepth" : 3,
+            "width" : 3.175
+          }
+        }
+      },
+      "name" : "Chamfer",
+      "shapeIDs" : [
+        "E437D57A-4543-4CDA-B65F-A592F158A56D"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "E437D57A-4543-4CDA-B65F-A592F158A56D",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 16,
+          "width" : 40
+        }
+      },
+      "layer" : "Default",
+      "name" : "Pocket",
+      "position" : {
+        "x" : 150,
+        "y" : 78.53981633974483
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 157.07963267948966,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 50,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 25,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "displayUnits" : "mm",
+  "formatVersion" : 19,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "mm",
+    "rapidRateForEstimates" : 20320,
+    "rotary" : {
+      "alignment" : "x",
+      "centerHeight" : 100,
+      "letter" : "A",
+      "reversed" : false
+    },
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 2,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Wrapped",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "3DC24CE2-EAF3-4891-8EFC-B6602EA18090",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 6,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Pocket",
+      "shapeIDs" : [
+        "330404B7-C155-4C96-BD61-7E3335DE7E7B"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 6350,
+          "plungeRate" : 1016,
+          "spindleRPM" : 6500,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 31.75,
+        "id" : "4E415449-5645-4341-4D00-000000000010",
+        "includedAngle" : 90,
+        "name" : "1\/2\" Upcut End Mill",
+        "notes" : "",
+        "number" : 10,
+        "shankDiameter" : 12.7,
+        "shape" : "flatEndMill",
+        "stickout" : 44.45,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "C2DD79CA-A79D-4278-A3D1-80265C3C562B",
+      "kind" : {
+        "chamfer" : {
+          "_0" : {
+            "direction" : "climb",
+            "edge" : "bottom",
+            "sharpCorners" : false,
+            "side" : "both",
+            "startDepth" : 6,
+            "width" : 3
+          }
+        }
+      },
+      "name" : "Cove both",
+      "shapeIDs" : [
+        "330404B7-C155-4C96-BD61-7E3335DE7E7B"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 3048,
+          "plungeRate" : 762,
+          "spindleRPM" : 16000,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 31.749999999999996,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 15.874999999999998,
+        "form" : {
+          "kind" : "cove",
+          "pilotDiameter" : 12.7,
+          "points" : [
+
+          ],
+          "radius" : 9.524999999999999,
+          "upperRadius" : 0
+        },
+        "id" : "C4A3F000-0000-4000-8090-000000000901",
+        "includedAngle" : 90,
+        "name" : "1-1\/4\" cove",
+        "notes" : "",
+        "number" : 7,
+        "shankDiameter" : 12.7,
+        "shape" : "form",
+        "stickout" : 28.574999999999996,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "330404B7-C155-4C96-BD61-7E3335DE7E7B",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 3,
+          "height" : 20,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Slot",
+      "position" : {
+        "x" : 150,
+        "y" : 119.38052083641213
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 238.76104167282426,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Maple",
+    "plungeHeight" : 2.54,
+    "rotary" : {
+      "chuckGrip" : 0,
+      "diameter" : 76,
+      "layout" : "wrapped",
+      "length" : 300,
+      "shape" : "cylinder"
+    },
+    "thickness" : 38,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
