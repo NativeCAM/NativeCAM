@@ -121,15 +121,23 @@ enum DebugSnapshot {
 
         let side: FlipSide = project.isTwoSided && UserDefaults.standard.string(forKey: "NativeCAMSnapshotSide")?.uppercased() == "B" ? .b : .a
 
-        // 1. The whole window (sidebar, viewport, inspector), as the window server composites it.
-        captureWindow(project, side: side, out: out, log: log, spin: spin)
-
-        // 2. The finished simulation through the real Metal renderer.
+        // The job, generated here first so the window's picture can wait for the 3D view to show all of it (#394).
         let ws = Workspace()
         ws.regenerate(project, debounce: false)
         let deadline = Date().addingTimeInterval(30)
         while ws.job == nil && Date() < deadline { spin(0.05) }
         log("job ready: \(ws.job != nil)")
+        ws.show(side: side, project: project)
+        ws.rebuildLines(project)
+        let shownScene = ws.viewportScene(project)
+        let expected = ViewportContent(toolpaths: ws.pathLineToolpaths, model: shownScene.heightField != nil || shownScene.rotary?.radial != nil)
+        if side != .a { ws.show(side: .a, project: project) }
+        frameCheckSelfTest(log: log)
+
+        // 1. The whole window (sidebar, viewport, inspector), as the window server composites it.
+        captureWindow(project, side: side, expected: ws.job == nil ? nil : expected, out: out, log: log, spin: spin)
+
+        // 2. The finished simulation through the real Metal renderer.
         if project.isTwoSided { twoSides(project, workspace: ws, side: side, out: out, log: log) }
         ws.startSimulation(project)
         ws.jumpToEnd()
@@ -332,8 +340,14 @@ enum DebugSnapshot {
     /// `scripts/capture-window.sh` takes it. That needs the window opaque, on screen and drawn: it's put all but one
     /// column of points past the screen's right edge, so it's on screen (AppKit doesn't draw a window it thinks is
     /// hidden) without showing, and captured again until the frame passes `frameProblem` (up to a minute).
+    ///
+    /// A real frame isn't enough (#394): a heavy 3D job's window shows the empty stock box until its toolpaths and model
+    /// preview are generated and drawn. So the picture must also be taken after the 3D view has finished a frame that
+    /// shows `expected` (the toolpaths and model snapshot mode's own workspace has for the job, `ViewportDrawLog`);
+    /// otherwise, after the minute, the check fails and says what was missing. nil when the job couldn't be generated.
     @MainActor
-    private static func captureWindow(_ project: Project, side: FlipSide = .a, out: URL, log: (String) -> Void, spin: (Double) -> Void) {
+    private static func captureWindow(_ project: Project, side: FlipSide = .a, expected: ViewportContent?, out: URL,
+                                      log: (String) -> Void, spin: (Double) -> Void) {
         let host = NSHostingView(rootView: ContentView(document: .constant(NativeCAMDocument(project: project)), side: side)
             .environment(ToolLibraryStore.shared))
         let window = OffscreenWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900),
@@ -348,12 +362,20 @@ enum DebugSnapshot {
         log("window created")
         let started = Date()
         spin(2)
+        /// Why the picture taken at `taken` isn't of the job, or nil when it is.
+        func judge(_ image: CGImage?, taken: Date) -> String? {
+            guard let image else { return "the window server gave no picture" }
+            if let problem = frameProblem(image) { return problem }
+            return jobDrawnProblem(expected: expected, drawn: ViewportDrawLog.shared.last, taken: taken)
+        }
+        var taken = Date()
         var image = DebugCapture.image(of: window)
-        var problem = image.map(frameProblem) ?? "the window server gave no picture"
+        var problem = judge(image, taken: taken)
         while problem != nil, image != nil, Date().timeIntervalSince(started) < 60 {
             spin(0.5)
+            taken = Date()
             image = DebugCapture.image(of: window)
-            problem = image.map(frameProblem) ?? "the window server gave no picture"
+            problem = judge(image, taken: taken)
         }
         let waited = String(format: "%.1f", Date().timeIntervalSince(started))
         if let image {
@@ -364,8 +386,37 @@ enum DebugSnapshot {
             try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("window.png"))
         }
         log("window rendered after \(waited) s")
-        log("check \(problem == nil ? "PASS" : "FAIL"): window.png is a real frame\(problem.map { ": \($0)" } ?? "")")
+        if let expected, let drawn = ViewportDrawLog.shared.last?.content {
+            log("window 3D view drew \(drawn.toolpaths) of \(expected.toolpaths) toolpaths"
+                + (expected.model ? ", model \(drawn.model ? "drawn" : "not drawn")" : ""))
+        }
+        log("check \(problem == nil ? "PASS" : "FAIL"): window.png is a real frame of the job\(problem.map { ": \($0)" } ?? "")")
         window.close()
+    }
+
+    /// Why a picture of the window taken at `taken` doesn't show the job (#394), or nil when it does: no frame of the 3D
+    /// view finished before it, or the last one lacked toolpaths or the model `expected` has. nil `expected`: not judged.
+    static func jobDrawnProblem(expected: ViewportContent?, drawn: (content: ViewportContent, at: Date)?, taken: Date) -> String? {
+        guard let expected else { return nil }
+        guard let drawn, drawn.at <= taken else { return "the 3D view hadn't finished a frame" }
+        return drawn.content.missing(expected)
+    }
+
+    /// The window check's own test (#394): a frame of the empty stock box, or of the toolpaths without the model, or one
+    /// finished after the picture, doesn't pass for a job with both; one that shows them does.
+    static func frameCheckSelfTest(log: (String) -> Void) {
+        let job = ViewportContent(toolpaths: 3, model: true)
+        let now = Date()
+        let cases: [(String, (content: ViewportContent, at: Date)?, Bool)] = [
+            ("no frame yet", nil, false),
+            ("the empty stock box", (ViewportContent(), now), false),
+            ("toolpaths without the model", (ViewportContent(toolpaths: 3, model: false), now), false),
+            ("a frame finished after the picture", (job, now.addingTimeInterval(1)), false),
+            ("the whole job", (job, now), true),
+        ]
+        let wrong = cases.filter { (jobDrawnProblem(expected: job, drawn: $0.1, taken: now) == nil) != $0.2 }.map(\.0)
+        log("check \(wrong.isEmpty ? "PASS" : "FAIL"): window.png waits for the job to be drawn"
+            + (wrong.isEmpty ? "" : ": judged wrongly: " + wrong.joined(separator: ", ")))
     }
 
     /// Why a capture of the main window isn't a real frame, or nil when it is: a sidebar or inspector with nothing drawn

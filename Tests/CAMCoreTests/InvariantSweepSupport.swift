@@ -603,14 +603,31 @@ enum InvariantSweep {
 
     /// The line (1-based) each toolpath starts on in a posted file: its marker comment, "Toolpath: NAME  Tool: T1 …"
     /// (Mach4) or "NAME T1" (the other G-code posts). Where names overlap ("Finish" and "Finish 2"), the longest wins.
+    /// Names are matched as the posts write them (`PostComment.cleaned`: a 1/8" bit's name reads "1/8in", #373), and
+    /// the tool number as a whole word right after the name (T1 isn't T10).
     static func toolpathStarts(_ rows: [String], toolpaths: [Toolpath]) -> [(line: Int, name: String)] {
         var starts: [(line: Int, name: String)] = []
         for (n, row) in rows.enumerated() {
-            guard let c = GCodeParser.commentText(row)?.lowercased() else { continue }
-            let hits = toolpaths.filter { c.contains($0.name.lowercased()) && c.contains("t\($0.tool.number)") }
+            guard let text = GCodeParser.commentText(row) else { continue }
+            let c = PostComment.cleaned(text).lowercased()
+            let hits = toolpaths.filter { names(c, toolpath: $0) }
             if let tp = hits.max(by: { $0.name.count < $1.name.count }) { starts.append((n + 1, tp.name)) }
         }
         return starts
+    }
+
+    /// Whether the cleaned, lowercased comment `c` marks the start of `tp`: its name as the post writes it, then its
+    /// tool number ("  Tool: T7 …" on Mach4, " T7" on the other posts).
+    static func names(_ c: String, toolpath tp: Toolpath) -> Bool {
+        let name = PostComment.cleaned(tp.name).lowercased()
+        guard !name.isEmpty else { return false }
+        var from = c.startIndex
+        while let r = c.range(of: name, range: from..<c.endIndex) {
+            let rest = c[r.upperBound...]
+            if rest.range(of: "^\\s+(tool:\\s+)?t\(tp.tool.number)(\\s|$)", options: .regularExpression) != nil { return true }
+            from = c.index(after: r.lowerBound)
+        }
+        return false
     }
 
     // MARK: Gouges

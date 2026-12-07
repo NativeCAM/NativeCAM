@@ -9,7 +9,7 @@ Rotary blank, job time 0:42:16:
 Deviation on a rotary blank, compared on 5 grids (round the blank, face at 0°, face at 90°, face at 180°, face at 270°), tolerance ±0.0040 in:
   Gouge: none beyond tolerance on any grid
 Round the blank:
-  Deviation vs model on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
+  Deviation vs the turned profile on 0.20 mm cells (tolerance ±0.0040 in; gouges narrower than about 0.0157 in may not show, and show no deeper than they are)
     Compared 1115604 cells: 91.4% within tolerance, 8.6% left, 0.0% gouged
     Gouge: none beyond tolerance
     Left: 34 place(s) beyond tolerance; most 0.3000 in at X 9.9798 in A46.2°, 0.715 in²

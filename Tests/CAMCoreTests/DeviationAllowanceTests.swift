@@ -65,16 +65,4 @@ struct DeviationAllowanceTests {
         #expect(abs(beside - (5 + (1 - 0.25).squareRoot())) < 1e-6, "\(beside)")
         #expect(abs(grown.z(at: Vec2(2.9, 5), hint: &hint) - 1) < 1e-9)      // past the allowance: the face's again
     }
-
-    /// A turned profile grown all round: a step from radius 10 to 20 at x = 0 is rounded by the allowance, a flat stretch
-    /// raised by it.
-    @Test func aTurnedProfileIsGrownAllRound() {
-        let step: (Double) -> Double? = { x in abs(x) > 50 ? nil : (x < 0 ? 10 : 20) }
-        #expect(GrownRotaryModel.profileRadius(at: -20, allowance: 1, radius: step) == 11)
-        let near = GrownRotaryModel.profileRadius(at: -0.5, allowance: 1, radius: step) ?? 0
-        #expect(abs(near - (20 + (1 - 0.25).squareRoot())) < 0.05, "\(near)")
-        #expect(GrownRotaryModel.profileRadius(at: 20, allowance: 1, radius: step) == 21)
-        #expect(GrownRotaryModel.profileRadius(at: 60, allowance: 1, radius: step) == nil)
-        #expect(GrownRotaryModel.profileRadius(at: -20, allowance: 0, radius: step) == 10)
-    }
 }

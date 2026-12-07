@@ -104,6 +104,13 @@ final class ViewportRenderer {
 
     var isReady: Bool { pipelines != nil }
 
+    /// What `encode` draws of the job now (#394): the scene's toolpaths once their lines are uploaded, and a model's
+    /// preview once its texture is.
+    var drawnContent: ViewportContent {
+        ViewportContent(toolpaths: lineBuffer == nil ? 0 : scene.toolpathsDrawn,
+                        model: (scene.heightField != nil && heightTexture != nil) || (scene.rotary?.radial != nil && radialTexture != nil))
+    }
+
     // MARK: - Scene diffing
 
     func update(scene new: ViewportScene) {

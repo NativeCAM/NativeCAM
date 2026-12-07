@@ -279,8 +279,8 @@ struct RotaryWrappedDeviationTests {
     // The target is built from the drawing alone, never with the generators' offset, hole or wrap code, so a generator
     // bug isn't in the target too. Each case generates the toolpaths from a wrong copy of the job (what a generator bug
     // would cut) and compares them with the right job's design: a gouge, which is what `--fail-on-gouge` exits 1 on
-    // (`hasGouge`). The command line simulates only a project's own toolpaths (a posted rotary file is #342), so the one
-    // a project can carry, a negative allowance, is also checked end to end below.
+    // (`hasGouge`). A negative allowance, the one a project can carry, is also checked end to end below; a posted
+    // rotary file is compared end to end since #342 (`RotaryReadBackTests`).
 
     /// The raised panel's toolpath offset 0.5 mm too far in, into the part.
     @Test func aToolpathOffsetTooFarInIsAGouge() throws {

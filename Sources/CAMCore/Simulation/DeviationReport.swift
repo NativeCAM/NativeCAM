@@ -25,6 +25,8 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         public var line: Int?
     }
 
+    /// What the stock was compared with, the designs joined by " and ": "model" (or "model + allowance"), "turned
+    /// profile", "rounding", "2.5D design" (#355). A report over several grids joins its sections' with "; ".
     public var against: String
     public var allowance: Double
     public var cellSize: Double
@@ -103,12 +105,22 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         wrappedNotJudged = radial.flatMap { $0.notJudged.isEmpty ? nil : $0.notJudged }
         leadCells = radial.flatMap { $0.leads > 0 ? $0.leads : nil }
         self.face = face
-        switch (target.hasModel, target.against) {
-        case (false, _) where radial != nil:
-            against = radial?.rounding == true ? (target.designCells > 0 ? "rounding and 2.5D design" : "rounding") : "2.5D design"
-        case (false, _): against = "2.5D design"
-        case (true, .model): against = target.designCells > 0 ? "model and 2.5D design" : "model"
-        case (true, .allowance): against = target.designCells > 0 ? "model + allowance and 2.5D design" : "model + allowance"
+        if let radial {
+            // Round the blank, every design compared (#355): a Turned Profile is its own, not a model.
+            var parts: [String] = []
+            if radial.model {
+                if case .allowance = target.against { parts.append("model + allowance") } else { parts.append("model") }
+            }
+            if radial.turned { parts.append("turned profile") }
+            if radial.rounding { parts.append("rounding") }
+            if target.designCells > 0 || parts.isEmpty { parts.append("2.5D design") }
+            against = parts.joined(separator: " and ")
+        } else {
+            switch (target.hasModel, target.against) {
+            case (false, _): against = "2.5D design"
+            case (true, .model): against = target.designCells > 0 ? "model and 2.5D design" : "model"
+            case (true, .allowance): against = target.designCells > 0 ? "model + allowance and 2.5D design" : "model + allowance"
+            }
         }
         allowance = r(target.against.allowance)
         cellSize = r(map.cellSize)
@@ -248,20 +260,30 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         return text
     }
 
+    /// The words for `against` in the summary's first line: each design in full, "model + 0.0200 in allowance", "the
+    /// turned profile", "the rounding's diameter", and 2.5D design alone marked as gouges only.
+    static func describe(against: String, allowance: String) -> String {
+        against.components(separatedBy: "; ").map { section in
+            let parts = section.components(separatedBy: " and ")
+            return parts.map { part in
+                switch part {
+                case "model + allowance": "model + \(allowance) allowance"
+                case "turned profile": "the turned profile"
+                case "rounding": "the rounding's diameter"
+                case "2.5D design" where parts.count == 1: "2.5D design (gouges only)"
+                default: part
+                }
+            }.joined(separator: " and ")
+        }.joined(separator: "; ")
+    }
+
     /// One grid's summary.
     func sectionLines(units u: LengthUnit) -> [String] {
         let d = u == .inch ? 4 : 3
         func len(_ mm: Double) -> String { u.format(mm, decimals: d) }
         func pct(_ n: Int) -> String { String(format: "%.1f%%", compared > 0 ? Double(n) / Double(compared) * 100 : 0) }
         let designCells = self.design ?? 0
-        let design = designCells > 0 ? " and 2.5D design" : ""
-        let target = switch against {
-        case "2.5D design": "2.5D design (gouges only)"
-        case "rounding": "the rounding's diameter"
-        case "rounding and 2.5D design": "the rounding's diameter and 2.5D design"
-        case "model", "model and 2.5D design": "model\(design)"
-        default: "model + \(len(allowance)) \(u.symbol) allowance\(design)"
-        }
+        let target = Self.describe(against: against, allowance: "\(len(allowance)) \(u.symbol)")
         var out = [
             "Deviation vs \(target) on \(String(format: "%.2f", cellSize)) mm cells (tolerance ±\(len(tolerance)) \(u.symbol);"
                 + " gouges narrower than about \(len(narrowest)) \(u.symbol) may not show, and show no deeper than they are)",
@@ -280,6 +302,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
             out.append("  Left: none beyond tolerance")
         }
         if steep > 0 { out.append("  Steep (over \(Int(DeviationMap.steepAngle))°, estimated): \(pct(steep)) of compared cells") }
+        if against.contains("model + allowance") && against.contains("turned profile") {
+            out.append("  A Turned Profile is compared without the allowance: its finish always runs with its roughing, so its stock is finished")
+        }
         if designCells > 0, against != "2.5D design" {
             out.append("  2.5D design (gouges only): \(pct(designCells)) of compared cells, from the job's 2.5D toolpaths")
         }
