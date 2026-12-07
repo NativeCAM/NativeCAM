@@ -79,7 +79,8 @@ public struct ProtectedRegions: Sendable {
             // A profile is checked against the other toolpaths' parts too, for a bit that reaches into one.
             case .profile: true
             case let .pocket(p): p.cornerRelief != nil
-            case let .edgeProfile(p): p.leads != nil
+            // So is an edge profile's bit (#399), and its leads keep clear of them.
+            case .edgeProfile: true
             default: false
             }
         }
