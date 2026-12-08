@@ -77,3 +77,10 @@ The tests also compare the catalog's flutes that follow a model no 3D toolpath c
 `runs-off-end` and `runs-off-edge`): their grooves are a 2.5D target of their own, and clean. The refused job is now the
 catalog's shaped project with only its flutes on, cut with a flat end mill: a bit fluting isn't meant for, with no target.
 - `drill-wider-2d.nativecam`: the sign with its four mounting holes drawn Ø3.2 mm and still drilled with its 1/4" end mill (#381). `post` warns that the bit is wider than the drawn holes, and the map reads the ring past each drawn hole as a gouge through the material, named for the drill; `--fail-on-gouge` exits 1. Used by `DrillWiderThanHoleTests`.
+
+Design conflicts (#404, `DesignConflictTests`):
+
+- `edge-roundover-then-profile-2d.nativecam`: an 80 × 50 mm panel 38 mm thick with a 1-1/2" roundover (the stepped form
+  bit of `projects/edge-profile-v18`), then a correct 3 mm outside profile round it with a 1/4" end mill. The roundover
+  cuts below the profile's part: a gouge, worded as a design conflict naming both, and `--fail-on-gouge` still exits 1.
+  Its wrapped twin is `wrapped/edge-roundover-then-profile`.

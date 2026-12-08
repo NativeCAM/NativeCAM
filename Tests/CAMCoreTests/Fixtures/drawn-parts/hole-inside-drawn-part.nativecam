@@ -1,0 +1,218 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 1,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Edge profiles (format 18)",
+  "notes" : "Saved by format 18 to pin edge profiles.",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "81A83898-A03D-4974-8FAD-62AB72C27268",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 3,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Recess",
+      "shapeIDs" : [
+        "9059562E-0F78-4920-96D0-C4F7E97E3450"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "3B80D673-6133-4089-9E60-19BD7785B0E3",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 6,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "inside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Hole",
+      "shapeIDs" : [
+        "E97C16EE-8399-494E-A7B7-3B45FB34A501"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "5B69EA1A-4368-436F-982B-E8167EF63B9C",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 8,
+          "height" : 50,
+          "width" : 80
+        }
+      },
+      "layer" : "Default",
+      "name" : "Panel",
+      "position" : {
+        "x" : 150,
+        "y" : 60
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "1380D481-8490-42C4-81D4-FB60D110F0FD",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 50,
+          "width" : 30
+        }
+      },
+      "layer" : "Default",
+      "name" : "Part B",
+      "position" : {
+        "x" : 245,
+        "y" : 60
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "9059562E-0F78-4920-96D0-C4F7E97E3450",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 30,
+          "width" : 16
+        }
+      },
+      "layer" : "Default",
+      "name" : "Recess",
+      "position" : {
+        "x" : 245,
+        "y" : 60
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "E97C16EE-8399-494E-A7B7-3B45FB34A501",
+      "kind" : {
+        "circle" : {
+          "radius" : 4
+        }
+      },
+      "layer" : "Default",
+      "name" : "Hole",
+      "position" : {
+        "x" : 235,
+        "y" : 80
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 120,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 38,
+    "width" : 300,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

@@ -533,7 +533,8 @@ struct BitShapeTests {
             let tps = CAMEngine.generate(Self.project([shape], [op])).toolpaths
             let empty = tps.allSatisfy { $0.motions.isEmpty }
             #expect(empty != cuts, "\(kind.label) with \(tool.name)")
-            if let refusal { #expect(tps.contains { $0.warnings.contains(refusal) }) }
+            // An error, so `post` refuses rather than leaving the toolpath out of the file (#401).
+            if let refusal { #expect(tps.contains { $0.errors?.contains(refusal) == true && !$0.warnings.contains(refusal) }) }
         }
         // A dovetail with no neck is refused everywhere, saying what's wrong.
         let bad = CAMOperation(kind: Self.profile(.outside, depth: 5), shapeIDs: [shape.id], tool: Self.dovetail(perSide: 30, diameter: 10, height: 12))

@@ -1,0 +1,7 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The profile is cut at a -0.5 mm allowance on purpose: the deviation map reads it as a gouge (#400).
+warning: Deep profile: Chip load
+warning: Deep profile: Cuts
+warning: Deep profile: The rotary axis turns at most
+warning: Roundover: Cuts
+warning: Roundover: The rotary axis turns at most

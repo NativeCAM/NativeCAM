@@ -14,7 +14,8 @@ import Foundation
 ///   (`FluteSweep`). Nothing may go below it. A flute that follows a 3D model replaces the model's target under its
 ///   groove (`applyModelFlutes`);
 /// - **what it leaves at the material top**: inside an outside profile's part, a band round a hole, a pocket or a groove
-///   (`keepWidth`), and a narrower one round a sloped surface (`slopeKeepWidth`). Nothing there may be cut at all.
+///   (`keepWidth`), and a narrower one round a sloped surface (`slopeKeepWidth`). Nothing there may be cut at all. So is
+///   the whole of a drawn part: a closed shape no toolpath cuts, round a pocket or a V-carve (#403).
 ///
 /// So a profile cut with a negative allowance shows as a gouge along its part's wall, a pocket or hole cut too deep
 /// shows on its floor, and a V-carve, bevel or edge profile cut too deep shows on its slope. Material left standing never
@@ -859,6 +860,11 @@ extension DeviationTarget {
             case .rough3D, .finish3D:
                 continue
             }
+        }
+        // A drawn part (#403): a closed shape no toolpath cuts, round a pocket or a V-carve, is the part they're cut in, so
+        // its top stays outside what they cut, as `post` holds another toolpath's bit to (`ProtectedRegions.drawnParts`).
+        for drawn in ProtectedRegions.drawnParts(project, operations: project.operations.filter(\.enabled), flattenTolerance: flatten) {
+            d.keep += drawn.loops
         }
         return d
     }

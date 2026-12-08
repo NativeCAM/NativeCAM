@@ -187,7 +187,7 @@ struct ChamferCatalogTests {
         let job = CAMEngine.generate(p)
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("needs more of the profile than the bit has") }, "\(tp.warnings)")
+        #expect(tp.errors?.contains { $0.contains("needs more of the profile than the bit has") } == true && job.hasErrors, "\(tp.errors ?? [])")
         let posted = String(decoding: GoldenPostTests.post(p, job.toolpaths), as: UTF8.self)
         #expect(!posted.contains("G01"))
     }
@@ -207,7 +207,8 @@ struct ChamferCatalogTests {
         let job = CAMEngine.generate(p)
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("a dovetail bit") && $0.contains("Profile toolpath") }, "\(tp.warnings)")
+        #expect(tp.errors?.contains { $0.contains("a dovetail bit") && $0.contains("Profile toolpath") } == true && job.hasErrors,
+                "\(tp.errors ?? [])")
         let posted = String(decoding: GoldenPostTests.post(p, job.toolpaths), as: UTF8.self)
         #expect(!posted.contains("G01"))
     }

@@ -525,7 +525,7 @@ public enum CAMEngine {
                 }
                 // The parts along shapes derived from the same 3D model aren't other parts: toolpaths on them all keep clear of
                 // that model, and each is checked against it (#180). Parts along ordinary shapes stay, even in the same toolpath.
-                opContext.protectedRegions = parts?.excluding(op.id, angle: angle).excluding(models: derivedModels[op.id] ?? [])
+                opContext.protectedRegions = parts?.excluding(op.id, angle: angle, shapes: Set(project.shapes(for: op).map(\.id))).excluding(models: derivedModels[op.id] ?? [])
                 // A 3D toolpath that would cut a part free before the tabs of its cut-out hold it leaves strips under
                 // them (#173), or where it can't, stops above them (#155).
                 let decision = holding.decisions[op.id] ?? .none
@@ -1159,8 +1159,9 @@ public enum CAMEngine {
     /// (`CAMOperation.toolRefusal`).
     static func refusal(_ op: CAMOperation, context: GenerationContext) -> Toolpath? {
         guard let why = op.toolRefusal else { return nil }
-        return ToolpathBuilder(stock: context.stock, tool: op.tool, startXY: nil)
-            .build(id: op.id, name: op.name, tool: op.tool, rpm: op.tool.cutting.spindleRPM, warnings: [why])
+        // An error, so `post` refuses rather than leaving the toolpath out of the file (#401).
+        return Toolpath.refused(ToolpathBuilder(stock: context.stock, tool: op.tool, startXY: nil)
+            .build(id: op.id, name: op.name, tool: op.tool, rpm: op.tool.cutting.spindleRPM, warnings: []), why)
     }
 
     /// The operation's own toolpath (the last, after any clearing) with the warning, for Checks, that its passes can't

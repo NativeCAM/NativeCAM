@@ -96,7 +96,7 @@ enum Registration {
             for o in obstacles.outlines where o.bounds.contains(p) && Obstacles.touches(o.loops, p, radius: r) {
                 return "the design (“\(o.name)”)"
             }
-            if let zone = obstacles.zones.first(where: { $0.contains(p) }) { return "the part “\(zone.name)” leaves" }
+            if let zone = obstacles.zones.first(where: { $0.contains(p) }) { return zone.drawn == nil ? "the part “\(zone.name)” leaves" : zone.label }
             if let cut = cuts.first(where: { distancePointSegment(p, $0.a, $0.b) < $0.reach }) { return "where “\(cut.name)” cuts" }
             return nil
         }
@@ -133,7 +133,7 @@ enum Registration {
                 add(.error, "\(place) drills through the design (“\(o.name)”). \(fix)")
             }
             for zone in obstacles.zones where zone.contains(p) {
-                add(.error, "\(place) cuts into the part “\(zone.name)” leaves.")
+                add(.error, "\(place) cuts into \(zone.drawn == nil ? "the part “\(zone.name)” leaves" : zone.label).")
             }
         }
         return issues

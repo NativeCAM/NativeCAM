@@ -358,8 +358,8 @@ enum ProfileGenerator {
                     let gap = min(reachFromWall, toPart)
                     let cut = params.side == .on ? "along" : "round"
                     let reach = params.side == .on ? "reach either side of the line" : "reach from the wall"
-                    errors.append("Refused: the cut \(cut) “\(name)” comes within \(context.length(gap)) of the part “\(zone.name)” "
-                        + "cuts, closer than its \(context.length(reachFromWall)) \(reach), so it cuts into that part. Move them further "
+                    errors.append("Refused: the cut \(cut) “\(name)” comes within \(context.length(gap)) of \(zone.label), "
+                        + "closer than its \(context.length(reachFromWall)) \(reach), so it cuts into that part. Move them further "
                         + "apart, or cut them with a smaller bit.")
                 }
             }

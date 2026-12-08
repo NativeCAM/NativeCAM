@@ -302,6 +302,28 @@ public struct RadialSimulator: Sendable {
         }
     }
 
+    /// Where the tool, its tip `tip` from the axis, meets a cell's ray at angle `phi` from the tool's axis and `dx` along
+    /// it: the distance from the axis it cuts that ray to, nil when the ray passes out of the tool's reach sideways. The
+    /// geometry `stamp` uses (t·cos φ − tip = h(√(dx² + (t·sin φ)²)), two refinements from the flat-bottom answer), with
+    /// `height` the tool's profile height above its tip at a distance from its axis, for `CutAttribution` (#400).
+    static func rayRadius(dx: Double, phi: Double, tip rt: Double, toolRadius R: Double, flat: Bool,
+                          height: (Double) -> Double) -> Double? {
+        let c = cos(phi), s = abs(sin(phi))
+        guard c > 0.05 else { return nil }
+        let dx2 = dx * dx, R2 = R * R
+        guard dx2 <= R2 else { return nil }
+        var t = rt / c
+        if !flat {
+            for _ in 0..<2 {
+                let l2 = dx2 + t * t * s * s
+                guard l2 <= R2 else { break }
+                t = (rt + height(l2.squareRoot())) / c
+            }
+        }
+        guard dx2 + t * t * s * s <= R2 + 1e-9 else { return nil }
+        return t
+    }
+
     private mutating func checkRapid(from a: Vec3, to b: Vec3, tool: Tool) {
         let p = polar(a), q = polar(b)
         if p.r >= outer && q.r >= outer { return }

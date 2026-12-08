@@ -68,6 +68,9 @@ public struct DeviationTarget: Sendable {
     public let slopeFloor: Double
     /// On a rotary job (#250), how the unrolled cells map back onto the blank; nil on a flat job.
     public var radial: Radial? = nil
+    /// The project whose 2.5D design this is, for telling a design conflict from a gouge (#404, `DesignConflicts`); nil
+    /// on an indexed face.
+    public var designProject: Project? = nil
 
     @inlinable public func index(_ c: Int, _ r: Int) -> Int { r * columns + c }
     public func center(_ c: Int, _ r: Int) -> Vec2 { Vec2(origin.x + Double(c) * cellSize, origin.y + Double(r) * cellSize) }
@@ -324,10 +327,12 @@ public struct DeviationTarget: Sendable {
             + applyModelFlutes(design, surface: surface, stock: stockRect, floor: floor, z: &z, kind: &kind, cosine: &cosine)
         // Nothing compared at all is a refusal, never a clean result.
         guard kind.contains(where: { $0 != .none }) else { throw Refusal.nothing }
-        return DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
-                               against: against, excludedCut: excluded, designCells: designCells,
-                               hasModel: !ops.isEmpty || !derivedModels.isEmpty,
-                               tools: ops.map(\.tool), slopeFloor: designCells > 0 ? design.slopeFloor : 0)
+        var target = DeviationTarget(columns: cols, rows: rws, cellSize: cell, origin: grid.origin, z: z, cosine: cosine, kind: kind,
+                                     against: against, excludedCut: excluded, designCells: designCells,
+                                     hasModel: !ops.isEmpty || !derivedModels.isEmpty,
+                                     tools: ops.map(\.tool), slopeFloor: designCells > 0 ? design.slopeFloor : 0)
+        if designCells > 0 { target.designProject = project }
+        return target
     }
 
     /// Z-buffers one triangle like `SurfaceGrid.rasterizeTriangle`, keeping the winning triangle's slope per cell.

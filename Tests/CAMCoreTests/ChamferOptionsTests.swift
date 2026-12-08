@@ -297,7 +297,7 @@ struct ChamferOptionsTests {
         let job = Self.job([shape], [Self.chamfer(ChamferParams(side: .inside, edge: .bottom, width: 0.3.inch), [shape], tool: Self.roundover)])
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("needs more of the profile than the bit has") }, "\(tp.warnings)")
+        #expect(tp.errors?.contains { $0.contains("needs more of the profile than the bit has") } == true, "\(tp.warnings)")
     }
 
     /// Dovetails, form bits that undercut and end mills are refused, each saying why; form bits that only widen going up
@@ -313,16 +313,18 @@ struct ChamferOptionsTests {
         #expect(kind.refusal(for: EdgeProfileTests.cove) == nil)
         let shape = Fixture.rect(40, 40, at: Vec2(100, 75))
         let flat = Self.job([shape], [Self.chamfer(ChamferParams(), [shape], tool: Fixture.endMill)])
-        #expect(flat.toolpaths.first?.warnings.contains { $0.contains("form bit") } == true)
+        #expect(flat.toolpaths.first?.errors?.contains { $0.contains("form bit") } == true)
+        #expect(flat.hasErrors)
     }
 
-    /// A form bit can't rise on both sides of one vector.
+    /// A form bit can't rise on both sides of one vector: an error, so `post` refuses rather than leaving it out (#401).
     @Test func aBottomEdgeRoundNoseChamferOnBothSidesIsRefused() throws {
         let shape = Fixture.rect(40, 40, at: Vec2(100, 75))
         let job = Self.job([shape], [Self.chamfer(ChamferParams(side: .both, edge: .bottom, width: 3), [shape], tool: Self.roundover)])
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("both sides of one vector") })
+        #expect(tp.errors?.contains { $0.contains("both sides of one vector") } == true && job.hasErrors)
+        #expect(!tp.warnings.contains { $0.contains("both sides of one vector") })
     }
 
     /// One pass, unless the router-bit chart's cross-section rule asks for more: a 1" roundover's whole profile on a

@@ -303,7 +303,8 @@ struct EdgeProfileTests {
             #expect(op.toolRefusal?.contains(why) == true, "\(tool.name): \(op.toolRefusal ?? "accepted")")
             let tp = try #require(CAMEngine.generate(Self.project(shapes: [board], ops: [op])).toolpaths.first)
             #expect(tp.motions.isEmpty)
-            #expect(tp.warnings.contains { $0.contains(why) })
+            // An error (#401), so `post` refuses rather than leaving the toolpath out.
+            #expect(tp.errors?.contains { $0.contains(why) } == true)
         }
         for tool in [Self.roundover, Self.cove, Self.ogee] {
             #expect(Self.edge(tool: tool, shapes: [board.id]).toolRefusal == nil)
