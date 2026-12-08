@@ -344,16 +344,7 @@ func postSubset(_ project: Project, job: JobResult, airCut: Double?) {
         // Toolpaths by number in the run order (from 1), id or name, separated by commas.
         var ids = Set<UUID>()
         for item in option("--toolpaths", in: args)!.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) {
-            if let n = Int(item) {
-                guard n >= 1, n <= project.operations.count else { fail("The project has \(project.operations.count) toolpaths; there's no \(n)") }
-                ids.insert(project.operations[n - 1].id)
-            } else if let op = project.operations.first(where: { $0.id.uuidString.caseInsensitiveCompare(item) == .orderedSame }) {
-                ids.insert(op.id)
-            } else {
-                let named = project.operations.filter { $0.name == item }
-                guard named.count == 1 else { fail(named.isEmpty ? "No toolpath “\(item)”" : "\(named.count) toolpaths are called “\(item)”: give its number") }
-                ids.insert(named[0].id)
-            }
+            do { ids.insert(project.operations[try project.operationIndex(matching: item)].id) } catch { fail(error.localizedDescription) }
         }
         request = .toolpaths(ids, in: project)
         nameSuffix = " - " + (ids.count == 1 ? project.operations.first { ids.contains($0.id) }!.name : "selected")

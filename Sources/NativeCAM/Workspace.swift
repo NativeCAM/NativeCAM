@@ -49,6 +49,8 @@ final class Workspace {
     /// A short note over the canvas, such as why a drag left a shape where it was (#364); it clears itself.
     private(set) var canvasNotice: String?
     private var canvasNoticeTask: Task<Void, Never>?
+    /// How long a canvas notice stays up; nil keeps it until the next one (snapshot mode, so a capture can't miss it).
+    var canvasNoticeSeconds: Double? = 4
     /// File ▸ Export Restart… or Restart Here…: the restart sheet, preset to a point.
     var restartPreset: RestartPreset?
     /// Export Group… or Export Selected Toolpaths…, waiting for the window to run it.
@@ -1247,8 +1249,9 @@ extension Workspace {
     func showCanvasNotice(_ message: String) {
         canvasNotice = message
         canvasNoticeTask?.cancel()
+        guard let seconds = canvasNoticeSeconds else { return }
         canvasNoticeTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.canvasNotice = nil
         }

@@ -264,6 +264,9 @@ public struct SimulationTimeline: Sendable {
         /// Set on a step that turns the blank from one A angle to the next, with the tool waiting at safe Z over the
         /// next cut; its motion is a dwell there.
         public var turn: Turn?
+        /// The motion's number in the job, from 1, counting every toolpath's motions in run order (#363); nil for the
+        /// timeline's own turns of the blank and pauses between toolpaths, which aren't moves.
+        public var move: Int?
     }
 
     /// A turn of the rotary axis between toolpaths, in degrees as the post writes them (so 270 to 0 turns back
@@ -303,6 +306,7 @@ public struct SimulationTimeline: Sendable {
         var a = 0.0
         // Whether the blank has been turned yet: until then the post writes the first angle as it is.
         var turned = false
+        var moves = 0
         func turnSeconds(to angle: Double) -> Double {
             // The post writes A to a thousandth of a degree, so a wrapped toolpath that ends on a whole turn is there.
             guard let speed = turnSpeed, abs(angle - a) > 1e-6 else { return 0 }
@@ -344,7 +348,8 @@ public struct SimulationTimeline: Sendable {
                 }
                 if let dur = estimate?.motionSeconds, i < dur.count, k < dur[i].count { d = dur[i][k] }
                 k += 1
-                var step = Step(toolpathIndex: i, start: s, motion: m, startTime: t, duration: d, angle: a)
+                moves += 1
+                var step = Step(toolpathIndex: i, start: s, motion: m, startTime: t, duration: d, angle: a, move: moves)
                 if wrapped != nil, m.kind != .dwell {
                     a = angle(m.end) + offset
                     step.endAngle = a

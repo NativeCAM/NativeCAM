@@ -155,8 +155,7 @@ struct AppCommands: Commands {
                 .help("Arrange the selected parts (or every part) on the sheet to use as little of it as possible")
             Button("2.5D from 3D Model…") { actions?.fromModel() }
                 .disabled(!(actions?.canFromModel ?? false))
-                .help(actions?.fromModelUnavailable
-                      ?? "Make vectors that follow the selected flat 3D model (its outline, floors, holes and slices) and toolpaths on them")
+                .help(actions?.fromModelUnavailable ?? WorkspaceActions.fromModelHelp)
             Divider()
             Button("Save Toolpaths as Template…") { actions?.saveTemplate() }
                 .disabled(!(actions?.hasToolpaths ?? false))
@@ -236,6 +235,8 @@ struct WorkspaceActions {
     var canFromModel: Bool
     /// Why 2.5D from 3D Model… is off, for its help; nil when it's on.
     var fromModelUnavailable: String?
+    /// 2.5D from 3D Model…'s help when it's on.
+    static let fromModelHelp = "Make vectors that follow the selected flat 3D model (its outline, floors, holes and slices) and toolpaths on them"
     var saveTemplate: () -> Void
     var applyTemplate: (URL) -> Void
     var chooseTemplate: () -> Void
