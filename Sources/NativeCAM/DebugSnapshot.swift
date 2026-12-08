@@ -51,6 +51,13 @@ import simd
 /// side's canvas from above (side-a-top.png, side-b-top.png) with the registration holes and the rulers, logs where the
 /// holes are, and writes the setup sheet (setup-sheet.html).
 ///
+/// For tutorial screenshots it can also put the window in a state, each drawn to its own PNG (see `windowHooks`):
+/// `-NativeCAMSnapshotSelect <n|name>` selects a toolpath (window-selected.png, #384); `-NativeCAMSnapshotSimProgress
+/// <0.4|40%|move:N>` pauses the simulation part way (window-sim.png, sim-progress-iso.png, sim-progress-top.png, #363);
+/// `-NativeCAMSnapshotCanvasNotice YES` shows the note a refused drag of a derived shape gives
+/// (window-canvas-notice.png, #370); and `-NativeCAMSnapshotFromModelMenu YES` draws 2.5D from 3D Model… greyed out with
+/// each reason (from-model-menu-*.png, #370).
+///
 /// With `-NativeCAMSnapshotLaunch YES` it draws the launch window, shown when the app opens with no project, with the
 /// snapshot project as its one recent project (launch-window.png) and with none (launch-window-empty.png).
 enum DebugSnapshot {
@@ -136,10 +143,33 @@ enum DebugSnapshot {
 
         // 1. The whole window (sidebar, viewport, inspector), as the window server composites it.
         captureWindow(project, side: side, expected: ws.job == nil ? nil : expected, out: out, log: log, spin: spin)
+        // The window put in a state for a tutorial (#363, #370, #384), each to its own PNG; see DebugSnapshotHooks.
+        windowHooks(project, side: side, out: out, log: log, spin: spin)
 
         // 2. The finished simulation through the real Metal renderer.
         if project.isTwoSided { twoSides(project, workspace: ws, side: side, out: out, log: log) }
         ws.startSimulation(project)
+        // Part way through, with -NativeCAMSnapshotSimProgress (#363): sim-progress-iso.png and sim-progress-top.png.
+        if let text = UserDefaults.standard.string(forKey: "NativeCAMSnapshotSimProgress"), let point = SimulationTimeline.Point(text),
+           let timeline = ws.session?.timeline {
+            do {
+                let t = try timeline.time(at: point)
+                ws.isPlaying = false
+                ws.seek(to: t)
+                // The last move finished by then (a pause between toolpaths isn't one), and the toolpath under way.
+                let i = timeline.stepIndex(at: t)
+                let move = i.flatMap { timeline.steps[...$0].last(where: { $0.move != nil && $0.startTime + $0.duration <= t + 1e-9 })?.move } ?? 0
+                let name = i.map { timeline.toolpaths[timeline.steps[$0].toolpathIndex].name } ?? "?"
+                log("sim progress: \(duration(t)) of \(duration(timeline.duration)), move \(move) of \(timeline.moveCount), in \(name)")
+                for preset in [ViewPreset.iso, .top] {
+                    if let img = ViewportRenderer.snapshot(scene: ws.viewportScene(project), width: 1600, height: 1000, preset: preset) {
+                        write(img, to: out.appendingPathComponent("sim-progress-\(preset.rawValue).png"))
+                    }
+                }
+            } catch {
+                log("check FAIL: -NativeCAMSnapshotSimProgress \(text): \(error.localizedDescription)")
+            }
+        }
         ws.jumpToEnd()
         let scene = ws.viewportScene(project)
         for preset in [ViewPreset.iso, .top] {
@@ -329,7 +359,7 @@ enum DebugSnapshot {
     }
 
     /// A window AppKit leaves where it's put, even almost entirely off the screen.
-    private final class OffscreenWindow: NSWindow {
+    class OffscreenWindow: NSWindow {
         override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     }
 
@@ -985,7 +1015,7 @@ enum DebugSnapshot {
         render(ExportChecksView(review: blocked, what: what) { _ in }, size: ExportChecksView.size, out: out, name: "export-checks-blocked.png", spin: spin)
     }
 
-    private static func write(_ image: CGImage, to url: URL) {
+    static func write(_ image: CGImage, to url: URL) {
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(dest, image, nil)
         CGImageDestinationFinalize(dest)

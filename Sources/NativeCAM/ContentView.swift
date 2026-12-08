@@ -21,10 +21,12 @@ struct ContentView: View {
 
     private var project: Project { document.project }
 
-    /// `side`: the side of a two-sided job the canvas starts on (snapshot mode draws side B).
-    init(document: Binding<NativeCAMDocument>, side: FlipSide = .a) {
+    /// `side`: the side of a two-sided job the canvas starts on (snapshot mode draws side B). `workspace`: the window's
+    /// workspace, when snapshot mode needs to put the window in a state (a selection, a simulation part way, a canvas
+    /// notice) once it has drawn; a new one otherwise.
+    init(document: Binding<NativeCAMDocument>, side: FlipSide = .a, workspace: Workspace? = nil) {
         _document = document
-        let ws = Workspace()
+        let ws = workspace ?? Workspace()
         ws.show(side: side, project: document.wrappedValue.project)
         _workspace = State(initialValue: ws)
         let canvas = CanvasController(project: document.project, workspace: ws)
