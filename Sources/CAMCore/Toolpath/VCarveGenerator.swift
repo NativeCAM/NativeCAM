@@ -38,9 +38,10 @@ enum VCarveGenerator {
         // Below the start depth the bit reaches only as far as its cone is tall (measured from the material top).
         let reach = maxDepthByTool - start
         if reach <= 1e-6 {
-            warnings.append("The start depth is deeper than the bit's cutting length, so it can't carve from there.")
+            // An error, so `post` refuses rather than leaving the carve out of the file (#401).
             let b = ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)
-            return [b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)]
+            return [Toolpath.refused(b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings),
+                                     "The start depth is deeper than the bit's cutting length, so it can't carve from there.")]
         }
         let depthCap = min(flatDepth ?? .infinity, reach)
         let rCap = tip + depthCap * t

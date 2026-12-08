@@ -1,4 +1,7 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-warning: Dovetail: 'Dovetail' has no dovetail angle: use an end mill. Fix it in the Tool Library.
-warning: Flute: 'Tapered ball''s taper
-warning: Profile: 'Tapered ball''s taper
+error: Dovetail: 'Dovetail' has no dovetail angle: use an end mill. Fix it in the Tool Library.
+error: Flute: 'Tapered ball''s taper
+error: Profile: 'Tapered ball''s taper
+warning: Dovetail: Toolpath is empty.
+warning: Flute: Toolpath is empty.
+warning: Profile: Toolpath is empty.

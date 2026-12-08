@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# B is a drawn part (#403): its recess is pocketed inside it, and the roundover's bit reaches its outline.
+error: Roundover: Refused: the edge profile round

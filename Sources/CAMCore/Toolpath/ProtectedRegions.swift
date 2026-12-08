@@ -36,6 +36,10 @@ public struct ProtectedRegions: Sendable {
         var faces: Set<Double>?
         var band: [Polyline]
         var bounds: Rect2
+        /// For a drawn part (#403, `drawnParts`): the drawn shape's name, and every shape inside it. A toolpath on any of
+        /// those cuts inside the part by design, so the part isn't another toolpath's to it.
+        var drawn: String? = nil
+        var encloses: Set<UUID> = []
     }
 
     /// Where a tool's centre would cut into another toolpath's part.
@@ -46,6 +50,14 @@ public struct ProtectedRegions: Sendable {
         var bounds: [Rect2]
         /// The shapes that toolpath cuts.
         var shapeIDs: Set<UUID> = []
+        /// A drawn part's shape name (#403): no toolpath cuts it, `name` cuts inside it.
+        var drawn: String? = nil
+
+        /// How messages name the part: "the part “Recess” cuts", or for a drawn part "the part “Part B” drawn round what
+        /// “Recess” cuts".
+        public var label: String {
+            drawn.map { "the part “\($0)” drawn round what “\(name)” cuts" } ?? "the part “\(name)” cuts"
+        }
 
         func contains(_ p: Vec2) -> Bool {
             for (i, region) in regions.enumerated() where bounds[i].contains(p) && region.contains(p) { return true }
@@ -79,8 +91,8 @@ public struct ProtectedRegions: Sendable {
             // A profile is checked against the other toolpaths' parts too, for a bit that reaches into one.
             case .profile: true
             case let .pocket(p): p.cornerRelief != nil
-            // So is an edge profile's bit (#399), and its leads keep clear of them.
-            case .edgeProfile: true
+            // So is an edge profile's bit (#399), and its leads keep clear of them, and a chamfer's bit (#405).
+            case .edgeProfile, .chamfer: true
             default: false
             }
         }
@@ -150,6 +162,84 @@ public struct ProtectedRegions: Sendable {
             }
             return made
         }.flatMap { $0 }
+        // Drawn parts (#403): a closed shape no toolpath cuts, round a pocket or a V-carve, is the part they're cut in.
+        for drawn in Self.drawnParts(project, operations: project.operations, flattenTolerance: flattenTolerance) {
+            let raw = Clipper.difference(drawn.loops, minus: Clipper.offset(drawn.loops, delta: -Self.bandWidth, arcTolerance: arcTolerance))
+            let band = Clipper.intersection(raw, [clipLoop])
+            guard !band.isEmpty, let first = drawn.carvers.first else { continue }
+            let faces: Set<Double>? = indexed
+                ? Set(drawn.carvers.flatMap { $0.rotaryAngles.map(RotaryIndex.normalized) }) : nil
+            parts.append(Part(operation: first.id, name: first.name, shapeIDs: drawn.encloses, faces: faces, band: band,
+                              bounds: band.bounds, drawn: drawn.shape.name, encloses: drawn.encloses))
+        }
+    }
+
+    /// A drawn part (#403): a closed shape that no toolpath in `operations` cuts, with a pocket or V-carve (`carvers`) cut
+    /// inside it. The material it outlines must stay, outside what those cut, as a cut-out part's must: the shape is what
+    /// the user drew as the part, though nothing cuts it out (yet). Each pocket's or V-carve's shapes count for the
+    /// innermost such shape only. Not one round shapes that another toolpath cuts as a part (an outside profile, an edge
+    /// profile or a prism), which outlines a sheet or a border, not a part.
+    struct DrawnPart {
+        var shape: DesignShape
+        var loops: [Polyline]
+        var carvers: [CAMOperation]
+        /// Every shape inside it, its own included.
+        var encloses: Set<UUID>
+    }
+
+    static func drawnParts(_ project: Project, operations: [CAMOperation], flattenTolerance: Double) -> [DrawnPart] {
+        let cut = Set(operations.flatMap { op in project.shapes(for: op).map(\.id) })
+        // The candidates: closed, drawn, uncut, not a keep-out.
+        var candidates: [(shape: DesignShape, regions: [Region], loops: [Polyline], bounds: Rect2, area: Double)] = []
+        for shape in project.shapes where !shape.isKeepOut && !cut.contains(shape.id) {
+            let lines = shape.polylines(tolerance: flattenTolerance)
+            guard !lines.isEmpty, lines.allSatisfy({ $0.isClosed && $0.count >= 3 }) else { continue }
+            let regions = Region.build(from: lines, fill: .evenOdd)
+            guard !regions.isEmpty else { continue }
+            let loops = regions.flatMap(\.loops)
+            let area = regions.reduce(0) { $0 + abs($1.outer.area) }
+            candidates.append((shape, regions, loops, loops.bounds, area))
+        }
+        guard !candidates.isEmpty else { return [] }
+        func points(_ shape: DesignShape) -> [Vec2] { shape.polylines(tolerance: flattenTolerance).flatMap(\.points) }
+        func inside(_ pts: [Vec2], _ k: Int) -> Bool {
+            let c = candidates[k]
+            return !pts.isEmpty && pts.allSatisfy { p in c.bounds.contains(p) && c.regions.contains { $0.contains(p) } }
+        }
+        func innermost(_ shape: DesignShape) -> Int? {
+            let pts = points(shape)
+            return candidates.indices.filter { candidates[$0].shape.id != shape.id && inside(pts, $0) }
+                .min { candidates[$0].area < candidates[$1].area }
+        }
+        var carvers: [Int: [CAMOperation]] = [:]
+        for op in operations {
+            switch op.kind {
+            case .pocket: break
+            case let .vcarve(p) where p.inlay?.role != .plug: break
+            default: continue
+            }
+            for shape in project.shapes(for: op) where !shape.isKeepOut {
+                if let k = innermost(shape), !(carvers[k] ?? []).contains(where: { $0.id == op.id }) { carvers[k, default: []].append(op) }
+            }
+        }
+        // Shapes cut as parts: their outline is a sheet's or a border's, not a part's.
+        let partShapes: [DesignShape] = operations.flatMap { op -> [DesignShape] in
+            switch op.kind {
+            case let .profile(p) where p.side == .outside: project.shapes(for: op)
+            case .edgeProfile, .prism: project.shapes(for: op)
+            default: []
+            }
+        }.filter { !$0.isKeepOut }
+        var out: [DrawnPart] = []
+        for (k, ops) in carvers.sorted(by: { $0.key < $1.key }) {
+            guard !partShapes.contains(where: { inside(points($0), k) }) else { continue }
+            var encloses: Set<UUID> = [candidates[k].shape.id]
+            for shape in project.shapes where !shape.isKeepOut && shape.id != candidates[k].shape.id && inside(points(shape), k) {
+                encloses.insert(shape.id)
+            }
+            out.append(DrawnPart(shape: candidates[k].shape, loops: candidates[k].loops, carvers: ops, encloses: encloses))
+        }
+        return out
     }
 
     /// How far a toolpath's band can lie from its drawn walls, apart from the band's own width: its allowance, and for a
@@ -171,10 +261,12 @@ public struct ProtectedRegions: Sendable {
         models.isEmpty ? self : ProtectedRegions(parts: parts.filter { $0.model.map { !models.contains($0) } ?? true })
     }
 
-    func excluding(_ operation: UUID, angle: Double?) -> ProtectedRegions {
+    /// `shapes`: the asking toolpath's; a drawn part round any of them is the one it cuts in (#403), not another's.
+    func excluding(_ operation: UUID, angle: Double?, shapes: Set<UUID> = []) -> ProtectedRegions {
         let face = angle.map(RotaryIndex.normalized)
         return ProtectedRegions(parts: parts.filter { part in
             part.operation != operation && (face == nil || part.faces.map { $0.contains(face!) } ?? true)
+                && (part.drawn == nil || part.encloses.isDisjoint(with: shapes))
         })
     }
 
@@ -197,7 +289,8 @@ public struct ProtectedRegions: Sendable {
             guard !band.isEmpty else { continue }
             let regions = Region.nest(Clipper.offset(band, delta: max(0.01, r - Self.tolerance), arcTolerance: arcTolerance))
             guard !regions.isEmpty else { continue }
-            out.append(Zone(name: part.name, regions: regions, bounds: regions.map { $0.bounds.insetBy(-0.01) }, shapeIDs: part.shapeIDs))
+            out.append(Zone(name: part.name, regions: regions, bounds: regions.map { $0.bounds.insetBy(-0.01) }, shapeIDs: part.shapeIDs,
+                            drawn: part.drawn))
         }
         return out
     }

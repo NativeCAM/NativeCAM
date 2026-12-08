@@ -499,8 +499,9 @@ enum Model3DGenerator {
             if b.motions.isEmpty { warnings.append("No finishing passes fit inside the boundary.") }
         case .pencil:
             guard tool.shape == .ballNose || tool.shape == .taperedBallNose else {
-                warnings.append("Pencil cleanup needs a ball-nose bit; '\(tool.name)' isn't one.")
-                return b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings)
+                // An error, so `post` refuses rather than leaving the cleanup out of the file (#401).
+                return Toolpath.refused(b.build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings),
+                                        "Pencil cleanup needs a ball-nose bit; '\(tool.name)' isn't one.")
             }
             pencil(f.buildMap(), f, &b, warnings: &warnings)
         case .constantScallop, .spiral, .radial:

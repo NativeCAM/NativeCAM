@@ -60,8 +60,9 @@ struct EdgeProfilePartsTests {
 
     static let cases: [(name: String, gap: Double, wrapped: Bool, cutOutB: Bool, refused: Bool, part: String)] = [
         ("roundover-into-part-10", 10, false, false, true, "Recess"),
-        // B drawn but cut by no toolpath isn't a part; cut out by its own profile, it is.
-        ("roundover-past-uncut-part-20", 20, false, false, false, ""),
+        // B drawn but cut by no toolpath is still the part its recess is pocketed in (#403): the bit reaches its outline,
+        // though not the recess. Cut out by its own profile, it's that profile's part.
+        ("roundover-past-uncut-part-20", 20, false, false, true, "Part B"),
         ("roundover-into-cut-out-part-20", 20, false, true, true, "Cut out B"),
         ("roundover-clear-of-part-40", 40, false, false, false, ""),
         ("roundover-into-part-10-wrapped", 10, true, false, true, "Recess"),

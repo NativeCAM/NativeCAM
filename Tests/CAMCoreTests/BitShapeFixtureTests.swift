@@ -161,9 +161,10 @@ struct BitShapeFixtureTests {
         }
         let job = CAMEngine.generate(p)
         #expect(job.toolpaths.allSatisfy { $0.motions.isEmpty })
-        let warnings = job.toolpaths.flatMap(\.warnings)
-        #expect(warnings.filter { $0.contains("outside 0.1–45°") }.count == 2)
-        #expect(warnings.contains { $0.contains("no dovetail angle") })
+        // Errors (#401), so `post` refuses rather than leaving the toolpaths out.
+        let errors = job.toolpaths.flatMap { $0.errors ?? [] }
+        #expect(errors.filter { $0.contains("outside 0.1–45°") }.count == 2)
+        #expect(errors.contains { $0.contains("no dovetail angle") } && job.hasErrors)
     }
 
     /// A custom profile whose heights go down isn't a bit: refused, saying how to list the points.
@@ -180,7 +181,7 @@ struct BitShapeFixtureTests {
         let job = CAMEngine.generate(p)
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("heights go down") })
+        #expect(tp.errors?.contains { $0.contains("heights go down") } == true && job.hasErrors)
     }
 
     /// A custom profile that narrows going up (not monotonic in radius) is cut like a dovetail: one pass at full depth,

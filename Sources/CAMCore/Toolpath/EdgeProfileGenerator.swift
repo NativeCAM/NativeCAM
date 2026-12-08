@@ -255,9 +255,9 @@ enum EdgeProfileGenerator {
         }
         let plan = params.plan(tool: tool, thickness: context.stock.thickness)
         if plan.passes.isEmpty {
-            warnings.append("Stood \(context.length(params.offset)) off the edge, \(bitName) doesn't reach it at "
+            // An error, so `post` refuses rather than leaving the edge profile out of the file (#401).
+            return Toolpath.refused(empty(), "Stood \(context.length(params.offset)) off the edge, \(bitName) doesn't reach it at "
                 + "\(context.length(plan.depth)) deep: there's no profile to cut. Make the offset smaller or the profile deeper.")
-            return empty()
         }
         let polys = shapes.flatMap { $0.polylines(tolerance: context.flattenTolerance) }
         let closed = polys.filter { $0.isClosed && $0.count >= 3 }
@@ -386,7 +386,7 @@ enum EdgeProfileGenerator {
                         return zone.contains(q) ? max(0, grow - d) : grow + d
                     }.min() ?? grow
                     let gap = context.length(min(reachFromEdge, toPart)), reach = context.length(reachFromEdge)
-                    errors.append("Refused: the edge profile round “\(name)” comes within \(gap) of the part “\(zone.name)” cuts, "
+                    errors.append("Refused: the edge profile round “\(name)” comes within \(gap) of \(zone.label), "
                         + "closer than \(bitName) reaches from the edge at the top (\(reach)), so it cuts into that part. Move them "
                         + "further apart, or profile the edge with a smaller bit.")
                 }

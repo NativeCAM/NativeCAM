@@ -180,7 +180,7 @@ struct EdgeProfileCatalogTests {
         #expect(!job.hasErrors)
     }
 
-    /// A dovetail on an edge profile: refused, saying why, and nothing is posted for it.
+    /// A dovetail on an edge profile: refused with an error, saying why, and nothing is posted for it.
     @Test func dovetailIsRefused() throws {
         let p = try Self.edgeCase("dovetail-refused") {
             let board = EdgeProfileTests.board(Self.id(25))
@@ -193,7 +193,9 @@ struct EdgeProfileCatalogTests {
         let job = CAMEngine.generate(p)
         let tp = try #require(job.toolpaths.first)
         #expect(tp.motions.isEmpty)
-        #expect(tp.warnings.contains { $0.contains("a dovetail bit") && $0.contains("Profile toolpath") }, "\(tp.warnings)")
+        // An error (#401): `post` refuses the job rather than writing it without the edge profile.
+        #expect(tp.errors?.contains { $0.contains("a dovetail bit") && $0.contains("Profile toolpath") } == true && job.hasErrors,
+                "\(tp.errors ?? [])")
         let posted = String(decoding: GoldenPostTests.post(p, job.toolpaths), as: UTF8.self)
         #expect(!posted.contains("G01"))
     }

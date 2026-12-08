@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Cut out panel: Chip load
+warning: Cut out panel: The rotary axis turns at most
+warning: Roundover: Cuts
+warning: Roundover: The rotary axis turns at most

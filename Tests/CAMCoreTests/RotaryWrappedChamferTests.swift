@@ -147,7 +147,8 @@ struct RotaryWrappedChamferTests {
     }
 
     /// A form-bit chamfer on both sides of a bottom edge: the generator refuses it (a form bit can't rise on both sides
-    /// of one vector), so it cuts nothing, and its tip paths are empty. Nothing is left out or named.
+    /// of one vector), so it cuts nothing, and its tip paths are empty. Nothing is left out or named. The refusal is an
+    /// error (#401): `post` refuses the job rather than writing it without the chamfer.
     @Test func aFormChamferOnBothSidesOfABottomEdgeCutsNothing() throws {
         let cove = try Self.formTool("chamfer-v19", "Cove chamfer")
         let p = try W.fixture("chamfer-form-bottom-both") {
@@ -163,7 +164,8 @@ struct RotaryWrappedChamferTests {
         #expect(DeviationTarget.chamferTipPaths(ChamferParams(side: .both, edge: .bottom, width: 3), tool: cove, area: square).isEmpty)
         let job = CAMEngine.generate(p)
         #expect(job.toolpaths.first { $0.name == "Cove both" }?.isEmpty ?? true)
-        #expect(job.issues.contains { $0.message.contains("can't rise on both sides of one vector") }, "\(job.issues)")
+        #expect(job.issues.contains { $0.severity == .error && $0.message.contains("can't rise on both sides of one vector") },
+                "\(job.issues)")
         let c = try RotaryDeviationTests.compare(p)
         #expect(c.summary.gouges.isEmpty && c.target.excludedCut == 0 && c.report.wrappedNotJudged == nil,
                 "\(c.report.lines(units: .mm))")

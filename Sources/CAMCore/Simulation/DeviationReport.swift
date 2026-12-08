@@ -23,6 +23,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         public var toolpath: String?
         public var move: Int?
         public var line: Int?
+        /// A design conflict (#404): the other toolpath whose design `toolpath`, cutting to its own design, goes below
+        /// here. Still a gouge. nil (left out) otherwise.
+        public var conflict: String? = nil
     }
 
     /// What the stock was compared with, the designs joined by " and ": "model" (or "model + allowance"), "turned
@@ -95,11 +98,20 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         let attribution = CutAttribution(toolpaths: toolpaths, lines: lines,
                                          wrap: radial.map { ($0.centerY, 2 * .pi * $0.radius) })
         func r(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
+        // Built only when a gouge is attributed to a toolpath (#404).
+        var conflicts: DesignConflicts?
+        let slack = max(map.tolerance, toleranceFloor, map.cellSize)
         func spot(_ p: DeviationMap.Spot) -> Spot {
             let hit = attribution.deepest(at: p.point)
-            return Spot(kind: p.gouge ? "gouge" : "left", x: r(radial?.along(p.point.x) ?? p.point.x), y: r(p.point.y),
-                        a: radial.map { r($0.degrees(atY: p.point.y)) }, face: face, deviation: r(p.value), area: r(p.area),
-                        cells: p.cells, steep: p.steep, toolpath: hit.map { toolpaths[$0.toolpath].name }, move: hit?.move, line: hit?.line)
+            var out = Spot(kind: p.gouge ? "gouge" : "left", x: r(radial?.along(p.point.x) ?? p.point.x), y: r(p.point.y),
+                           a: radial.map { r($0.degrees(atY: p.point.y)) }, face: face, deviation: r(p.value), area: r(p.area),
+                           cells: p.cells, steep: p.steep, toolpath: hit.map { toolpaths[$0.toolpath].name }, move: hit?.move, line: hit?.line)
+            if p.gouge, let hit, let project = target.designProject, face == nil {
+                if conflicts == nil { conflicts = DesignConflicts(project) }
+                out.conflict = conflicts?.other(at: p.point, operation: toolpaths[hit.toolpath].sourceOperationID, depth: -hit.z,
+                                                tolerance: slack)
+            }
+            return out
         }
         hidden = radial?.hidden
         nearEnds = radial?.nearEnds
@@ -261,6 +273,9 @@ public struct DeviationReport: Sendable, Codable, Equatable {
         if let t = s.toolpath {
             text += ", cut deepest by \"\(t)\" move \(s.move ?? 0)"
             if let l = s.line { text += " (line \(l))" }
+            if let o = s.conflict {
+                text += ": a design conflict, \"\(t)\" cuts to its own design here, below what \"\(o)\" designs"
+            }
         }
         return text
     }

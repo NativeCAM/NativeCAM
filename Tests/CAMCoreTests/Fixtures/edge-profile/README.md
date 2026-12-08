@@ -19,7 +19,8 @@ are 38 mm thick; wrapped ones go round a 76 mm blank.
 
 - `roundover-into-part-10.nativecam` and `roundover-into-part-10-wrapped.nativecam`: B 10 mm from the panel. The
   roundover's bit reaches the recess's part: refused, naming the panel, the recess and the gap.
-- `roundover-past-uncut-part-20.nativecam`: B 20 mm away. The bit reaches B's drawn outline but not the recess, and B
-  is cut by no toolpath, so it isn't a part: not refused.
+- `roundover-past-uncut-part-20.nativecam`: B 20 mm away. The bit reaches B's drawn outline but not the recess. B is cut
+  by no toolpath, but its recess is pocketed inside it, so it's a drawn part (#403): refused, naming B and the recess.
+  (Until #403 it wasn't refused.)
 - `roundover-into-cut-out-part-20.nativecam`: the same, with B cut out by its own profile: refused, naming that cut.
 - `roundover-clear-of-part-40.nativecam` and `roundover-clear-of-part-40-wrapped.nativecam`: B 40 mm away: not refused.

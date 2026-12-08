@@ -1,2 +1,3 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-warning: Dovetail chamfer: Chamfers can't use
+error: Dovetail chamfer: Chamfers can't use
+warning: Dovetail chamfer: Toolpath is empty.

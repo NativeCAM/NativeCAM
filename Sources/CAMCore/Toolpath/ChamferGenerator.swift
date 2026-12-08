@@ -75,9 +75,11 @@ enum ChamferGenerator {
             ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)
                 .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: w)
         }
+        // A setting the chamfer can't cut is an error, so `post` refuses rather than leaving it out of the file (#401).
+        let refused = { (why: String) in Toolpath.refused(empty(warnings), why) }
         guard tool.shape.isTapered || tool.shape == .form else {
-            return empty(["Chamfers need a V-bit, an engraving bit or a form bit (a roundover, cove or ogee); '\(tool.name)' is "
-                + "\(tool.shape.withArticle)."])
+            return refused("Chamfers need a V-bit, an engraving bit or a form bit (a roundover, cove or ogee); '\(tool.name)' is "
+                + "\(tool.shape.withArticle).")
         }
         let polys = shapes.flatMap { $0.polylines(tolerance: context.flattenTolerance) }
         let open = polys.filter { !$0.isClosed && $0.count >= 2 }.count
@@ -87,8 +89,11 @@ enum ChamferGenerator {
         }
         let regions = Region.build(from: polys.filter { $0.isClosed && $0.count >= 3 }, fill: .evenOdd)
         guard !regions.isEmpty else { return empty(warnings + ["Chamfers need closed shapes; none were selected."]) }
-        guard params.width > 1e-6 else { return empty(warnings + ["The chamfer's width must be more than 0."]) }
-        if tool.shape == .form { return roundNose(op: op, params: params, regions: regions, context: context, warnings: warnings) }
+        guard params.width > 1e-6 else { return refused("The chamfer's width must be more than 0.") }
+        if tool.shape == .form {
+            let tp = roundNose(op: op, params: params, regions: regions, context: context, warnings: warnings)
+            return checkedAgainstParts(tp, op: op, regions: regions, shapes: shapes, context: context)
+        }
         let depth = params.depth(with: tool)
         let reach = min(tool.taperHeight, tool.fluteLength)
         if params.startDepth + depth > reach + 1e-6 {
@@ -107,7 +112,73 @@ enum ChamferGenerator {
                 + "\(context.length(2 * reach)) apart: there the flat comes out narrower than \(context.length(params.flatWidth(with: tool))) "
                 + "and the bit cuts toward the other shape. Make the overcut smaller, or move the shapes apart.")
         }
-        return toolpath(bevel, op: op, context: context, warnings: warnings)
+        return checkedAgainstParts(toolpath(bevel, op: op, context: context, warnings: warnings), op: op, regions: regions,
+                                   shapes: shapes, context: context)
+    }
+
+    /// `tp` refused when its bit reaches the part another toolpath cuts (a pocket, a hole, a cut-out, a drawn part, #403)
+    /// and gouges it, naming both and the gap, as a profile's (#190) and an edge profile's (#399) are (#405). The bit is
+    /// taken at its widest where it meets the material top on the deepest cut, every cutting move: a V-bit's bevel and its
+    /// overcut's laps, a form bit's passes. Not checked: other toolpaths along the same shapes (the cut-out or pocket the
+    /// chamfer bevels), whose band is a part of its own (`ProtectedRegions`), and drawn parts round its own shapes.
+    static func checkedAgainstParts(_ tp: Toolpath, op: CAMOperation, regions: [Region], shapes: [DesignShape],
+                                    context: GenerationContext) -> Toolpath {
+        guard let parts = context.protectedRegions, (tp.errors ?? []).isEmpty, let ext = tp.cuttingExtents, ext.min.z < 0 else { return tp }
+        let tool = op.tool
+        let r = max(0.01, tool.radius(atHeight: -ext.min.z))
+        // The cutting moves' tool-centre points, every half millimetre.
+        var points: [Vec2] = []
+        tp.forEachMotion { s, m in
+            guard m.kind != .rapid, m.kind != .dwell, min(s.z, m.end.z) < 0 else { return }
+            if m.kind.isArc {
+                points += m.samples(from: s, maxStep: 0.5).map(\.xy)
+            } else {
+                let n = max(1, Int((s.xy.distance(to: m.end.xy) / 0.5).rounded(.up)))
+                for k in 0...n { points.append(s.xy.lerp(to: m.end.xy, Double(k) / Double(n))) }
+            }
+        }
+        guard !points.isEmpty else { return tp }
+        let drawn = regions.flatMap(\.loops)
+        let ownShapes = Set(shapes.map(\.id))
+        let area = points.reduce(Rect2.empty) { $0.union($1) }.insetBy(-(r + 1))
+        let zones = parts.zones(toolRadius: r, cut: [], walls: drawn, near: area, arcTolerance: context.arcTolerance)
+            .filter { $0.shapeIDs.isDisjoint(with: ownShapes) }
+        guard !zones.isEmpty else { return tp }
+        let names = ProfileGenerator.regionNames(regions, shapes: shapes, context: context)
+        var loopRegion: [Int] = []
+        for (k, region) in regions.enumerated() { loopRegion += [Int](repeating: k, count: region.loops.count) }
+        func toVector(_ q: Vec2) -> (distance: Double, region: Int) {
+            var best = (distance: Double.infinity, region: 0)
+            for (i, loop) in drawn.enumerated() {
+                let d = loop.closestPoint(to: q).distance
+                if d < best.distance { best = (d, loopRegion[i]) }
+            }
+            return best
+        }
+        // How far the bit reaches from the drawn vector at the top: its farthest centre plus its radius there.
+        let reachFromVector = (points.map { toVector($0).distance }.max() ?? 0) + r
+        let bitName = tool.name.isEmpty ? "T\(tool.number)" : "'\(tool.name)'"
+        var errors: [String] = []
+        var reported = Set<String>()
+        for zone in zones {
+            guard let hit = points.first(where: { zone.contains($0) }) else { continue }
+            let name = names[toVector(hit).region]
+            guard reported.insert("\(name)|\(zone.name)|\(zone.drawn ?? "")").inserted else { continue }
+            // From the drawn vector to the other part: the zone is that part grown by `grow`.
+            let grow = max(0, r - ProtectedRegions.tolerance)
+            let zoneLoops = zone.regions.flatMap(\.loops)
+            let toPart = drawn.flatMap { ProfileGenerator.samples($0, every: 1) }.map { q in
+                let d = zoneLoops.map { $0.closestPoint(to: q).distance }.min() ?? .infinity
+                return zone.contains(q) ? max(0, grow - d) : grow + d
+            }.min() ?? grow
+            errors.append("Refused: the chamfer round “\(name)” comes within \(context.length(min(reachFromVector, toPart))) of "
+                + "\(zone.label), closer than \(bitName) reaches from the vector at the top (\(context.length(reachFromVector))), so it "
+                + "cuts into that part. Move them further apart, or make the chamfer narrower or use a smaller bit.")
+        }
+        guard !errors.isEmpty else { return tp }
+        var t = tp
+        t.errors = (t.errors ?? []) + errors
+        return t
     }
 
     /// How far from the vector the overcut's flat reaches at the foot, when somewhere that's nearer another edge (another
@@ -185,9 +256,10 @@ enum ChamferGenerator {
         let tool = op.tool
         var warnings = warnings
         let bitName = tool.name.isEmpty ? "T\(tool.number)" : "'\(tool.name)'"
+        // Refused: an error, so `post` refuses rather than leaving the chamfer out of the file (#401).
         func empty(_ why: String) -> Toolpath {
-            ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)
-                .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings + [why])
+            Toolpath.refused(ToolpathBuilder(stock: context.stock, tool: tool, startXY: nil)
+                .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: warnings), why)
         }
         let top = params.edge == .top
         if !top, params.side == .both {
@@ -447,7 +519,7 @@ enum PrismGenerator {
                 .build(id: op.id, name: op.name, tool: tool, rpm: tool.cutting.spindleRPM, warnings: w)
         }
         guard tool.shape.isTapered else {
-            return empty(["Prism carving needs a V-bit; '\(tool.name)' is \(tool.shape.withArticle)."])
+            return Toolpath.refused(empty([]), "Prism carving needs a V-bit; '\(tool.name)' is \(tool.shape.withArticle).")
         }
         var warnings: [String] = []
         let polys = shapes.flatMap { $0.polylines(tolerance: context.flattenTolerance) }
@@ -457,7 +529,7 @@ enum PrismGenerator {
         guard !regions.isEmpty else { return empty(warnings + ["Prism carving needs closed shapes; none were selected."]) }
         let full = fullDepth(regions, tool: tool)
         let depth = params.depth ?? full
-        guard depth > 1e-6 else { return empty(warnings + ["The prism's depth must be more than 0."]) }
+        guard depth > 1e-6 else { return Toolpath.refused(empty(warnings), "The prism's depth must be more than 0.") }
         let reach = min(tool.taperHeight, tool.fluteLength)
         if params.startDepth + depth > reach + 1e-6 {
             warnings.append("The prism is \(context.length(params.startDepth + depth)) deep, but '\(tool.name)' only cuts \(context.length(reach)) "

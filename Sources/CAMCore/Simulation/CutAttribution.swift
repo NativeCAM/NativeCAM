@@ -22,6 +22,8 @@ public struct CutAttribution: Sendable {
     private let tools: [Tool]
     private let lines: [[Int]]?
     private let period: Double?
+    /// On a wrapped job, the blank's radius the sheet is unrolled at: reach is measured round the axis (#400).
+    private let radius: Double?
 
     /// `lines`, for toolpaths read from a G-code file: each toolpath's motions' source lines. `wrap`, on a rotary job
     /// (#250): the unrolled sheet's centre Y and the length of a turn. A wrapped toolpath's Y runs on past a turn (A is
@@ -41,7 +43,15 @@ public struct CutAttribution: Sendable {
                         let rad = a.xy.distance(to: m.center)
                         box = box.union(Rect2(x: m.center.x - rad, y: m.center.y - rad, width: 2 * rad, height: 2 * rad))
                     }
-                    out.append(Move(toolpath: i, move: k, a: a, m: m, box: box.insetBy(-r)))
+                    // Round the axis a bit reaches further round the blank than its radius on the sheet, about R/(R + z)
+                    // more at depth (#400): the box grows by that reach.
+                    var reachY = r
+                    if let wrap, wrap.period > 0 {
+                        let R = wrap.period / (2 * .pi), tip = R + min(a.z, m.end.z)
+                        reachY = R * (tip > r ? asin(r / tip) : .pi / 2)
+                    }
+                    out.append(Move(toolpath: i, move: k, a: a, m: m,
+                                    box: Rect2(min: Vec2(box.min.x - r, box.min.y - reachY), max: Vec2(box.max.x + r, box.max.y + reachY))))
                 }
                 guard let wrap, wrap.period > 0 else { return add(s, m) }
                 func shifted(_ v: Vec3, by d: Double) -> Vec3 { Vec3(v.x, v.y + d, v.z) }
@@ -69,6 +79,7 @@ public struct CutAttribution: Sendable {
         tools = toolpaths.map(\.tool)
         self.lines = lines
         self.period = wrap?.period
+        radius = wrap.flatMap { $0.period > 0 ? $0.period / (2 * .pi) : nil }
     }
 
     /// The move that brings the tool's bottom lowest at `p`, nil when none reaches it. A tie (within a micron) goes to
@@ -84,17 +95,44 @@ public struct CutAttribution: Sendable {
                 var low: Double?
                 var a = mv.a
                 for b in mv.m.samples(from: mv.a, maxStep: 0.05) {
-                    if let v = Self.lowest(tool, from: a, to: b, at: p) { low = min(low ?? v, v) }
+                    if let v = lowest(tool, from: a, to: b, at: p) { low = min(low ?? v, v) }
                     a = b
                 }
                 z = low
             } else {
-                z = Self.lowest(tool, from: mv.a, to: mv.m.end, at: p)
+                z = lowest(tool, from: mv.a, to: mv.m.end, at: p)
             }
             guard let z, z < (best?.z ?? .infinity) - 1e-3 else { continue }
             let line = lines.flatMap { l in mv.toolpath < l.count && mv.move - 1 < l[mv.toolpath].count ? l[mv.toolpath][mv.move - 1] : nil }
             best = Hit(toolpath: mv.toolpath, move: mv.move, z: z, line: line)
         }
+        }
+        return best
+    }
+
+    /// On a flat sheet `lowest(_:from:to:at:)`; on a wrapped job `radialLowest`.
+    private func lowest(_ tool: Tool, from a: Vec3, to b: Vec3, at p: Vec2) -> Double? {
+        guard let radius else { return Self.lowest(tool, from: a, to: b, at: p) }
+        return Self.radialLowest(tool, from: a, to: b, at: p, radius: radius)
+    }
+
+    /// On a wrapped job (#400), the lowest `tool` cuts the material's ray through `p` as its tip moves straight from `a`
+    /// to `b` on the unrolled sheet (a helix on the blank of `radius`), as depth below the blank's surface (negative), with
+    /// the geometry `RadialSimulator` stamps the tool with (`RadialSimulator.rayRadius`); nil when it doesn't reach the
+    /// ray. A bit pointing at the axis reaches further round the blank at depth than its radius on the sheet.
+    static func radialLowest(_ tool: Tool, from a: Vec3, to b: Vec3, at p: Vec2, radius R: Double) -> Double? {
+        let r = tool.radius
+        let len = a.distance(to: b)
+        let n = max(1, min(8192, Int((len / 0.02).rounded(.up))))
+        let flat = tool.isFlatBottomed
+        var best: Double?
+        for k in 0...n {
+            let q = a.lerp(to: b, Double(k) / Double(n))
+            let dx = p.x - q.x
+            guard abs(dx) <= r else { continue }
+            guard let t = RadialSimulator.rayRadius(dx: dx, phi: (p.y - q.y) / R, tip: R + q.z, toolRadius: r, flat: flat,
+                                                    height: { tool.profileHeight(atRadius: $0) ?? 0 }) else { continue }
+            best = min(best ?? (t - R), t - R)
         }
         return best
     }

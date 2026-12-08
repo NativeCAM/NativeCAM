@@ -385,3 +385,13 @@ extension Toolpath {
         if !others.isEmpty { dependencies = (dependencies ?? [:]).merging([note: others]) { $1 } }
     }
 }
+
+extension Toolpath {
+    /// `tp` (empty) refused for `why`: a setting its toolpath can't cut. An error, not a warning, so `post` and Export
+    /// refuse the job rather than writing it without this toolpath (#401).
+    static func refused(_ tp: Toolpath, _ why: String) -> Toolpath {
+        var t = tp
+        t.errors = (t.errors ?? []) + [why]
+        return t
+    }
+}

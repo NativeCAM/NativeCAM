@@ -33,6 +33,8 @@ A fixture that trips a warning lists it in its `.expect` sidecar for the invaria
 | `edge-roundover-holes` | The roundover on a frame's outside and its window's edge | `comparesClean` |
 | `edge-roundover-leads` | The roundover with arc leads, its waste side counted and not compared | `comparesClean`, and the CLI goldens `golden/deviation-wrapped-edge-cli.txt` and `-report.json` |
 | `edge-roundover-part-b-5`, `-10`, `-15`, `-20` | `edge-roundover` with a 30 × 50 mm Part B 5, 10, 15 or 20 mm right of the panel, a 16 × 30 mm recess in it pocketed 3 mm deep (#398 tryout). The roundover's Ø38 bit cuts into B: its waste side has no say there | `anEdgeProfileIntoANeighbourIsAGouge` (a gouge named on the roundover, all in B) and `theCommandLine` (exit 1 at every gap) |
+| `edge-roundover-deep-profile`, `-first` | `edge-roundover` with a 1/4" profile round the panel at a −0.5 mm allowance, 18 mm deep, after the roundover and before it (#400) | `CutAttributionRadialTests.aWrappedGougeIsNamedOnTheToolpathThatMadeIt` (named on the profile in both orders) |
+| `edge-roundover-then-profile` | `edge-roundover` with a correct 3 mm outside profile round the panel after it (#404): the roundover cuts below the profile's part | `DesignConflictTests` (a design conflict naming both, still a gouge) |
 | `profile-leads-part-b` | `profile-leads`' boss with a Part B and its 8 × 8 mm recess inside the boss's lead band | `aProfilesLeadBandDoesntHideANeighbour` (clean as cut; a dent by B's recess is found) |
 
 `deviation/rotary/leg-flutes` (flutes following the leg's model, after its 3D finish) is used by `RotaryDeviationTests.wrappedFlutesAreJudgedAgainstTheirOwnEnvelope`, `aDentBetweenFlutesIsFound` and `aDentBesideAFluteIsFound`.

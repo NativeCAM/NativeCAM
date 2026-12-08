@@ -432,6 +432,7 @@ extension DeviationTarget {
         radial.leads = leads
         radial.edgeWaste = waste
         t.radial = radial
+        if designCells > 0 { t.designProject = project }
         return t
     }
 }

@@ -1,2 +1,3 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-warning: Folded: 'Custom profile bit' has profile points whose heights go down; list them from the tip up. Fix it in the Tool Library.
+error: Folded: 'Custom profile bit' has profile points whose heights go down; list them from the tip up. Fix it in the Tool Library.
+warning: Folded: Toolpath is empty.
