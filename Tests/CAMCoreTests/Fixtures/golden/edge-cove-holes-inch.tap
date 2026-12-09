@@ -4,7 +4,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: Plywood X=8.0000 Y=6.0000 Z=0.7500 in)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X2.5000 to X6.2492  Y2.2500 to Y3.7500  Z-0.3750 to Z0.1000)
+(Program extents: X2.4999 to X6.2498  Y2.2499 to Y3.7501  Z-0.3750 to Z0.1000)
 (Safe Z = 0.5000)
 (Tools used:)
 (  T6 1-1/4in cove - D1.2500 Form)

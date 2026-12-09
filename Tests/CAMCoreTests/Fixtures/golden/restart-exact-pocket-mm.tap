@@ -14,7 +14,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: MDF X=203.200 Y=152.400 Z=19.050 mm)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X53.975 to X177.800  Y47.625 to Y127.000  Z-9.525 to Z2.540)
+(Program extents: X53.974 to X177.800  Y47.624 to Y127.000  Z-9.525 to Z2.540)
 (Safe Z = 12.700)
 (Tools used:)
 (  T1 1/4in Upcut End Mill - D6.350 End Mill)

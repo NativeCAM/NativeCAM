@@ -98,6 +98,27 @@ public extension Motion {
         out[out.count - 1] = end
         return out
     }
+
+    /// The points (excluding `start`) that bound the motion's box: its end, and for an arc each point where it crosses
+    /// the X or Y axis through its centre (0°, 90°, 180°, 270°), at the height the helix has there. Sampling misses an
+    /// arc's bulge by up to its sagitta (#408).
+    func extremes(from start: Vec3) -> [Vec3] {
+        guard kind.isArc else { return [end] }
+        let r = start.xy.distance(to: center)
+        let sweep = arcSweep(from: start)
+        guard r > 1e-12, abs(sweep) > 1e-12 else { return [end] }
+        let a0 = (start.xy - center).angle
+        var out: [Vec3] = []
+        for k in -8...8 {
+            // Each axis direction k·90° that the sweep passes, as a fraction of the sweep.
+            let t = (Double(k) * .pi / 2 - a0) / sweep
+            guard t > 0, t < 1 else { continue }
+            let p = center + Vec2.fromAngle(Double(k) * .pi / 2, length: r)
+            out.append(Vec3(p, start.z + (end.z - start.z) * t))
+        }
+        out.append(end)
+        return out
+    }
 }
 
 /// The planner's estimate for a toolpath cut one way and for the same toolpath cut both ways (`Toolpath.directionTime`),
@@ -304,7 +325,8 @@ public struct Toolpath: Identifiable, Hashable, Codable, Sendable {
         public var max: Vec3
     }
 
-    /// Bounding box of all cutting (non-rapid) motion, including arc bulges. Nil if nothing is cut.
+    /// Bounding box of all cutting (non-rapid) motion, including arc bulges exactly (#408): an arc's box is its ends and
+    /// the points where it crosses the axes through its centre. Nil if nothing is cut.
     public var cuttingExtents: Extents? {
         var lo = Vec3(.infinity, .infinity, .infinity)
         var hi = Vec3(-.infinity, -.infinity, -.infinity)
@@ -312,7 +334,7 @@ public struct Toolpath: Identifiable, Hashable, Codable, Sendable {
         forEachMotion { s, m in
             guard m.kind != .rapid, m.kind != .dwell else { return }
             any = true
-            for p in [s] + m.samples(from: s, maxStep: 1) {
+            for p in [s] + m.extremes(from: s) {
                 lo = Vec3(min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z))
                 hi = Vec3(max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z))
             }

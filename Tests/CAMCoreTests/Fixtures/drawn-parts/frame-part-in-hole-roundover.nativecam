@@ -1,0 +1,276 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 18,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Frame with a part in its hole",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "08F40BF7-2531-4C23-9288-C506865DA257",
+      "kind" : {
+        "pocket" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 3,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "rasterAngle" : 0,
+            "strategy" : "offset"
+          }
+        }
+      },
+      "name" : "Recess",
+      "shapeIDs" : [
+        "498589EC-495F-480A-A94D-00269A64DEF2"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "462C8149-F58A-47D4-97EA-CA509F49B06B",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.55,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "inside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out hole",
+      "shapeIDs" : [
+        "EDD32E05-3288-4B85-819C-4EB1B208E54D"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "DA3715F6-A100-4089-85D8-2777576165D0",
+      "kind" : {
+        "edgeProfile" : {
+          "_0" : {
+            "direction" : "climb",
+            "edges" : "outside",
+            "entry" : {
+              "kind" : "ramp",
+              "rampLength" : 50.8
+            },
+            "finish" : 0.508,
+            "offset" : 0,
+            "passCount" : 1,
+            "passes" : "horizontal"
+          }
+        }
+      },
+      "name" : "Roundover",
+      "shapeIDs" : [
+        "7AB13144-6ECA-483C-9CE9-B62B52C623A2"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 3048,
+          "plungeRate" : 762,
+          "spindleRPM" : 16000,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 38.099999999999994,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 22.224999999999998,
+        "form" : {
+          "kind" : "roundover",
+          "pilotDiameter" : 12.7,
+          "points" : [
+
+          ],
+          "radius" : 12.7,
+          "upperRadius" : 0
+        },
+        "id" : "ED6E0000-0000-4000-8084-000000000990",
+        "includedAngle" : 90,
+        "name" : "1-1\/2\" roundover",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 12.7,
+        "shape" : "form",
+        "stickout" : 31.749999999999996,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "7AB13144-6ECA-483C-9CE9-B62B52C623A2",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 12,
+          "height" : 250,
+          "width" : 400
+        }
+      },
+      "layer" : "Default",
+      "name" : "Sign outline",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "EDD32E05-3288-4B85-819C-4EB1B208E54D",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 6,
+          "height" : 230,
+          "width" : 380
+        }
+      },
+      "layer" : "Default",
+      "name" : "Hole",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "E0930BAD-7967-45D4-834C-3C747490A423",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 30,
+          "width" : 60
+        }
+      },
+      "layer" : "Default",
+      "name" : "Part B",
+      "position" : {
+        "x" : 300,
+        "y" : 312
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "498589EC-495F-480A-A94D-00269A64DEF2",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 10,
+          "width" : 30
+        }
+      },
+      "layer" : "Default",
+      "name" : "Rec",
+      "position" : {
+        "x" : 300,
+        "y" : 312
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 457.2,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.05,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

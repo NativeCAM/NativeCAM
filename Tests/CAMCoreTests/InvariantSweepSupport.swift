@@ -441,8 +441,8 @@ enum InvariantSweep {
         guard lo.x.isFinite else { return [] }
         let posted = [lo.x, hi.x, lo.y, hi.y, lo.z, hi.z]
         let header = numbers.map { u.toMM($0) }
-        // The header samples arcs every millimetre (`Toolpath.cuttingExtents`), so it can fall short of an arc's bulge
-        // by its sagitta; 0.05 mm covers a 2.5 mm radius. Plus the last decimal on both sides.
+        // The header takes each arc's box exactly (`Toolpath.cuttingExtents`, #408); the file's arcs are fitted to the
+        // toolpath's lines, so they may bulge a little past them: 0.05 mm. Plus the last decimal on both sides.
         let tol = 0.05 + u.toMM(pow(10, -Double(dialect.coordinateDecimals(u))))
         let names = ["X min", "X max", "Y min", "Y max", "Z min", "Z max"]
         let off = zip(names, zip(header, posted)).filter { abs($0.1.0 - $0.1.1) > tol }
@@ -464,8 +464,8 @@ enum InvariantSweep {
     ///   the chuck stub showing out of the jaws (X zero at the jaw face) or at the whole stub (X zero at the blank's end);
     /// - each 3D rotary model's "X a to b" lies within the cutting extents, give or take the largest tool diameter.
     ///
-    /// Tolerance: half the sheet's last digit (0.05 mm, or 0.0005 in), the file's last decimal, and 0.05 mm for arcs
-    /// sampled every millimetre, as for the header extents. Everything in mm.
+    /// Tolerance: half the sheet's last digit (0.05 mm, or 0.0005 in), the file's last decimal, and 0.05 mm for the
+    /// file's arcs fitted to the toolpath's lines, as for the header extents. Everything in mm.
     /// Every note of the job that says one toolpath relies on another is in the setup sheet's “Depends on other toolpaths” section, on whatever
     /// layout the job prints (one side, both sides, nested sheets), with what it depends on (#374).
     static func sheetDepends(_ html: String, job: JobResult) -> [Violation] {

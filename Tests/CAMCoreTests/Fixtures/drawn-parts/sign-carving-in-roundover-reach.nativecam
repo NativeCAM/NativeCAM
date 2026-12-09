@@ -1,0 +1,215 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 18,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Sign carving in roundover reach",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "41E024E9-24D4-4317-90DD-F2E47503F4F3",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "sampleSpacing" : 0.25
+          }
+        }
+      },
+      "name" : "V-carve",
+      "shapeIDs" : [
+        "35A6BB6A-0D2F-4AB9-9B5B-C37D4E2E56E9",
+        "953BF41D-0114-45EF-896D-8063E84D3F8B"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "69656C10-AB2E-481C-A31D-E08642FEFBD5",
+      "kind" : {
+        "edgeProfile" : {
+          "_0" : {
+            "direction" : "climb",
+            "edges" : "outside",
+            "entry" : {
+              "kind" : "ramp",
+              "rampLength" : 50.8
+            },
+            "finish" : 0.508,
+            "offset" : 0,
+            "passCount" : 1,
+            "passes" : "horizontal"
+          }
+        }
+      },
+      "name" : "Roundover",
+      "shapeIDs" : [
+        "D206D524-E14F-480C-A83C-A4808EB649BF"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 3048,
+          "plungeRate" : 762,
+          "spindleRPM" : 16000,
+          "stepdown" : 6.35,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 38.099999999999994,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 22.224999999999998,
+        "form" : {
+          "kind" : "roundover",
+          "pilotDiameter" : 12.7,
+          "points" : [
+
+          ],
+          "radius" : 12.7,
+          "upperRadius" : 0
+        },
+        "id" : "ED6E0000-0000-4000-8084-000000000990",
+        "includedAngle" : 90,
+        "name" : "1-1\/2\" roundover",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 12.7,
+        "shape" : "form",
+        "stickout" : 31.749999999999996,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "D206D524-E14F-480C-A83C-A4808EB649BF",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 12,
+          "height" : 250,
+          "width" : 400
+        }
+      },
+      "layer" : "Default",
+      "name" : "Sign outline",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "09778240-7161-4FB8-9A00-479EC71D94F2",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 6,
+          "height" : 230,
+          "width" : 380
+        }
+      },
+      "layer" : "Default",
+      "name" : "Border",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "35A6BB6A-0D2F-4AB9-9B5B-C37D4E2E56E9",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 60,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "CABIN"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Title",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "953BF41D-0114-45EF-896D-8063E84D3F8B",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 0,
+          "height" : 40,
+          "width" : 8
+        }
+      },
+      "layer" : "Default",
+      "name" : "Mark",
+      "position" : {
+        "x" : 492,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 457.2,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.05,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
