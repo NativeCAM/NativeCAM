@@ -182,8 +182,10 @@ public enum RotaryIndex {
             }
         }
 
-        // Cuts from two faces that meet inside the blank (#360).
+        // Cuts from two faces that meet inside the blank (#360), or leave a thin wall between them (#361).
         issues += breakthroughIssues(project, toolpaths: toolpaths)
+        // Face cuts a pass round the blank removes entirely (#393).
+        issues += removedByRoundIssues(project, toolpaths: toolpaths)
 
         return issues + closingNotes(machine, manual: manual)
     }

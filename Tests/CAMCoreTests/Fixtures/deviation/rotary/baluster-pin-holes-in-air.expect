@@ -9,3 +9,7 @@ warning: Pin holes @ 0°: Chip load
 warning: Pin holes @ 90°: Chip load
 warning: Pin holes @ 180°: Chip load
 warning: Pin holes @ 270°: Chip load
+warning: Pin holes @ 0°: Cuts only air
+warning: Pin holes @ 90°: Cuts only air
+warning: Pin holes @ 180°: Cuts only air
+warning: Pin holes @ 270°: Cuts only air
