@@ -195,14 +195,15 @@ enum CollisionCheck {
             let threeD = toolpaths.contains { op($0).map { $0.kind.is3D } == true }
             var flat = threeD && !tiled ? FlatStock(stock: stock) : nil
             for (k, tp) in toolpaths.enumerated() {
-                let kind = op(tp)?.kind
                 let step = sampleStep(tallies[k].probes)
-                let is3D = kind?.is3D == true
-                if is3D, let model { model.check(tp, tally: &tallies[k], step: step) }
+                // A 3D toolpath, or flutes that follow a model (#412): their bit goes down into the relief, so the holder
+                // is checked against the model and, after a 3D toolpath, the stock beside it.
+                let onModel = op(tp).map { $0.kind.is3D || FluteReach.follows($0) } == true
+                if onModel, let model { model.check(tp, tally: &tallies[k], step: step) }
                 if !keepOuts.isEmpty { clampCheck(tp, keepOuts: keepOuts, tally: &tallies[k]) }
                 if flat != nil {
-                    flat!.replay(tp, check: is3D, tally: &tallies[k], step: step)
-                    stockChecked[k] = is3D
+                    flat!.replay(tp, check: onModel, tally: &tallies[k], step: step)
+                    stockChecked[k] = onModel
                 }
             }
         }

@@ -1,0 +1,6 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Flute pit: The collet nut
+warning: Finish pit: Depth
+warning: Rough pit: Chip load
+warning: Finish pit: Chip load
+warning: Flute pit: Chip load

@@ -146,7 +146,7 @@ NativeCAM checks the job as you edit it, and shows each check under the toolpath
 The bit is only part of what goes down into the work. **Checks** also keeps the parts above and round it clear, and says which part, where and how deep when one isn't. Nothing changes the G-code: the fix is yours.
 
 - **What's checked.** The bit's shank where it's wider than the cutter (a 1/8" ball nose on a 1/4" shank), the collet nut, the spindle's nose and body, and a dust boot if you add one, each as a cylinder above the tip at the bit's **Stickout** (measured from the nut's face). They're checked at points no more than 1 mm apart along every move, rotary turns included:
-  - against the **3D model**, exactly, on 3D and 3D rotary toolpaths;
+  - against the **3D model**, exactly, on 3D and 3D rotary toolpaths and, on a flat job, on flutes that follow a model (#412);
   - against the **material still standing** when each move runs, on jobs with a 3D toolpath or a 3D rotary one: stock round a model's outline that nothing roughed, a blank not yet turned down, a roughing's terraces;
   - against **clamps** (keep-out zones and their heights), on every job;
   - against the rotary's **chuck, headstock and tailstock**, and the **gantry**, once they're measured.

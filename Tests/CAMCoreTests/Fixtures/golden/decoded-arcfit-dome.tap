@@ -4,7 +4,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: Plywood X=1.9685 Y=1.9685 Z=0.7874 in)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X0.4004 to X1.5681  Y0.4004 to Y1.5681  Z-0.4720 to Z0.0787)
+(Program extents: X0.4003 to X1.5682  Y0.4003 to Y1.5682  Z-0.4720 to Z0.0787)
 (Safe Z = 0.3937)
 (Tools used:)
 (  T7 1/4in Ball Nose - D0.2500 Ball Nose)

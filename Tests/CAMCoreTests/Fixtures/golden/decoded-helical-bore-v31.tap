@@ -4,7 +4,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: Baltic birch plywood X=11.8110 Y=7.8740 Z=0.7500 in)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X1.5125 to X9.5732  Y1.5125 to Y6.0756  Z-0.7700 to Z0.0787)
+(Program extents: X1.5123 to X9.5738  Y1.5123 to Y6.0758  Z-0.7700 to Z0.0787)
 (Safe Z = 0.3937)
 (Tools used:)
 (  T1 1/4in Upcut End Mill - D0.2500 End Mill)
