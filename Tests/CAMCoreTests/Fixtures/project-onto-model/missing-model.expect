@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Engrave lettering: The 3D model this cut on the line follows isn't in the job
+warning: Engrave lettering: Toolpath is empty.

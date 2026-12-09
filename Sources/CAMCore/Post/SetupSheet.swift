@@ -510,6 +510,19 @@ public enum SetupSheet {
         }
         if !details.isEmpty { h += "<h2>Detail V-bits</h2>\n<ul>\n" + details.joined() + "</ul>\n" }
 
+        // Cuts on the line that follow a 3D model's surface (#170): how deep below what, what has to come first, and the
+        // re-zero only the operator can get right.
+        var projected: [String] = []
+        for op in project.operations where op.enabled && op.projectsOntoModel {
+            guard case let .profile(p) = op.kind, let id = p.surfaceModelID else { continue }
+            let model = SurfaceFollow.model(id, in: project.shapes)
+            let what = model.map { "the surface of “\(esc($0.name))”" } ?? "the surface of a 3D model that isn't in the job"
+            projected.append("<li>\(esc(op.name)): cut on the line \(len(p.depth.cutDepth)) below \(what), measured straight down from "
+                + "where the bit touches it. Cut it after the model's 3D finish. Zero Z on the material top: a touch-plate error moves "
+                + "every groove that much deeper or shallower.</li>\n")
+        }
+        if !projected.isEmpty { h += "<h2>Following a 3D model</h2>\n<ul>\n" + projected.joined() + "</ul>\n" }
+
         // Toolpaths on shapes derived from a 3D model (#180): what they follow, what's checked, and the over-size.
         var derived: [String] = []
         let allowance = DerivedFeature.toolpathAllowance(project.machine)

@@ -318,6 +318,19 @@ $ "$CLI" sim relief.nativecam --png relief.png
 
 For pockets, the rest equivalents are `restFromEarlier: true` on a later pocket with a smaller bit, or a `clearanceTool` on one pocket. For adaptive pockets, set `"strategy": "adaptive"` (format 13).
 
+### Engrave lettering onto the relief
+
+To engrave lettering or a border into a 3D model's surface after its finish, add a `profile` with `"side": "on"` and `"surfaceModelID"` set to the model shape's `id` (format 39), its `shapeIDs` the lettering's vectors (not the model), cut with a V-bit or engraving bit, and put it after the 3D finish:
+
+```python
+cut = op("Engrave name", "profile", {"allowance": 0, "depth": depth(0.5), "direction": "climb", "entry": PLUNGE,
+                                      "side": "on", "tabs": {"enabled": False}}, lettering, VBIT)
+cut["kind"]["profile"]["_0"]["surfaceModelID"] = model["id"]
+p["operations"].append(cut)
+```
+
+`cutDepth` is measured below the bit's drop onto the model. Read `post`'s output for: lines that run off the model or aren't over it, a slope steeper than 30°, lines closer than the groove's width, uncut stock still over the model (a warning; past the bit's stickout, an error: cut the 3D finish first), and the cut stopping at the material's bottom. On a wrapped rotary job the same works for a name round a turned piece after its `rotaryFinish`; a rotary job cut on faces is refused. V-carving onto a model (`surfaceModelID` on a `vcarve`) is refused in this version.
+
 ## 6. A rotary job, indexed and wrapped
 
 A rotary job needs both a **rotary axis on the machine** (`machine.rotary`) and a **rotary blank** (`stock.rotary`), with the stock's `width`, `height` and `thickness` set to the blank's design sheet. Read [Machines and posts](machines-and-posts.md#the-rotary-axis) first. **Never guess the axis's direction (`reversed`), centre height or turn speed**: they're measured on the machine by the human, and getting the direction wrong mirrors wrapped work.

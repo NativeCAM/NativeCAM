@@ -117,7 +117,10 @@ public struct ProtectedRegions: Sendable {
         parts = project.operations.map { op -> [Part] in
             let shapes = project.shapes(for: op).filter { !$0.isKeepOut }
             guard !shapes.isEmpty else { return [] }
-            let raw = Self.band(op, shapes: shapes, stock: stock, flattenTolerance: flattenTolerance, arcTolerance: arcTolerance)
+            // A cut on the line that follows a 3D model (#170): its groove reaches further uphill on a slope.
+            let onReach = ProjectedEngraving.reach(of: op, shapes: shapes, project: project, tolerance: flattenTolerance)
+            let raw = Self.band(op, shapes: shapes, stock: stock, flattenTolerance: flattenTolerance, arcTolerance: arcTolerance,
+                                onReach: onReach)
             guard !raw.isEmpty else { return [] }
             let band = Clipper.intersection(raw, [clipLoop])
             guard !band.isEmpty else { return [] }
@@ -134,7 +137,7 @@ public struct ProtectedRegions: Sendable {
             // - the rest, along the toolpath's other shapes, stays a part everything is checked against.
             var made: [Part] = []
             var rest = band
-            let reach = Self.bandWidth + Self.wallReach(op) + 0.05
+            let reach = Self.bandWidth + Self.wallReach(op, onReach: onReach) + 0.05
             func split(_ own: [DesignShape], model: UUID?) {
                 let walls = own.flatMap { $0.polylines(tolerance: flattenTolerance) }
                 let strip = Clipper.offset(walls, delta: reach, end: .joined, arcTolerance: arcTolerance)
@@ -243,11 +246,13 @@ public struct ProtectedRegions: Sendable {
     }
 
     /// How far a toolpath's band can lie from its drawn walls, apart from the band's own width: its allowance, and for a
-    /// cut along the line, the bit's radius, mm.
-    static func wallReach(_ op: CAMOperation) -> Double {
+    /// cut along the line, the bit's radius, mm. `onReach`: a cut on the line that follows a 3D model's surface, how far
+    /// its groove reaches from the line on the model (`ProjectedEngraving.reach`).
+    static func wallReach(_ op: CAMOperation, onReach: Double? = nil) -> Double {
         switch op.kind {
         case let .profile(p):
-            abs(p.allowance) + (p.side == .on ? (op.tool.shape.isTapered ? op.tool.radius(atHeight: p.depth.cutDepth) : op.tool.radius) : 0)
+            abs(p.allowance) + (p.side == .on
+                ? onReach ?? (op.tool.shape.isTapered ? op.tool.radius(atHeight: p.depth.cutDepth) : op.tool.radius) : 0)
         case let .pocket(p): abs(p.allowance)
         default: 0
         }
@@ -298,7 +303,9 @@ public struct ProtectedRegions: Sendable {
     // MARK: Bands
 
     /// The band of finished material along an operation's walls, before clipping to the material.
-    static func band(_ op: CAMOperation, shapes: [DesignShape], stock: Stock, flattenTolerance: Double, arcTolerance tol: Double) -> [Polyline] {
+    /// `onReach`: a cut on the line that follows a 3D model, how far its groove reaches from the line on the model.
+    static func band(_ op: CAMOperation, shapes: [DesignShape], stock: Stock, flattenTolerance: Double, arcTolerance tol: Double,
+                     onReach: Double? = nil) -> [Polyline] {
         let w = bandWidth
         func closedRegions() -> [Region] {
             Region.build(from: shapes.flatMap { $0.polylines(tolerance: flattenTolerance) }.filter { $0.isClosed && $0.count >= 3 },
@@ -323,8 +330,10 @@ public struct ProtectedRegions: Sendable {
             case .outside: return inside(offset(closedRegions(), p.allowance).flatMap(\.loops))
             case .inside: return outside(offset(closedRegions(), -p.allowance).flatMap(\.loops))
             case .on:
-                // Both walls of the groove the bit cuts along the line.
-                let polys = shapes.flatMap { $0.polylines(tolerance: flattenTolerance) }
+                // Both walls of the groove the bit cuts along the line. Following a 3D model, the model isn't a line, and the
+                // groove reaches `onReach` on its slopes.
+                let r = onReach ?? r
+                let polys = shapes.filter { p.surfaceModelID == nil || $0.modelSpec == nil }.flatMap { $0.polylines(tolerance: flattenTolerance) }
                 let closed = polys.filter { $0.isClosed && $0.count >= 3 }, open = polys.filter { !$0.isClosed && $0.count >= 2 }
                 guard r > 1e-6 else { return [] }
                 let kerf = Clipper.union(Clipper.offset(closed, delta: r, end: .joined, arcTolerance: tol)

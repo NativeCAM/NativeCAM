@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Engrave lettering: Goes
+warning: Engrave lettering: The cuts along “Underline” and “Border” are
+warning: Engrave lettering: Under this cut the 3D model comes within
+warning: Engrave lettering: Up to

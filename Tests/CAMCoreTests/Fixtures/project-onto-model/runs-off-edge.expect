@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Engrave lettering: A vector runs off the edge of the 3D model
+warning: Engrave lettering: Up to

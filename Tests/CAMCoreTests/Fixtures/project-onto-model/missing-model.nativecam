@@ -1,0 +1,263 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 39,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "Domed plaque",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "170D0000-0000-4000-8000-000000000022",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 0.508,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "on",
+            "surfaceModelID" : "170D0000-0000-4000-8000-000000000002",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Engrave lettering",
+      "shapeIDs" : [
+        "170D0000-0000-4000-8000-000000000011",
+        "170D0000-0000-4000-8000-000000000012",
+        "170D0000-0000-4000-8000-000000000013",
+        "170D0000-0000-4000-8000-000000000014"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 10.998199999999999,
+        "id" : "4E415449-5645-4341-4D00-000000000005",
+        "includedAngle" : 60,
+        "name" : "60° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 5,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 23.6982,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "170D0000-0000-4000-8000-000000000011",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : 0,
+                  "y" : 0
+                },
+                {
+                  "x" : 0,
+                  "y" : 16
+                },
+                {
+                  "x" : 14,
+                  "y" : 0
+                },
+                {
+                  "x" : 14,
+                  "y" : 16
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "N",
+      "position" : {
+        "x" : 54.19999999999999,
+        "y" : 59.5
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "170D0000-0000-4000-8000-000000000012",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : 0,
+                  "y" : 0
+                },
+                {
+                  "x" : -2.595386790571661,
+                  "y" : 1.7341820105979142
+                },
+                {
+                  "x" : -5.65685424949238,
+                  "y" : 2.3431457505076203
+                },
+                {
+                  "x" : -8.718321708413097,
+                  "y" : 1.7341820105979142
+                },
+                {
+                  "x" : -11.31370849898476,
+                  "y" : 0
+                },
+                {
+                  "x" : -13.047890509582674,
+                  "y" : -2.595386790571661
+                },
+                {
+                  "x" : -13.65685424949238,
+                  "y" : -5.656854249492379
+                },
+                {
+                  "x" : -13.047890509582675,
+                  "y" : -8.718321708413097
+                },
+                {
+                  "x" : -11.313708498984761,
+                  "y" : -11.31370849898476
+                },
+                {
+                  "x" : -8.718321708413102,
+                  "y" : -13.047890509582672
+                },
+                {
+                  "x" : -5.6568542494923815,
+                  "y" : -13.65685424949238
+                },
+                {
+                  "x" : -2.595386790571659,
+                  "y" : -13.047890509582672
+                },
+                {
+                  "x" : 0,
+                  "y" : -11.313708498984761
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "C",
+      "position" : {
+        "x" : 93.85685424949237,
+        "y" : 73.15685424949238
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "170D0000-0000-4000-8000-000000000013",
+      "kind" : {
+        "paths" : {
+          "_0" : [
+            {
+              "isClosed" : false,
+              "points" : [
+                {
+                  "x" : 0,
+                  "y" : 0
+                },
+                {
+                  "x" : 70,
+                  "y" : 0
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "layer" : "Default",
+      "name" : "Underline",
+      "position" : {
+        "x" : 41.19999999999999,
+        "y" : 45.5
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "170D0000-0000-4000-8000-000000000014",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 4,
+          "height" : 60,
+          "width" : 84
+        }
+      },
+      "layer" : "Default",
+      "name" : "Border",
+      "position" : {
+        "x" : 76.19999999999999,
+        "y" : 63.5
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 127,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "MDF",
+    "plungeHeight" : 5.08,
+    "thickness" : 19.049999999999997,
+    "width" : 152.39999999999998,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}

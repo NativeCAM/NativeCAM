@@ -192,12 +192,14 @@ enum CollisionCheck {
             }
         } else {
             let model = FlatModel(project)
-            let threeD = toolpaths.contains { op($0).map { $0.kind.is3D } == true }
+            // A cut on the line that follows a 3D model (#170) is checked as a 3D toolpath is: its nut comes down beside
+            // the relief it engraves.
+            func checked(_ o: CAMOperation?) -> Bool { o.map { $0.kind.is3D || $0.projectsOntoModel } == true }
+            let threeD = toolpaths.contains { checked(op($0)) }
             var flat = threeD && !tiled ? FlatStock(stock: stock) : nil
             for (k, tp) in toolpaths.enumerated() {
-                let kind = op(tp)?.kind
                 let step = sampleStep(tallies[k].probes)
-                let is3D = kind?.is3D == true
+                let is3D = checked(op(tp))
                 if is3D, let model { model.check(tp, tally: &tallies[k], step: step) }
                 if !keepOuts.isEmpty { clampCheck(tp, keepOuts: keepOuts, tally: &tallies[k]) }
                 if flat != nil {

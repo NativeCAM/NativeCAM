@@ -339,11 +339,16 @@ public struct ProfileParams: Hashable, Codable, Sendable {
     /// Where closed loops start, chosen on the canvas: at most one per drawn loop, on its outline. A loop without one
     /// starts where it's nearest the tool. Only inside and outside cuts use them. nil = none. Format 29.
     public var startPoints: [ContourMark]?
+    /// The 3D model (its shape's ID) whose surface a cut on the line follows (#170): its depths are then measured down
+    /// from where the bit touches the model (the exact drop-cutter), on a flat job or wrapped round a rotary blank, as
+    /// flutes that follow a model are. Only a cut On the line follows a model; set on an inside or outside cut it's
+    /// refused. nil = depths from the material top. Saved only when set, as format 39 (`SurfaceFollow.formatVersion`).
+    public var surfaceModelID: UUID?
 
     public init(side: CutSide = .outside, direction: CutDirection = .climb, depth: DepthSettings,
                 allowance: Double = 0, tabs: TabSettings = TabSettings(), entry: EntrySettings = EntrySettings(),
                 leads: LeadSettings? = nil, cornerRelief: CornerReliefSettings? = nil, finishPass: ProfileFinishPass? = nil,
-                startPoints: [ContourMark]? = nil) {
+                startPoints: [ContourMark]? = nil, surfaceModelID: UUID? = nil) {
         self.side = side
         self.direction = direction
         self.depth = depth
@@ -354,13 +359,16 @@ public struct ProfileParams: Hashable, Codable, Sendable {
         self.cornerRelief = cornerRelief
         self.finishPass = finishPass
         self.startPoints = startPoints
+        self.surfaceModelID = surfaceModelID
     }
 
     /// The project file format these settings need: a finishing pass is format 28, since an older build would ignore it
     /// and cut the part to the roughing's size, the finish allowance fat. Triangular tabs, tabs placed by hand and chosen
     /// start points are format 29 (`TabSettings.formatVersion`) on an inside or outside cut: an older build would cut
-    /// its own tabs, and start each loop elsewhere.
+    /// its own tabs, and start each loop elsewhere. Following a 3D model is format 39 (`SurfaceFollow.formatVersion`):
+    /// an older build would cut the line from the material top, in the air over a finished model or deep into it.
     public var requiredFormatVersion: Int {
+        if surfaceModelID != nil { return SurfaceFollow.formatVersion }
         let finish = finishPass == nil ? 1 : ProfileFinishPass.formatVersion
         guard side != .on else { return finish }
         let starts = startPoints?.isEmpty == false ? TabSettings.formatVersion : 1
@@ -684,6 +692,11 @@ public struct VCarveParams: Hashable, Sendable {
     /// the main bit carves. It must be no blunter than the main bit. nil = none. Saved only when set, as format 35
     /// (`detailFormatVersion`).
     public var detailTool: Tool?
+    /// The 3D model (its shape's ID) whose surface the carving follows (#170), measured from where the V-bit touches the
+    /// model. Not carved yet in this version: a V-carve with it set is refused, so a build that can read the file never
+    /// carves it from the material top. nil = carved from the material top. Saved only when set, as format 39
+    /// (`SurfaceFollow.formatVersion`).
+    public var surfaceModelID: UUID?
 
     /// The format that adds a detail V-bit: a format-34 build would drop it and cut the job without the detail pass the
     /// setup sheet names.
@@ -691,7 +704,8 @@ public struct VCarveParams: Hashable, Sendable {
 
     public init(flatDepth: Double? = nil, passDepth: Double? = nil, sampleSpacing: Double = 0.25, clearanceTool: Tool? = nil,
                 startDepth: Double = 0, inlay: VCarveInlay? = nil, flatRaster: VCarveRaster? = nil, cutDirection: PassDirection? = nil,
-                detailTool: Tool? = nil) {
+                detailTool: Tool? = nil, surfaceModelID: UUID? = nil) {
+        self.surfaceModelID = surfaceModelID
         self.flatDepth = flatDepth
         self.passDepth = passDepth
         self.sampleSpacing = sampleSpacing
@@ -730,8 +744,10 @@ public struct VCarveParams: Hashable, Sendable {
 
     /// The project file format these settings need: a start depth or a plug is format 6, since an older build would
     /// ignore them and carve from the surface (a plug as an ordinary V-carve of the design). A whole-board plug is
-    /// format 14: a format-13 build can't read the boundary. A detail V-bit is format 35 (`detailFormatVersion`).
+    /// format 14: a format-13 build can't read the boundary. A detail V-bit is format 35 (`detailFormatVersion`). Following
+    /// a 3D model is format 39 (`SurfaceFollow.formatVersion`).
     public var requiredFormatVersion: Int {
+        if surfaceModelID != nil { return SurfaceFollow.formatVersion }
         if detailTool != nil { return Self.detailFormatVersion }
         if directionInUse != defaultDirection { return PassDirection.formatVersion }
         if inlay?.boundary == .board { return 14 }
@@ -804,7 +820,7 @@ public struct VCarveRaster: Hashable, Codable, Sendable {
 
 extension VCarveParams: Codable {
     private enum CodingKeys: String, CodingKey {
-        case flatDepth, passDepth, sampleSpacing, clearanceTool, startDepth, inlay, flatRaster, cutDirection, detailTool
+        case flatDepth, passDepth, sampleSpacing, clearanceTool, startDepth, inlay, flatRaster, cutDirection, detailTool, surfaceModelID
     }
 
     public init(from decoder: Decoder) throws {
@@ -818,6 +834,7 @@ extension VCarveParams: Codable {
         flatRaster = try c.decodeIfPresent(VCarveRaster.self, forKey: .flatRaster)
         cutDirection = try c.decodeIfPresent(PassDirection.self, forKey: .cutDirection)
         detailTool = try c.decodeIfPresent(Tool.self, forKey: .detailTool)
+        surfaceModelID = try c.decodeIfPresent(UUID.self, forKey: .surfaceModelID)
     }
 
     /// A start depth of 0, no inlay and ring clearing are left out, so ordinary V-carves save exactly as before.
@@ -832,6 +849,7 @@ extension VCarveParams: Codable {
         try c.encodeIfPresent(flatRaster, forKey: .flatRaster)
         try c.encodeIfPresent(cutDirection, forKey: .cutDirection)
         try c.encodeIfPresent(detailTool, forKey: .detailTool)
+        try c.encodeIfPresent(surfaceModelID, forKey: .surfaceModelID)
     }
 }
 
@@ -1991,8 +2009,13 @@ public enum OperationKind: Hashable, Codable, Sendable {
     public var fitsArcs: Bool {
         if case let .finish3D(p) = self, p.strategy.isFormat21 { return false }
         if case let .moulding(p) = self, p.finish.strategy.isFormat21 { return false }
+        // A cut on the line or a V-carve that follows a 3D model (#170): its depth changes all along it, and an arc
+        // (Z linear in angle) could dip below its pass's depth under the model. It posts as the straight moves.
+        if surfaceModelID(followedBy: self) != nil, !isFluting { return false }
         return true
     }
+
+    private var isFluting: Bool { if case .fluting = self { true } else { false } }
 
     /// Deepest point the operation is asked to reach, mm below the material top (nil for unlimited V-carve).
     public var requestedDepth: Double? {

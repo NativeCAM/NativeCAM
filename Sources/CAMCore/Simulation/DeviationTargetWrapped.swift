@@ -101,7 +101,8 @@ extension DeviationTarget {
         func offset(_ loops: [Polyline], _ d: Double) -> [Polyline] {
             abs(d) < 1e-9 ? loops : Clipper.offset(loops, delta: d, arcTolerance: arc)
         }
-        switch op.kind {
+        // A cut on the line that follows a 3D model is judged as the flute it cuts (#170).
+        switch op.kind.judgedAs {
         case let .profile(p):
             let depth = p.depth.cutDepth
             let r = tool.shape.isTapered ? tool.radius(atHeight: depth) : tool.radius
