@@ -40,6 +40,9 @@ public struct ProtectedRegions: Sendable {
         /// those cuts inside the part by design, so the part isn't another toolpath's to it.
         var drawn: String? = nil
         var encloses: Set<UUID> = []
+        /// A drawn part's outline, as drawn (#411): one lying inside the outline a toolpath shapes is a line drawn on that
+        /// toolpath's own part (a border, a label), not another part.
+        var outline: [Polyline] = []
     }
 
     /// Where a tool's centre would cut into another toolpath's part.
@@ -173,7 +176,7 @@ public struct ProtectedRegions: Sendable {
             let faces: Set<Double>? = indexed
                 ? Set(drawn.carvers.flatMap { $0.rotaryAngles.map(RotaryIndex.normalized) }) : nil
             parts.append(Part(operation: first.id, name: first.name, shapeIDs: drawn.encloses, faces: faces, band: band,
-                              bounds: band.bounds, drawn: drawn.shape.name, encloses: drawn.encloses))
+                              bounds: band.bounds, drawn: drawn.shape.name, encloses: drawn.encloses, outline: drawn.loops))
         }
     }
 
@@ -267,12 +270,49 @@ public struct ProtectedRegions: Sendable {
     }
 
     /// `shapes`: the asking toolpath's; a drawn part round any of them is the one it cuts in (#403), not another's.
-    func excluding(_ operation: UUID, angle: Double?, shapes: Set<UUID> = []) -> ProtectedRegions {
+    /// `outline`: the part the asking toolpath shapes (`ownPart`); a drawn part inside it is a line drawn on that part, a
+    /// border or a label (#411), not another part. What a pocket or V-carve cuts inside it is still held by its own band.
+    func excluding(_ operation: UUID, angle: Double?, shapes: Set<UUID> = [], outline: [Region] = []) -> ProtectedRegions {
         let face = angle.map(RotaryIndex.normalized)
+        let outlineBounds = outline.map(\.bounds)
+        func onOwnPart(_ part: Part) -> Bool {
+            guard !outline.isEmpty, !part.outline.isEmpty else { return false }
+            return part.outline.allSatisfy { loop in
+                loop.points.allSatisfy { p in outline.indices.contains { outlineBounds[$0].contains(p) && outline[$0].contains(p) } }
+            }
+        }
         return ProtectedRegions(parts: parts.filter { part in
             part.operation != operation && (face == nil || part.faces.map { $0.contains(face!) } ?? true)
-                && (part.drawn == nil || part.encloses.isDisjoint(with: shapes))
+                && (part.drawn == nil || (part.encloses.isDisjoint(with: shapes) && !onOwnPart(part)))
         })
+    }
+
+    /// The part a toolpath shapes the edge of, whose outline it follows (#411): an outside profile's, an edge profile's and
+    /// a chamfer's closed shapes, less every closed shape another toolpath cuts into from the top (an inside profile's
+    /// hole, a pocket, a V-carve). A drawn part in a hole of the part, or inside a recess, isn't on the part's face, so
+    /// it stays a part of its own. Empty for any other toolpath, and for open shapes.
+    static func ownPart(_ op: CAMOperation, project: Project, shapes: [DesignShape], flattenTolerance: Double) -> [Region] {
+        switch op.kind {
+        case let .profile(p) where p.side == .outside: break
+        case .edgeProfile, .chamfer: break
+        default: return []
+        }
+        func closed(_ shapes: [DesignShape]) -> [Polyline] {
+            shapes.filter { !$0.isKeepOut }.flatMap { $0.polylines(tolerance: flattenTolerance) }.filter { $0.isClosed && $0.count >= 3 }
+        }
+        let own = Region.build(from: closed(shapes), fill: .evenOdd)
+        guard !own.isEmpty else { return [] }
+        let into = project.operations.filter { other in
+            guard other.id != op.id else { return false }
+            switch other.kind {
+            case let .profile(p): return p.side == .inside
+            case .pocket, .vcarve: return true
+            default: return false
+            }
+        }.flatMap { closed(project.shapes(for: $0)) }
+        guard !into.isEmpty else { return own }
+        let holes = Region.build(from: into, fill: .nonZero).flatMap(\.loops)
+        return Region.nest(Clipper.difference(own.flatMap(\.loops), minus: holes, fill: .evenOdd))
     }
 
     /// The zones a tool of radius `r` keeps its centre out of: each part near `reach` grown by the radius, less what

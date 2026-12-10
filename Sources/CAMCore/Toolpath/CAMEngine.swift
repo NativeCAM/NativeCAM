@@ -502,6 +502,8 @@ public enum CAMEngine {
             // unrolled sheet). Every angle is generated first, then cut toolpath by toolpath: a V-carve's flat clearing
             // at every angle, then its V-bit at every angle, so the job changes tools once rather than at every face.
             let angles: [Double?] = stock.rotary == nil || wrap != nil ? [nil] : op.rotaryAngles
+            let ownOutline = parts == nil ? [] : ProtectedRegions.ownPart(op, project: project, shapes: shapes,
+                                                                                             flattenTolerance: ctx.flattenTolerance)
             var perAngle: [[(tp: Toolpath, phase: CutPhase)]] = []
             var bothWays: [[Toolpath?]] = []
             for (position, angle) in angles.enumerated() {
@@ -525,7 +527,11 @@ public enum CAMEngine {
                 }
                 // The parts along shapes derived from the same 3D model aren't other parts: toolpaths on them all keep clear of
                 // that model, and each is checked against it (#180). Parts along ordinary shapes stay, even in the same toolpath.
-                opContext.protectedRegions = parts?.excluding(op.id, angle: angle, shapes: Set(project.shapes(for: op).map(\.id))).excluding(models: derivedModels[op.id] ?? [])
+                // A drawn part on the face of the part an edge profile, chamfer or outside profile shapes is a line drawn
+                // on that part (#411), not another part.
+                opContext.protectedRegions = parts?.excluding(op.id, angle: angle, shapes: Set(project.shapes(for: op).map(\.id)),
+                                                              outline: ownOutline)
+                    .excluding(models: derivedModels[op.id] ?? [])
                 // A 3D toolpath that would cut a part free before the tabs of its cut-out hold it leaves strips under
                 // them (#173), or where it can't, stops above them (#155).
                 let decision = holding.decisions[op.id] ?? .none

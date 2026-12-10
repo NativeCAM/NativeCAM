@@ -1,2 +1,3 @@
 # Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
-broken: header-extents@avid-mach4 #408
+error: V-carve: The start depth is deeper
+warning: V-carve: Toolpath is empty.

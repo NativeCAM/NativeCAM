@@ -31,3 +31,9 @@ Hand-built toolpaths, for refusals no generator writes, on the sign's stock:
 - `rapid-into-material.toolpaths.json`: the second pass rapids down into uncut material. The restart's approach is refused.
 
 The rotary job on a Vectric post (refused), the calibration refusal and the 3D finish (the demo relief) are built in the test, from the rounding job with the tests' own Vectric-style post, `Calibration.timing` and `Project.demoRelief()`. A rotary job saved with a Vectric post would trip the fixture-wide travel check, since that post writes the unrolled sheet's Y.
+
+Refusals (#410):
+
+- `refused-vcarve-then-cut-out.nativecam`: a V-carve whose start depth is past its bit (refused with no moves, #401),
+  then a cut-out. `post` refuses it; so does every restart, part of the job and air cut of it (`ExportRefusalTests`),
+  which used to drop the V-carve and renumber the cut-out as toolpath 1.

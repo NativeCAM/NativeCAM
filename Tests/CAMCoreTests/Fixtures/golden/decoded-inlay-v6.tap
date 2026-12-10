@@ -4,7 +4,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: Walnut X=6.0000 Y=5.0000 Z=0.7500 in)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X1.9987 to X4.0013  Y1.6955 to Y3.3045  Z-0.2425 to Z0.1000)
+(Program extents: X1.9986 to X4.0014  Y1.6955 to Y3.3045  Z-0.2425 to Z0.1000)
 (Safe Z = 0.5000)
 (Tools used:)
 (  T2 1/8in Upcut End Mill - D0.1250 End Mill)
