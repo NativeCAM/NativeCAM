@@ -98,6 +98,11 @@ struct OperationInspector: View {
                 .pickerStyle(.segmented)
                 LengthField(title: "Allowance", mm: Binding(get: { p.allowance }, set: { var q = p; q.allowance = $0; set(q) }), units: units,
                             help: "Material left on the wall after this toolpath, finishing pass and all")
+                if p.side == .on || p.surfaceModelID != nil {
+                    SurfaceFollowRows(model: Binding(get: { p.surfaceModelID }, set: { var q = p; q.surfaceModelID = $0; set(q) }),
+                                      models: project.shapes.filter { $0.modelSpec != nil && !$0.isKeepOut }, rotary: project.stock.rotary,
+                                      onTheLine: p.side == .on)
+                }
             }
             DepthSection(depth: Binding(get: { p.depth }, set: { var q = p; q.depth = $0; set(q) }), tool: op.tool, stock: project.stock, units: units)
             EntrySection(entry: Binding(get: { p.entry }, set: { var q = p; q.entry = $0; set(q) }), units: units)
@@ -902,6 +907,50 @@ private struct FormChamferRows: View {
 
 /// Fluting: what the flute follows (the material top, a start depth or a 3D model's surface), its depth and how it
 /// ramps in and out (Vectric's flute type, ramp length or %, linear or smooth).
+/// The Follow picker of a cut on the line (#170): its depths measured from the material top, or down from a 3D model's
+/// surface where the bit touches it.
+struct SurfaceFollowRows: View {
+    @Binding var model: UUID?
+    let models: [DesignShape]
+    let rotary: RotaryStock?
+    /// Only a cut on the line can follow a model; an inside or outside cut set to one is refused.
+    let onTheLine: Bool
+
+    var body: some View {
+        let follow: SurfaceFollow.Follow = model == nil ? .materialTop : .model
+        Picker("Follow", selection: Binding(get: { follow }, set: { f in
+            switch f {
+            case .materialTop: model = nil
+            case .model:
+                if !models.contains(where: { $0.id == model }) { model = models.first?.id }
+            }
+        })) {
+            ForEach(SurfaceFollow.Follow.allCases) { f in
+                Text(f.label).tag(f).disabled(f == .model && models.isEmpty)
+            }
+        }
+        .help("What the cut depth is measured from: the material top, or a 3D model's surface")
+        if follow == .model {
+            Picker("Model", selection: Binding(get: { model ?? FlutingSection.noModel }, set: { model = $0 })) {
+                if !models.contains(where: { $0.id == model }) { Text("Choose…").tag(model ?? FlutingSection.noModel) }
+                ForEach(models) { m in Text(m.name).tag(m.id) }
+            }
+            .help("The 3D model whose surface the cut follows")
+            if !onTheLine {
+                SectionNote(text: "Only a cut On the line can follow a 3D model: set Side to On, or Follow to the material top.", warning: true)
+            } else if !models.contains(where: { $0.id == model }) {
+                SectionNote(text: "The model this cut followed isn't in the job: choose another, or follow the material top.", warning: true)
+            } else if let rotary, !rotary.isWrapped {
+                SectionNote(text: "A cut follows a model on a flat job or a wrapped rotary job, not on a rotary job cut on faces.", warning: true)
+            } else {
+                let name = models.first { $0.id == model }?.name ?? "the model"
+                SectionNote(text: "Cut this after the 3D finish of “\(name)”. Depths are measured \(rotary == nil ? "straight down" : "towards the rotation axis") from where this bit "
+                    + "touches the model; the start depth isn't used. Where a line runs off the model it's cut only where the bit is over it.")
+            }
+        }
+    }
+}
+
 struct FlutingSection: View {
     let params: FlutingParams
     let tool: Tool

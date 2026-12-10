@@ -253,6 +253,12 @@ public struct Stock: Hashable, Codable, Sendable {
         }
     }
 
+    /// What Z zero is touched off on, as the setup sheet says it: the rotation axis on a rotary job whatever `zZero`
+    /// says (as `toWork` puts it), else the material top or the spoilboard.
+    public var zZeroSurface: String {
+        rotary != nil ? "the rotation axis" : zZero == .materialTop ? "the material top" : "the spoilboard"
+    }
+
     /// Converts a toolpath point (design XY, Z relative to material top) into work coordinates (G54). Rotary jobs
     /// zero Z on the rotation axis whatever `zZero` says, so work Z is the toolpath Z plus the sheet's top radius
     /// (the blank's radius on faces, the wrap radius when wrapped). On a wrapped job Y is still the sheet's: the

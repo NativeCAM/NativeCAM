@@ -78,6 +78,13 @@ enum FlipChecks {
                     + "A toolpath only cuts shapes on its own side: copy the shape to side \(op.flipSide.label) (nativecam-cli flip "
                     + "--copy-to-other-side), or put the toolpath on side \(s.flipSide.label).", operation: op.name))
             }
+            // A toolpath whose depth follows a 3D model (flutes, a cut on the line, #170) on the other side would measure its
+            // depths from a surface that isn't there in this side's frame.
+            if let id = op.surfaceModel, let model = project.shape(id: id), model.modelSpec != nil, model.flipSide != op.flipSide {
+                out.append(JobIssue(.error, "Is on side \(op.flipSide.label) but follows the 3D model “\(model.name)” on side "
+                    + "\(model.flipSide.label). Put the toolpath on side \(model.flipSide.label), or follow a model placed on side "
+                    + "\(op.flipSide.label).", operation: op.name))
+            }
         }
         return out
     }

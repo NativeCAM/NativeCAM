@@ -265,7 +265,7 @@ import Testing
         #expect(vectors.formatVersion == 38)
         let (p, _) = Self.derived(try Live.job("test-block.stl"))
         #expect(try Project.decode(p.encoded()) == p)
-        #expect(Project.currentFormatVersion == 38)
+        #expect(Project.currentFormatVersion >= 38)
     }
 
     // MARK: Goldens

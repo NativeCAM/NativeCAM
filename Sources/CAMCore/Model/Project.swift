@@ -51,8 +51,10 @@ public struct Project: Hashable, Sendable {
     /// (`DesignShape.derived`, #180), which follow the model; an older build would cut their stored loops where the model
     /// was, without checking their toolpaths against it. A project without them doesn't raise it. Format 38 adds
     /// floors and holes derived from a model and depths that follow it (`DepthSettings.followsModel`), which a format-37
-    /// build can't read.
-    public static let currentFormatVersion = 38
+    /// build can't read. Format 39 adds cuts on the line and V-carves that follow a 3D model's surface
+    /// (`ProfileParams.surfaceModelID`, `VCarveParams.surfaceModelID`, #170), which an older build would cut from the
+    /// material top, in the air over a finished model or deep into it. A project without them doesn't raise it.
+    public static let currentFormatVersion = 39
 
     /// A saved project's file extension, and the type the app's Info.plist exports for it (`Resources/Info.plist`), so
     /// Finder opens `.nativecam` files with NativeCAM.

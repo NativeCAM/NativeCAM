@@ -192,12 +192,16 @@ enum CollisionCheck {
             }
         } else {
             let model = FlatModel(project)
-            let threeD = toolpaths.contains { op($0).map { $0.kind.is3D } == true }
+            // A cut on the line that follows a 3D model (#170) is checked as a 3D toolpath is: its nut comes down beside
+            // the relief it engraves.
+            func checked(_ o: CAMOperation?) -> Bool { o.map { $0.kind.is3D || $0.projectsOntoModel } == true }
+            let threeD = toolpaths.contains { checked(op($0)) }
             var flat = threeD && !tiled ? FlatStock(stock: stock) : nil
             for (k, tp) in toolpaths.enumerated() {
                 let step = sampleStep(tallies[k].probes)
-                // A 3D toolpath, or flutes that follow a model (#412): their bit goes down into the relief, so the holder
-                // is checked against the model and, after a 3D toolpath, the stock beside it.
+                // A 3D toolpath, flutes that follow a model (#412) or a cut on the line that does (#170): their bit goes
+                // down into the relief, so the holder is checked against the model and, after a 3D toolpath or a cut on
+                // the line on a model, the stock beside it. (`FluteReach.follows` covers both.)
                 let onModel = op(tp).map { $0.kind.is3D || FluteReach.follows($0) } == true
                 if onModel, let model { model.check(tp, tally: &tallies[k], step: step) }
                 if !keepOuts.isEmpty { clampCheck(tp, keepOuts: keepOuts, tally: &tallies[k]) }

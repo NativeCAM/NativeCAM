@@ -13,15 +13,33 @@ import Foundation
 /// heights are taken at the same point, so where a finish has cleared the model, the model's slope and the grid's
 /// coarseness leave only the finish's allowance and scallops.
 enum FluteReach {
-    /// Whether `op` is flutes that follow a 3D model.
-    static func follows(_ op: CAMOperation) -> Bool {
-        if case let .fluting(f) = op.kind { return f.surfaceModelID != nil }
-        return false
-    }
+    /// Whether `op`'s depth follows a 3D model's surface (`SurfaceFollow`): flutes, and cuts on the line (#170).
+    static func follows(_ op: CAMOperation) -> Bool { op.surfaceModel != nil }
 
     /// Stock this thick over the model or less is taken as cleared (a finish's allowance and scallops): the reach stays
     /// the flute depth, as it was before #203. mm.
     static let slack = 0.5
+
+    /// The same for a cut on the line that follows a model (#170), mm. Tighter than flutes': stock left over the model
+    /// puts the whole groove that much deeper into the wood, and wider. Set above what a clean 3D finish reads as on
+    /// the material model (its scallops and the grid's coarseness): measured 0.02 mm under the lettering on the dome
+    /// fixture after its 1/4" ball finish, and 0.146 mm under the name on the turned leg after its rotary finish (the
+    /// radial grid is coarser), `ProjectOntoModelTests`.
+    static let projectedSlack = 0.25
+
+    /// The slack for `op`.
+    static func slack(for op: CAMOperation) -> Double { op.projectsOntoModel ? projectedSlack : slack }
+
+    /// How deep below the model's surface `op` cuts, mm: a flute's depth, a cut on the line's cut depth; nil for a
+    /// toolpath that doesn't follow a model.
+    static func depthBelowSurface(_ op: CAMOperation) -> Double? {
+        guard op.surfaceModel != nil else { return nil }
+        switch op.kind {
+        case let .fluting(f): return f.depth
+        case let .profile(p): return p.depth.cutDepth
+        default: return nil
+        }
+    }
 
     /// The wrapped job's radial material model: its cell size (mm) and most cells.
     static let radialCell = 1.5
@@ -44,17 +62,17 @@ enum FluteReach {
         }
     }
 
-    /// The surface of the model the flutes of `op` follow, or nil (not following one, or it's refused).
-    static func surface(_ op: CAMOperation, project: Project) -> FlutingGenerator.Surface? {
-        guard case let .fluting(f) = op.kind, let id = f.surfaceModelID,
-              case let .success(s) = FlutingGenerator.Surface.make(modelID: id, tool: op.tool, project: project, stock: project.stock)
+    /// The surface of the model `op` follows (flutes or a cut on the line), or nil (not following one, or it's refused).
+    static func surface(_ op: CAMOperation, project: Project) -> ModelSurface? {
+        guard depthBelowSurface(op) != nil, let id = op.surfaceModel,
+              case let .success(s) = ModelSurface.make(modelID: id, tool: op.tool, project: project, stock: project.stock)
         else { return nil }
         return s
     }
 
     /// The thickest stock over the model under the feed moves of `tp` on a flat job's material model as it was before
     /// `tp` cut, mm. nil when no move is over the model.
-    static func stockOver(_ tp: Toolpath, surface: FlutingGenerator.Surface, grid g: HeightGrid) -> Double? {
+    static func stockOver(_ tp: Toolpath, surface: ModelSurface, grid g: HeightGrid) -> Double? {
         var best = -Double.infinity
         var hint: Int32 = -1
         var last = -1
@@ -72,7 +90,7 @@ enum FluteReach {
 
     /// The same on a wrapped rotary job, whose moves are on the unrolled sheet, on the radial material model as it was
     /// before `tp` cut: the cell's distance from the axis less the model's under the cell's centre.
-    static func stockOver(_ tp: Toolpath, surface: FlutingGenerator.Surface, radial g: RadialGrid) -> Double? {
+    static func stockOver(_ tp: Toolpath, surface: ModelSurface, radial g: RadialGrid) -> Double? {
         var best = -Double.infinity
         var hint: Int32 = -1
         var last = -1

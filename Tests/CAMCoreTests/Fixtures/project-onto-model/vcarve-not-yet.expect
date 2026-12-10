@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Carve lettering: V-carving onto a 3D model isn't available in this version yet
+warning: Carve lettering: Toolpath is empty.

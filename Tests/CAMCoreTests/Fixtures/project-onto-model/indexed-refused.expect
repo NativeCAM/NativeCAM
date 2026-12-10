@@ -1,0 +1,3 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+error: Engrave name @ 0°: A cut on the line can follow a 3D model on a flat job or a wrapped rotary job, not on a rotary job cut on faces
+warning: Engrave name @ 0°: Toolpath is empty.

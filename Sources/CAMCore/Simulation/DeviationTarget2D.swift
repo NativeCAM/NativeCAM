@@ -731,7 +731,8 @@ extension DeviationTarget {
             let area = Region.build(from: lines.filter { $0.isClosed && $0.count >= 3 }, fill: .evenOdd).flatMap(\.loops)
             let open = lines.filter { !$0.isClosed && $0.count >= 2 }
             let tool = op.tool
-            switch op.kind {
+            // A cut on the line that follows a 3D model is judged as the flute it cuts (#170).
+            switch op.kind.judgedAs {
             case let .profile(p):
                 let depth = p.depth.cutDepth
                 let r = tool.shape.isTapered ? tool.radius(atHeight: depth) : tool.radius

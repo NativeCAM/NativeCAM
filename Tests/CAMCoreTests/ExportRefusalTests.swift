@@ -44,10 +44,10 @@ struct ExportRefusalTests {
 
     /// Refused by `post`: a V-bit chamfer into a drawn part (flat and wrapped, #405), a profile into one (#190), a
     /// roundover into a cut-out part (#399), and a V-carve refused with no moves before a cut-out (#401, whose restart
-    /// renumbered the toolpaths after it). Every export exits 1 with post's message, and nothing is written.
+    /// renumbered the toolpaths after it), and an engraving on a 3D model buried past the bit's stickout (#170). Every export exits 1 with post's message, and nothing is written.
     @Test(.enabled(if: cliBuilt), arguments: ["chamfer-parts/vbit-into-part-3", "chamfer-parts/vbit-into-part-3-wrapped",
                                              "drawn-parts/profile-into-drawn-part", "edge-profile/roundover-into-cut-out-part-20",
-                                             "restart/refused-vcarve-then-cut-out"])
+                                             "restart/refused-vcarve-then-cut-out", "project-onto-model/buried-past-stickout"])
     func everyExportOfARefusedJobIsRefused(_ fixture: String) throws {
         let (dir, project) = try Self.copy(fixture)
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -724,7 +724,7 @@ public enum CAMEngine {
                         let own = op.kind.is3D && op.kind.turnsWholeBlank
                         // Flutes that follow a model are joined only where they stay on or above their depth below it.
                         var followsModel = false
-                        if case let .fluting(f) = op.kind, f.surfaceModelID != nil { followsModel = true }
+                        if op.surfaceModel != nil { followsModel = true }
                         tp = RotaryWrap.prepare(tp, diameter: wrap, clearanceZ: clearanceZ, context: ctx, warns: !own,
                                                 mergeTolerance: followsModel ? 1e-6 : nil)
                         twin = twin.map { RotaryWrap.prepare($0, diameter: wrap, clearanceZ: clearanceZ, context: ctx, warns: false,
@@ -1183,12 +1183,23 @@ public enum CAMEngine {
         if let refused = refusal(op, context: context) { return [refused] }
         switch op.kind {
         case let .profile(p):
+            // A cut on the line that follows a 3D model's surface (#170).
+            if let model = p.surfaceModelID {
+                return [ProjectedEngraving.generate(op: op, params: p, modelID: model, shapes: shapes, context: context)]
+            }
             return [ProfileGenerator.generate(op: op, params: p, shapes: shapes, context: context)]
         case let .pocket(p):
             return PocketGenerator.generate(op: op, params: p, shapes: shapes, context: context)
         case let .drill(p):
             return [DrillGenerator.generate(op: op, params: p, shapes: shapes, context: context)]
         case let .vcarve(p):
+            // V-carving onto a 3D model (#170) comes in a later version: refused, so it's never carved from the material top.
+            if p.surfaceModelID != nil {
+                return [Toolpath.refused(ToolpathBuilder(stock: context.stock, tool: op.tool, startXY: nil)
+                    .build(id: op.id, name: op.name, tool: op.tool, rpm: op.tool.cutting.spindleRPM, warnings: []),
+                    "V-carving onto a 3D model isn't available in this version yet. Set Follow to the material top, or engrave the "
+                    + "lettering with a cut on the line that follows the model.")]
+            }
             return VCarveGenerator.generate(op: op, params: p, clearanceTool: p.clearanceTool, shapes: shapes, context: context)
         case let .rough3D(p):
             return [Model3DGenerator.rough(op: op, params: p, shapes: shapes, context: context)]
@@ -1347,13 +1358,23 @@ public enum CAMEngine {
         // (#139), so once a 3D finish has cleared the wood over the model that's what the bit has to reach. Where stock is
         // still over the model (the flutes cut first, or the model sunk below the top), the bit goes down through it as
         // well: the reach is measured from the material left above the flutes before they cut (`FluteReach`, #203).
+        // A cut on the line that follows a model (#170) is measured the same way, with a tighter slack: stock left over the
+        // model puts the groove that much deeper into the wood, a warning of its own.
         var reach = deepest
         var throughStock: Double?
-        if case let .fluting(f) = op.kind, f.surfaceModelID != nil {
-            reach = f.depth
-            if let over = stockOverModel, over > FluteReach.slack {
-                reach = f.depth + over
-                throughStock = f.depth
+        let projected = op.projectsOntoModel
+        let cutNoun = projected ? "the cut is" : "the flutes are"
+        let cutThis = projected ? "this cut" : "these flutes"
+        if let below = FluteReach.depthBelowSurface(op) {
+            reach = below
+            if let over = stockOverModel, over > FluteReach.slack(for: op) {
+                reach = below + over
+                throughStock = below
+                if projected {
+                    issues.append(JobIssue(.warning, "Up to \(fmt(over)) of uncut stock is still over the 3D model under this cut, so "
+                        + "the groove goes that much deeper into the wood than set, and comes out wider. Cut the model's 3D finish "
+                        + "before this toolpath, leaving little or no allowance.", operation: tp.name))
+                }
             }
         }
         // Past the flutes the shank rubs, which is worth a clear warning; past the stickout a 2.5D cut drives the collet
@@ -1362,10 +1383,10 @@ public enum CAMEngine {
         if op.kind.is3D && op.kind.turnsWholeBlank {
         } else if !op.kind.is3D, reach > tp.tool.stickout + 1e-6 {
             if let depth = throughStock {
-                issues.append(JobIssue(.error, "Goes \(fmt(reach)) down through the stock over the 3D model it follows (the "
-                    + "flutes are \(fmt(depth)) below the model's surface, but the wood above it isn't cut away first), more than "
+                issues.append(JobIssue(.error, "Goes \(fmt(reach)) down through the stock over the 3D model it follows (\(cutNoun) "
+                    + "\(fmt(depth)) below the model's surface, but the wood above it isn't cut away first), more than "
                     + "\(tp.tool.name) sticks out of the collet (\(fmt(tp.tool.stickout))), so the collet nut would hit the stock. "
-                    + "Cut the model's 3D finish or roughing before these flutes, or let the bit out further and set its stickout.",
+                    + "Cut the model's 3D finish or roughing before \(cutThis), or let the bit out further and set its stickout.",
                     operation: tp.name))
             } else {
                 issues.append(JobIssue(.error, "Depth \(fmt(reach)) is more than \(tp.tool.name) sticks out of the collet "
@@ -1374,10 +1395,10 @@ public enum CAMEngine {
             }
         } else if reach > tp.tool.fluteLength + 1e-6 {
             if let depth = throughStock {
-                issues.append(JobIssue(.warning, "Goes \(fmt(reach)) down through the stock over the 3D model it follows (the "
-                    + "flutes are \(fmt(depth)) below the model's surface, but the wood above it isn't all cut away first): that "
+                issues.append(JobIssue(.warning, "Goes \(fmt(reach)) down through the stock over the 3D model it follows (\(cutNoun) "
+                    + "\(fmt(depth)) below the model's surface, but the wood above it isn't all cut away first): that "
                     + "exceeds the cutting length of \(tp.tool.name) (\(fmt(tp.tool.fluteLength))), so the shank rubs below the "
-                    + "flutes. Clear the stock over the model before these flutes.", operation: tp.name))
+                    + "flutes. Clear the stock over the model before \(cutThis).", operation: tp.name))
             } else {
                 issues.append(JobIssue(.warning, "Depth \(fmt(reach)) exceeds the cutting length of \(tp.tool.name) (\(fmt(tp.tool.fluteLength))), "
                     + "so the shank rubs below the flutes.", operation: tp.name))

@@ -107,6 +107,7 @@ What raises it, from the code:
 | 36 | A `turning` toolpath (Turned Profile) |
 | 37 | A shape `derived` from a 3D model (`nativecam-cli from-model`, below) |
 | 38 | A derived `floor` or `holes`, or a depth that `followsModel` |
+| 39 | A profile cut `on` the line, or a V-carve, that follows a 3D model (`surfaceModelID`) |
 
 The code names no feature for formats 11, 23 or 24. Settings that change nothing for an older build don't raise the format (`fromBottom`, `restFromEarlier`, `flatRaster`, `adjustFeedsForLoad`, `spindleSpeed`, the `layers` list).
 
@@ -388,6 +389,8 @@ Cuts along closed or open vectors. `side` (`outside`, `inside`, `on`), `directio
 
 `finishPass` (format 28) adds a separate finishing lap per loop: the roughing stops `allowance` (mm) further off the wall, then the finish cuts it, at `depth` `fullDepth` (one lap at the cut depth) or `eachPass` (one at each roughing depth), in its own `direction` (the app's default is `conventional`), at `feedPercent` of the bit's feed (1 = 100%, 0.25–1.5), with an optional `springPass`. All five keys are required inside it: `{"allowance": 0.508, "depth": "fullDepth", "direction": "conventional", "feedPercent": 1, "springPass": false}`. Leave it out for none. `post` refuses the job (an `[error]` starting "Refused:", exit 1, nothing written) when the finish allowance is over half the bit's width, a full-depth finish is deeper than the flutes, or a loop's roughing offset doesn't fit where its finish does; fix the project rather than forcing it. It only applies to `inside` and `outside` profiles, and is skipped on tiled jobs. See `Fixtures/projects/finishing-pass-v28.nativecam` and `Fixtures/finishing-pass/`.
 
+`surfaceModelID` (format 39, optional) makes a cut `on` the line follow the 3D model with that shape id: `depth.cutDepth` and the pass depths are measured below the bit's drop onto the model, not below the material top (`startDepth` isn't used). Only `side` `on` may set it; with `depth.followsModel` it's refused. Missing, the cut follows the material top as before.
+
 ### pocket
 
 Clears the inside of closed vectors, with shapes inside shapes as islands. Required: `strategy` (`offset`, `raster`, `adaptive`), `direction`, `depth`, `allowance`, `rasterAngle` and `entry`. Optional:
@@ -424,6 +427,7 @@ V-carves inside closed vectors. Only `sampleSpacing` (0.25) is required.
 | Key | Default | Meaning |
 |---|---|---|
 | `flatDepth` | none (a full V wherever the shape allows) | The deepest cut below `startDepth`; flat areas below it are cleared |
+| `surfaceModelID` | none | Format 39: follow the 3D model with this shape id. Reserved: this version refuses a V-carve that sets it |
 | `passDepth` | none (one pass) | |
 | `clearanceTool` | none (the V-bit clears flats itself) | An end mill that clears the flats first; the V-bit then cleans up the corners and narrow parts it can't reach |
 | `startDepth` | 0 | Carve as if the top were this much lower (format 6 above 0) |
