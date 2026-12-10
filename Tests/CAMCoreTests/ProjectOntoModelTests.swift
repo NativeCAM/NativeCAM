@@ -526,14 +526,54 @@ struct ProjectOntoModelTests {
         #expect(issues.contains { $0.severity == .error && $0.message.contains("follows the 3D model “Dome” on side A") }, "\(issues.map(\.message))")
     }
 
-    /// The setup sheet says how deep below which model, that the finish comes first, and to zero Z on the material top.
-    @Test func theSetupSheetSaysWhatItFollows() throws {
+    /// The setup sheet's "Following a 3D model" section (#417): how deep below which model, measured which way, that the
+    /// finish comes first, and Z zero where this job puts it, as the run order and the G-code header say it.
+    static func followingSection(_ p: Project) throws -> String {
+        let html = SetupSheet.html(project: p, job: CAMEngine.generate(p), date: GoldenPostTests.date)
+        let start = try #require(html.range(of: "<h2>Following a 3D model</h2>"))
+        let end = try #require(html.range(of: "</ul>", range: start.upperBound..<html.endIndex))
+        return String(html[start.upperBound..<end.lowerBound])
+    }
+
+    @Test func theSetupSheetSaysWhatItFollowsWithZeroOnTheMaterialTop() throws {
         let p = Self.engravingOnly()
-        let job = CAMEngine.generate(p)
-        let html = SetupSheet.html(project: p, job: job, date: GoldenPostTests.date)
-        #expect(html.contains("<h2>Following a 3D model</h2>"))
-        #expect(html.contains("below the surface of “Dome”"))
-        #expect(html.contains("Zero Z on the material top"))
+        #expect(p.stock.zZero == .materialTop && p.stock.rotary == nil)
+        let s = try Self.followingSection(p)
+        #expect(s.contains("Engrave lettering: cut on the line "))
+        #expect(s.contains(" below the surface of “Dome”, measured straight down from where the bit touches it. Cut it after the "
+            + "model's 3D finish. Zero Z on the material top: an error in the zero moves every groove that much deeper or "
+            + "shallower.</li>"), "\(s)")
+    }
+
+    /// Z zero on the spoilboard: the sheet says so, and that the material's thickness matters too, never the material top.
+    @Test func theSetupSheetSaysZeroOnTheSpoilboard() throws {
+        let p = try Self.edgeCase("sheet-spoilboard-zero") {
+            var p = Self.engravingOnly()
+            p.stock.zZero = .machineBed
+            return p
+        }
+        #expect(p.stock.zZero == .machineBed && p.stock.rotary == nil)
+        let s = try Self.followingSection(p)
+        #expect(s.contains(" below the surface of “Dome”, measured straight down from where the bit touches it. Cut it after the "
+            + "model's 3D finish. Zero Z on the spoilboard: an error in the zero or in the material's thickness moves every "
+            + "groove that much deeper or shallower.</li>"), "\(s)")
+        #expect(!s.contains("material top"))
+        let gcode = String(decoding: GoldenPostTests.post(p, CAMEngine.generate(p).toolpaths), as: UTF8.self)
+        #expect(gcode.contains("Z zero: Spoilboard"))
+    }
+
+    /// A wrapped job zeroes Z on the rotation axis and measures depths towards it, never "straight down".
+    @Test func theSetupSheetSaysZeroOnTheAxisWhenWrapped() throws {
+        let p = try Self.edgeCase("sheet-wrapped") { Self.legProject() }
+        #expect(p.stock.rotary?.isWrapped == true)
+        let html = SetupSheet.html(project: p, job: CAMEngine.generate(p), date: GoldenPostTests.date)
+        let s = try Self.followingSection(p)
+        #expect(s.contains("Engrave name: cut on the line "))
+        #expect(s.contains(" below the surface of “"))
+        #expect(s.contains(", measured towards the rotation axis from where the bit touches it. Cut it after the model's 3D "
+            + "finish. Zero Z on the rotation axis: an error in the zero moves every groove that much deeper or shallower.</li>"), "\(s)")
+        #expect(!s.contains("straight down") && !s.contains("material top") && !s.contains("spoilboard"))
+        #expect(html.contains("zero Z on the rotation axis before starting"))
     }
 
     /// The deviation map judges the engraving as the flute it cuts: the grooves aren't flagged as gouges into the dome.

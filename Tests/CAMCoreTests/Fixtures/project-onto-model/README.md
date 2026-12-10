@@ -26,6 +26,12 @@ ones are never replaced. Each test asserts what NativeCAM does with its file:
 - `vcarve-not-yet.nativecam`: a V-carve set to follow the dome. Format 39 reads the field, but this version refuses
   it: V-carving onto a model comes in a later version.
 - `indexed-refused.nativecam`: the engraved leg on a rotary job cut on faces. Refused, as flutes on a model are.
+- `sheet-spoilboard-zero.nativecam`: the lettering on the dome (no 3D finish), with Z zeroed on the spoilboard. The
+  setup sheet's Following a 3D model section says to zero Z on the spoilboard and that the material's thickness counts
+  too, never the material top (#417).
+- `sheet-wrapped.nativecam`: the engraved leg, wrapped. The sheet says the depth is measured towards the rotation axis
+  and to zero Z on the axis, never straight down or on the material top (#417). It warns as the leg golden does, and
+  that the axis's turn speed isn't set.
 
 Saved project (in `../projects`): `project-onto-model-v39.nativecam`, the lettering engraved onto the dome, pinned
 by its golden `decoded-project-onto-model-v39`.

@@ -1,0 +1,5 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+warning: Engrave name: Cuts
+warning: Engrave name: The rotary axis turns at most
+warning: Finish leg: Chip load comes down
+warning: Finish leg: The rotary axis turns at most

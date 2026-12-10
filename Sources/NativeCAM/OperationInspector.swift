@@ -944,7 +944,7 @@ struct SurfaceFollowRows: View {
                 SectionNote(text: "A cut follows a model on a flat job or a wrapped rotary job, not on a rotary job cut on faces.", warning: true)
             } else {
                 let name = models.first { $0.id == model }?.name ?? "the model"
-                SectionNote(text: "Cut this after the 3D finish of “\(name)”. Depths are measured straight down from where this bit "
+                SectionNote(text: "Cut this after the 3D finish of “\(name)”. Depths are measured \(rotary == nil ? "straight down" : "towards the rotation axis") from where this bit "
                     + "touches the model; the start depth isn't used. Where a line runs off the model it's cut only where the bit is over it.")
             }
         }
