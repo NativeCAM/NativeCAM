@@ -1,0 +1,4 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The 37.6 mm drill from 0° stops about 0.5 mm short of the 180° pin hole (#361); its long bit needs the Z travel checked.
+warning: Deep drill 37 mm @ 0°: Rotary centre height + blank radius + clearance + tool stickout may exceed the Z travel
+warning: Deep drill 37 mm @ 0°: Leaves a wall

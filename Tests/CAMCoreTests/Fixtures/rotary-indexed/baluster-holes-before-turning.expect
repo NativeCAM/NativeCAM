@@ -1,0 +1,16 @@
+# Invariant sweep (#303): what this case is meant, or known, to trip. Format: docs/development.md#the-invariant-sweep
+# The pin holes drilled before the turning, which then removes everything they cut (#393).
+warning: Baluster – roughing: Chip load
+warning: Baluster – roughing: Chip load comes down to
+warning: Baluster – roughing: The rotary axis turns at most
+warning: Baluster: Chip load
+warning: Baluster: Chip load comes down to
+warning: Baluster: The rotary axis turns at most
+warning: Pin holes @ 0°: Chip load
+warning: Pin holes @ 90°: Chip load
+warning: Pin holes @ 180°: Chip load
+warning: Pin holes @ 270°: Chip load
+warning: Pin holes @ 0°: Everything it cuts is removed by
+warning: Pin holes @ 90°: Everything it cuts is removed by
+warning: Pin holes @ 180°: Everything it cuts is removed by
+warning: Pin holes @ 270°: Everything it cuts is removed by
