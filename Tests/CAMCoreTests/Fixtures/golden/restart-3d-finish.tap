@@ -14,7 +14,7 @@
 (Machine: PRO6060 {5 x 5 ft}, spindle, Manual {M6})
 (Material: Hard maple X=7.0000 Y=5.0000 Z=0.7500 in)
 (Z zero: Material top   XY zero: Lower left)
-(Program extents: X0.3519 to X6.6366  Y0.3474 to Y4.6527  Z-0.7700 to Z0.1000)
+(Program extents: X0.3519 to X6.6368  Y0.3474 to Y4.6527  Z-0.7700 to Z0.1000)
 (Safe Z = 0.5000)
 (Tools used:)
 (  T7 1/4in Ball Nose - D0.2500 Ball Nose)

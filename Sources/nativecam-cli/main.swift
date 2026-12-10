@@ -277,6 +277,21 @@ func formatTime(_ s: Double) -> String {
     return String(format: "%d:%02d:%02d", t / 3600, (t / 60) % 60, t % 60)
 }
 
+/// Every G-code export of a job refuses exactly when plain `post` does (#410): when the job has an error, or the file
+/// fails a check. Prints why and exits 1, unless --force (the human's call) writes it anyway. Used by `post`, by part of
+/// the job (`--group`, `--toolpaths`) and by a restart, air cut or not.
+func refuseOnErrors(job: [JobIssue], checks: [GCodeCheck.Issue], checkNoun: String) {
+    let jobErrors = job.filter { $0.severity == .error }.count
+    let fileErrors = checks.filter { $0.severity == .error }.count
+    guard jobErrors + fileErrors > 0 else { return }
+    var reasons: [String] = []
+    if jobErrors > 0 { reasons.append("the job has \(jobErrors) error\(jobErrors == 1 ? "" : "s")") }
+    if fileErrors > 0 { reasons.append("\(checkNoun) failed \(fileErrors) check\(fileErrors == 1 ? "" : "s")") }
+    let reason = reasons.joined(separator: " and ")
+    guard args.contains("--force") else { fail("Not written: \(reason). Fix the errors above, or pass --force to write it anyway.") }
+    print("Writing it anyway (--force): \(reason).")
+}
+
 /// `post --restart-*`: writes the restart file, or exits 1 with the refusal or the failed checks.
 func postRestart(_ project: Project, job: JobResult, airCut: Double?) {
     func number(_ name: String) -> Int? {
@@ -302,6 +317,9 @@ func postRestart(_ project: Project, job: JobResult, airCut: Double?) {
         request.runningFile = text
         request.runningFileName = (running as NSString).lastPathComponent
     }
+    // A job `post` refuses is refused here first (#410), before the restart is worked out: the refused toolpath's moves
+    // are never written, and one refused with no moves never renumbers the toolpaths after it.
+    refuseOnErrors(job: job.issues, checks: [], checkNoun: "the restart")
     let restart: Restart.Output
     do {
         restart = try Restart.make(project, job: job, request: request)
@@ -310,12 +328,7 @@ func postRestart(_ project: Project, job: JobResult, airCut: Double?) {
     }
     for line in restart.header { print("  \(line)") }
     for issue in restart.issues { print("[\(issue.severity.rawValue)] Restart: \(issue.text)") }
-    let errors = restart.issues.filter { $0.severity == .error }.count
-    if errors > 0 {
-        let reason = "the restart failed \(errors) check\(errors == 1 ? "" : "s")"
-        guard args.contains("--force") else { fail("Not written: \(reason). Fix the errors above, or pass --force to write it anyway.") }
-        print("Writing it anyway (--force): \(reason).")
-    }
+    refuseOnErrors(job: [], checks: restart.issues, checkNoun: "the restart")
     let stem = option("-o", in: args).map { ($0 as NSString).deletingPathExtension } ?? (args[1] as NSString).deletingPathExtension
     let path = (airCut == nil ? stem : AirCut.unmarked(stem)) + (restart.file.suffix ?? "") + "." + restart.post.fileExtension
     if let problem = AirCut.namingProblemOnDisk([path], airCut: airCut != nil) { fail("Not written: \(problem)") }
@@ -351,20 +364,13 @@ func postSubset(_ project: Project, job: JobResult, airCut: Double?) {
     }
     request.fullRetract = args.contains("--full-retract")
     request.airCut = airCut
+    // A job `post` refuses is refused here first, as a restart is (#410), whichever toolpaths are asked for.
+    refuseOnErrors(job: job.issues, checks: [], checkNoun: "the G-code")
     let subset: JobSubset.Output
     do { subset = try JobSubset.make(project, job: job, request: request) } catch { fail("Not written: \(error.localizedDescription)") }
     for line in subset.header { print("  \(line)") }
     for issue in subset.issues { print("[\(issue.severity.rawValue)] Part of the job: \(issue.text)") }
-    let jobErrors = job.issues.filter { $0.severity == .error }.count
-    let errors = subset.issues.filter { $0.severity == .error }.count
-    if jobErrors + errors > 0 {
-        var reasons: [String] = []
-        if jobErrors > 0 { reasons.append("the job has \(jobErrors) error\(jobErrors == 1 ? "" : "s")") }
-        if errors > 0 { reasons.append("the G-code failed \(errors) check\(errors == 1 ? "" : "s")") }
-        let reason = reasons.joined(separator: " and ")
-        guard args.contains("--force") else { fail("Not written: \(reason). Fix the errors above, or pass --force to write it anyway.") }
-        print("Writing it anyway (--force): \(reason).")
-    }
+    refuseOnErrors(job: [], checks: subset.issues, checkNoun: "the G-code")
     let stem = option("-o", in: args).map { ($0 as NSString).deletingPathExtension }
         ?? ((args[1] as NSString).deletingPathExtension + nameSuffix)
     let ext = subset.post.fileExtension
@@ -491,18 +497,7 @@ case "post":
     }
     // Errors in the job's own checks stop it as G-code check errors do, as they block the app's Export; warnings
     // and notes don't.
-    let jobErrors = job.issues.filter { $0.severity == .error }.count
-    let fileErrors = checks.filter { $0.severity == .error }.count
-    if jobErrors + fileErrors > 0 {
-        var reasons: [String] = []
-        if jobErrors > 0 { reasons.append("the job has \(jobErrors) error\(jobErrors == 1 ? "" : "s")") }
-        if fileErrors > 0 { reasons.append("the G-code failed \(fileErrors) check\(fileErrors == 1 ? "" : "s")") }
-        let reason = reasons.joined(separator: " and ")
-        guard args.contains("--force") else {
-            fail("Not written: \(reason). Fix the errors above, or pass --force to write it anyway.")
-        }
-        print("Writing it anyway (--force): \(reason).")
-    }
+    refuseOnErrors(job: job.issues, checks: checks, checkNoun: "the G-code")
     if output.files.isEmpty { fail(JobExport.nothingToCut(job)) }
     var outputs: [String] = []
     for (file, path) in zip(output.files, paths) {

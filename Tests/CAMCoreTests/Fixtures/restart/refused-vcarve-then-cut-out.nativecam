@@ -1,0 +1,177 @@
+{
+  "displayUnits" : "inch",
+  "formatVersion" : 6,
+  "machine" : {
+    "arcFitTolerance" : 0.01,
+    "dustCollection" : true,
+    "lineNumbers" : false,
+    "maxFeedRate" : 10160,
+    "maxRPM" : 24000,
+    "minRPM" : 6000,
+    "model" : "pro6060",
+    "outputArcs" : true,
+    "outputUnits" : "inch",
+    "rapidRateForEstimates" : 20320,
+    "spindle" : "vfdSpindle",
+    "spindleSpinUpDwell" : 0,
+    "toolChange" : "manualM6",
+    "travel" : {
+      "x" : 1558.925,
+      "y" : 1558.925,
+      "z" : 203.2
+    }
+  },
+  "name" : "r3 vcarve start",
+  "notes" : "",
+  "operations" : [
+    {
+      "enabled" : true,
+      "id" : "2073E76C-36D2-437F-B049-2AD3300651F2",
+      "kind" : {
+        "vcarve" : {
+          "_0" : {
+            "sampleSpacing" : 0.25,
+            "startDepth" : 8
+          }
+        }
+      },
+      "name" : "V-carve",
+      "shapeIDs" : [
+        "786D47AC-3705-4644-B0C2-97402A4EA6A3"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 2032,
+          "plungeRate" : 762,
+          "spindleRPM" : 18000,
+          "stepdown" : 3.175,
+          "stepoverFraction" : 0.1
+        },
+        "diameter" : 12.7,
+        "fluteCount" : 2,
+        "fluteDirection" : "straight",
+        "fluteLength" : 6.35,
+        "id" : "4E415449-5645-4341-4D00-000000000006",
+        "includedAngle" : 90,
+        "name" : "90° V-Bit 1\/2\"",
+        "notes" : "",
+        "number" : 6,
+        "shankDiameter" : 6.35,
+        "shape" : "vBit",
+        "stickout" : 19.049999999999997,
+        "tipDiameter" : 0
+      }
+    },
+    {
+      "enabled" : true,
+      "id" : "E7A5AC89-BB92-41CB-9433-36880A1D8D20",
+      "kind" : {
+        "profile" : {
+          "_0" : {
+            "allowance" : 0,
+            "depth" : {
+              "cutDepth" : 19.5,
+              "startDepth" : 0
+            },
+            "direction" : "climb",
+            "entry" : {
+              "kind" : "plunge",
+              "rampLength" : 25.4
+            },
+            "side" : "outside",
+            "tabs" : {
+              "count" : 4,
+              "enabled" : false,
+              "thickness" : 3.175,
+              "width" : 9.524999999999999
+            }
+          }
+        }
+      },
+      "name" : "Cut out sign",
+      "shapeIDs" : [
+        "054513D9-5B82-474F-BD84-050C9241019C"
+      ],
+      "tool" : {
+        "cornerRadius" : 0,
+        "cutting" : {
+          "feedRate" : 5588,
+          "plungeRate" : 1270,
+          "spindleRPM" : 13000,
+          "stepdown" : 4.762499999999999,
+          "stepoverFraction" : 0.4
+        },
+        "diameter" : 6.35,
+        "fluteCount" : 2,
+        "fluteDirection" : "upcut",
+        "fluteLength" : 25.4,
+        "id" : "4E415449-5645-4341-4D00-000000000001",
+        "includedAngle" : 90,
+        "name" : "1\/4\" Upcut End Mill",
+        "notes" : "",
+        "number" : 1,
+        "shankDiameter" : 6.35,
+        "shape" : "flatEndMill",
+        "stickout" : 38.099999999999994,
+        "tipDiameter" : 0
+      }
+    }
+  ],
+  "shapes" : [
+    {
+      "id" : "054513D9-5B82-474F-BD84-050C9241019C",
+      "kind" : {
+        "rectangle" : {
+          "cornerRadius" : 12,
+          "height" : 250,
+          "width" : 400
+        }
+      },
+      "layer" : "Default",
+      "name" : "Sign outline",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    },
+    {
+      "id" : "786D47AC-3705-4644-B0C2-97402A4EA6A3",
+      "kind" : {
+        "text" : {
+          "_0" : {
+            "capHeight" : 60,
+            "fontName" : "Helvetica-Bold",
+            "letterSpacing" : 0,
+            "string" : "DEEP"
+          }
+        }
+      },
+      "layer" : "Default",
+      "name" : "Title",
+      "position" : {
+        "x" : 300,
+        "y" : 220
+      },
+      "rotation" : 0,
+      "scale" : 1
+    }
+  ],
+  "stock" : {
+    "clearanceHeight" : 12.7,
+    "height" : 457.2,
+    "homePosition" : {
+      "x" : 0,
+      "y" : 0,
+      "z" : 25.4
+    },
+    "materialName" : "Baltic birch plywood",
+    "plungeHeight" : 2.54,
+    "thickness" : 19.05,
+    "width" : 609.5999999999999,
+    "xyOrigin" : "lowerLeft",
+    "zZero" : "materialTop"
+  }
+}
