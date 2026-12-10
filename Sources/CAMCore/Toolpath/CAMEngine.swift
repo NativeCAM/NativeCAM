@@ -1373,7 +1373,7 @@ public enum CAMEngine {
                 if projected {
                     issues.append(JobIssue(.warning, "Up to \(fmt(over)) of uncut stock is still over the 3D model under this cut, so "
                         + "the groove goes that much deeper into the wood than set, and comes out wider. Cut the model's 3D finish "
-                        + "before this toolpath.", operation: tp.name))
+                        + "before this toolpath, leaving little or no allowance.", operation: tp.name))
                 }
             }
         }
